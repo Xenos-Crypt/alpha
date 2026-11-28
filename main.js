@@ -6533,11 +6533,21 @@ function nearestVehicle() {
 const _machinePos = new THREE.Vector3();
 // Riding the town buses as a passenger: board at a stop, pay the fare, get off at any later stop.
 let busRide = null;
+// FARES: public transport costs money, like anywhere. You pay with the cash you carry, or by card from your bank account
+// when your pocket's short. Bus 2 · tram 2 · local train 3 · subway 3 · intercity train 10 · regional flight 40 ·
+// taxis by the distance (city-services.js).
+const FARES = { bus: 2, tram: 2, train: 3, subway: 3, intercity: 10, flight: 40 };
+function payFare(n, what = 'Fare', quiet = false) {   // (quiet: the caller says what happened; only paying by card is mentioned)
+  const cash = Math.max(0, Math.floor(stats.gold)), M = society?.state?.money?.player, bank = Math.floor(M?.savings || 0);
+  if (cash >= n) { stats.gold -= n; if (!quiet) toast(`🎫 ${what}: ${n} gold, paid in cash.`); return true; }
+  if (cash + bank >= n) { const card = n - cash; stats.gold -= cash; M.savings -= card; toast(`💳 ${what}: ${n} gold${cash ? ` (${cash} cash, ${card} by card)` : ', paid by card'}.`); return true; }
+  if (!quiet) toast(`🎫 ${what} is ${n} gold, and you haven't got it (${cash} cash${M ? `, ${bank} in the bank` : ''}).`); return false;
+}
 function boardBus(v) {
   if (!canAct()) return;
-  if (stats.gold < 2) { toast('The bus fare is 2 gold.'); return; }
-  stats.gold -= 2; busRide = { v, t: 0 }; action = null; vy = 0; pvel.set(0, 0, 0);
-  toast('You pay 2 gold and take a seat on the bus. Press E (or the action button) at a stop to get off.');
+  if (!payFare(FARES.bus, 'Bus fare')) return;
+  busRide = { v, t: 0 }; action = null; vy = 0; pvel.set(0, 0, 0);
+  toast('You take a seat on the bus. Press E (or the action button) at a stop to get off.');
 }
 function leaveBus() {
   if (!busRide) return;
@@ -8734,7 +8744,7 @@ const companion=parkPets.filter(a=>a.kind==='dog')[2];
 interactables.push({pos:companion.home.clone(),r:3,label:'Adopt companion dog',action:()=>{if(companion.owner){toast('Your companion dog follows you around town.');return;}companion.owner=player;companion.leash=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0xa68752}));scene.add(companion.leash);toast('You adopted a dog. Your companion will follow you.');}});
 harbourBridge=buildBridge({scene,box,colliders,planeBlocks,makeTex,camBlockers});
 townPlaces.destinations.push({name:'Harbour bridge',x:220,z:85});
-transport=buildTransport({scene,box,makeTex,sitSpots,interactables,makePerson:makeHumanoid,animatePerson:(h,moving,dt)=>animateHumanoid(h,null,moving,false,true,dt),toast,
+transport=buildTransport({fare:(n,what)=>payFare(n,what),fares:FARES,scene,box,makeTex,sitSpots,interactables,makePerson:makeHumanoid,animatePerson:(h,moving,dt)=>animateHumanoid(h,null,moving,false,true,dt),toast,
  tramTravelLimit(p,dir,distance,s){return junctionControl.limitTravel(p,dir,distance,{kind:'tram',length:s.length});},
  canBoard:()=>!navy?.rider&&!intercityRail?.rider&&!adventureServices?.parachuting&&!inCar&&!sitting&&!action&&!swimming,firstPerson:()=>cameraView==='first',board(){action=null;vy=0;pvel.set(0,0,0);},
  carry(pos){player.position.copy(pos);},leave(pos){player.position.copy(pos);player.position.y=groundY(pos.x,pos.z);collide(player.position,.4);vy=0;pvel.set(0,0,0);}
@@ -8751,7 +8761,7 @@ sewers=buildSewersAndOffices({scene,box,colliders,camBlockers,planeBlocks,sitSpo
 interactables.push({pos:new THREE.Vector3(TRAIN.x-13.6,CURB,TRAIN.z),r:3,label:'Claim special training ability',action:()=>{if(prog.level<5){toast('Reach level 5 to unlock support-skill quests.');return;}if(specialUnlocked){toast('Special training complete. Your SP ability is equipped.');return;}if(specialTrainingKills<5){toast('Special training: defeat 5 enemies. Progress '+specialTrainingKills+'/5.');return;}specialUnlocked=true;supportSkills?.grantPsychic();localStorage.setItem('specialUnlocked','true');buildHotbar();toast('Special training completed. Psychic Grip is now equipped in SP.');}});
 buildControlSettings($('controlChoices'),controlPrefs,matchMedia('(pointer: coarse)').matches&&navigator.maxTouchPoints>0,()=>{for(const key in keys)keys[key]=false;mobileControls?.reset();mobileControls?.update();applyLayout();});
 regionalEnvironment=buildRegionalEnvironment({forest,scene,box,makeTex,addTrafficLight,addBird,insideCollider,addLampSpot});
-metro=buildMetro({scene,box,colliders,camBlockers,interactables,sitSpots,makeTex,toast,groundY,
+metro=buildMetro({fare:(n,what)=>payFare(n,what),fares:FARES,scene,box,colliders,camBlockers,interactables,sitSpots,makeTex,toast,groundY,
  makePerson:makeHumanoid,animatePerson:(h,moving,dt)=>animateHumanoid(h,null,moving,false,true,dt),
  clearEntrance(rect){for(let i=0;i<lampSpots.length;i++){const p=lampSpots[i];if(p.x>rect.minX-.4&&p.x<rect.maxX+.4&&p.z>rect.minZ-.4&&p.z<rect.maxZ+.4){p.z=rect.maxZ+2;placeLampInstance(i,p);}}for(const b of buildings)if(b.alive&&b.x+b.w/2>rect.minX-.5&&b.x-b.w/2<rect.maxX+.5&&b.z+b.d/2>rect.minZ&&b.z-b.d/2<rect.maxZ){b.alive=false;b.redeveloped=true;for(const m of b.meshes||[]){m.visible=false;const i=camBlockers.indexOf(m);if(i>=0)camBlockers.splice(i,1);}for(const c of [b.collider,...(b.extraColliders||[])]){const i=colliders.indexOf(c);if(i>=0)colliders.splice(i,1);}for(const c of b.blocks||[]){const i=planeBlocks.indexOf(c);if(i>=0)planeBlocks.splice(i,1);}}},
  canEnter:()=>!navy?.rider&&!intercityRail?.rider&&!inCar&&!transport?.rider&&!metro?.rider&&!riding&&!sitting&&!action,
@@ -8795,7 +8805,7 @@ controlUpdate(e,dt){const target=enemies.filter(t=>t!==e&&t.alive&&t.kind==='mon
 specialUnlocked=false;buildHotbar();
 cityServices=buildCityServices({openVehicleShop:(title,place)=>openVehicleShop(title,CAR_CATS,place),colliders,destinations:townPlaces.destinations,upgradeCar:v=>detailVehicle(v,'luxury'),firstPerson:()=>cameraView==='first',scene,box,makeTex,makePerson:makeHumanoid,makeVehicle,groundY,interactables,toast,
 canBoard:()=>!navy?.rider&&!intercityRail?.rider&&!adventureServices?.parachuting&&!cityServices?.rider&&!inCar&&!sitting&&!riding&&!dungeon&&!action&&!transport?.rider&&!metro?.rider&&!spaceCentre?.rider,
-pay(price){if(stats.gold<price)return false;stats.gold-=price;return true;},
+pay(price,what){return payFare(price,what||'Payment',true);},
 board(){action=null;vy=0;pvel.set(0,0,0);},carry:p=>player.position.copy(p),leave(p){player.position.copy(p);player.position.y=groundY(p.x,p.z,p.y);collide(player.position,.4);vy=0;},
 pause(){locked=false;mouseHeld=false;document.exitPointerLock();$('start').style.display='none';},resume:requestGameControl,
 waypoint(name,x,z){setWaypoint({name,x,z});},attractions:name=>townPlaces.destinations.filter(d=>name==='Capital'?/capital|capitol|museum|government/i.test(d.name):name==='Poison Land'?/poison/i.test(d.name):name==='Riverside'?/riverside|bridge/i.test(d.name):/market|airport|port|clock|park|school/i.test(d.name)).slice(0,12),
@@ -8812,7 +8822,7 @@ for(const side of [1,-1]){const b={minX:BRIDGE_X-BRIDGE_HALF_W,maxX:BRIDGE_X+BRI
 bridgeTraffic=buildBridgeTraffic({makeVehicle,makePerson:makeHumanoid,animatePerson:(h,moving,dt)=>animateHumanoid(h,null,moving,false,true,dt),groundY,harbourHeight:harbourBridge.heightAt,vehicles,resolve:resolveRoadMovement,liftWarning:()=>bridgeLiftState!=='down'});
 const equippedGun=new THREE.Group();P.armR.pivot.add(equippedGun);equippedGun.position.copy(P.armR.end.position);equippedGun.rotation.x=1;mesh(new THREE.BoxGeometry(.12,.12,.65),0x293541,equippedGun).position.z=.25;mesh(new THREE.BoxGeometry(.1,.22,.14),0x394853,equippedGun).position.y=-.08;equippedGun.visible=false;holdOnBody(equippedGun,'hand');playerHolding=()=>swordGrip.visible||equippedGun.visible;
 adventureServices=buildAdventureServices({licensed:id=>licences.has(id),licenceCheck:(id,c,who)=>licences.check(id,c,who),openLicences:name=>licences.open(name),illegalPurchase:()=>raiseWanted(60),showEquipment(id){swordGrip.visible=id==='sword'||!id&&!!origin?.weapon;equippedGun.visible=id==='pistol'||id==='rifle';equippedGun.scale.setScalar(id==='rifle'?1.5:1);},scene,box,makePerson:makeHumanoid,animatePerson:(h,moving,dt)=>animateHumanoid(h,null,moving,false,true,dt),sign:signboard,destinations:townPlaces.destinations,interactables,playerPosition:()=>player.position,toast,
-pause(){locked=false;mouseHeld=false;document.exitPointerLock();$('start').style.display='none';},resume:requestGameControl,counters:()=>({kills:monsterQuestKills,dungeons:supportCounters.dungeons}),pay(price){if(stats.gold<price)return false;stats.gold-=price;return true;},reward(gold,xp){stats.gold+=gold;gainXp(xp);},changed(){saveSolo();},
+pause(){locked=false;mouseHeld=false;document.exitPointerLock();$('start').style.display='none';},resume:requestGameControl,counters:()=>({kills:monsterQuestKills,dungeons:supportCounters.dungeons}),pay(price,what){return payFare(price,what||'Payment',true);},reward(gold,xp){stats.gold+=gold;gainXp(xp);},changed(){saveSolo();},
 repair(price){const car=vehicles.find(v=>isRoadVehicle(v)&&!v.disabled&&!v.noSteal&&distXZ(v.group.position,player.position)<12);if(!car){toast('Bring an operational car within 12 metres of the shop.');return;}if(stats.gold<price){toast('Not enough gold.');return;}stats.gold-=price;car.health=100;applyVehicleCondition(car);toast('Vehicle repaired. Full power and steering restored.');},
 swordAttack(){hitCone(player.position,aimForward(),5,.1,new Set(),{dmg:35,kb:5,stun:.5,from:player.position.clone()},3);},
 shoot(range,damage){lastPlayerGunshot=performance.now();const origin=at(player.position,1.5),dir=aimShot(range),ray=new THREE.Raycaster(origin,dir,.1,range),obstacle=ray.intersectObjects(camBlockers,true)[0],limit=obstacle?.distance??range;
@@ -8823,7 +8833,7 @@ shoot(range,damage){lastPlayerGunshot=performance.now();const origin=at(player.p
 walk(h,target,speed,dt){const d=target.clone().sub(h.root.position).setY(0),distance=d.length();if(distance>.5){h.root.position.addScaledVector(d.normalize(),Math.min(distance,speed*dt));h.root.rotation.y=Math.atan2(d.x,d.z);collide(h.root.position,.4);}h.root.position.y=groundY(h.root.position.x,h.root.position.z,h.root.position.y);},
 makeRaidMonster(pos){const e=makeMonster('demon',8,pos);e.npcRaid=true;return e;},raidHit(e,damage){applyHit(e,{dmg:damage,kb:1,from:e.root.position.clone().add(new THREE.Vector3(0,0,1)),police:true,fromPlayer:false});},removeEnemy
 });
-const regionalTransportContext={scene,box,sign:signboard,makePerson:makeHumanoid,animatePerson:(h,moving,dt)=>animateHumanoid(h,null,moving,false,true,dt),destinations:townPlaces.destinations,interactables,planeBlocks,
+const regionalTransportContext={fare:(n,what)=>payFare(n,what),fares:FARES,scene,box,sign:signboard,makePerson:makeHumanoid,animatePerson:(h,moving,dt)=>animateHumanoid(h,null,moving,false,true,dt),destinations:townPlaces.destinations,interactables,planeBlocks,
  canBoard:()=>!navy?.rider&&!intercityRail?.rider&&!cityServices?.rider&&!spaceCentre?.rider&&!metro?.rider&&!transport?.rider&&!inCar&&!sitting&&!action&&!dungeon&&!adventureServices?.parachuting,
  prepare(){action=null;swimming=false;vy=0;pvel.set(0,0,0);},move(p){player.position.copy(p);vy=0;pvel.set(0,0,0);swimming=false;},carry:p=>player.position.copy(p),toast,
  addSeat(x,z,y){box(3,.15,.7,x,y+.65,z,0x69727c,false);box(3,.6,.1,x,y+1,z+.3,0x69727c,false);sitSpots.push({x,z,seatY:y+.75,yaw:Math.PI,label:'Sit at railway station'});}};
