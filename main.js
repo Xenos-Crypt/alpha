@@ -8967,10 +8967,30 @@ const townWildlife=()=>{const out=[];const one=(o,key,owner,pos,where)=>{const s
 const idExtra=[{cls:'BLD',kind:'AIB',mat:'GLS.STL',owner:'GOV',seed:'atlas-base',maker:'Westhaven Builders',name:'ATLAS national AI base',pos:{x:80,z:922}},{cls:'BLD',kind:'TMP',mat:'STN',owner:'GOV',seed:'temple-dig',maker:'the First Kings (ancient)',name:'Ancient temple dig',pos:{x:-147,z:-357}},{cls:'BLD',kind:'GEN',mat:'STL.CON',owner:'GOV',seed:'waste-centre',maker:'Westhaven Builders',name:'Waste & Recycling Centre',pos:{x:283,z:-411}}];
 // The IDs are for the AI and the back end, not for players: only the owner (open the game once with ?owner) gets the hidden registry view.
 const isOwner=()=>{try{if(/[?&]owner\b/.test(location.search))localStorage.setItem('aw.owner','1');return localStorage.getItem('aw.owner')==='1';}catch{return false;}};
+// THINGS WITH IDs that aren't buildings, vehicles or people already (world-ids.js): the work machines, the trams,
+// trains and the regional flight, the metro and intercity trains, the helicopters waiting on helipads, every traffic
+// light, the phone charger at home. Each is handed over as its own object, so its ID stays the same for good.
+const MACHINE_ID = { excavator: ['MCH', 'EXC', 'STL'], 'road crew excavator': ['MCH', 'EXC', 'STL'], 'road roller': ['MCH', 'RLR', 'STL'], 'asphalt paver': ['MCH', 'PAV', 'STL'], forklift: ['MCH', 'FRK', 'STL'],
+  'dump truck': ['VEH', 'TRK', 'STL'], 'cement mixer lorry': ['VEH', 'TRK', 'STL'], 'line-painting truck': ['VEH', 'TRK', 'STL'], 'road crew van': ['VEH', 'VAN', 'STL'] };
+let worldThingList = null;
+function worldThings() {
+  const out = [];
+  for (const m of workMachines) { const [cls, kind, mat] = MACHINE_ID[m.name] || ['MCH', 'EXC', 'STL']; m._wt ??= { obj: m, cls, kind, mat, owner: /^port/.test(m.machineId) ? 'GOV' : /^home/.test(m.machineId) ? 'REQ' : 'GOV', seed: 'machine:' + m.machineId, name: m.name[0].toUpperCase() + m.name.slice(1), maker: /^roadcrew/.test(m.machineId) ? 'Westhaven Highways' : /^port/.test(m.machineId) ? 'the port authority' : 'the building contractor', pos: () => m.group.getWorldPosition(new THREE.Vector3()) }; out.push(m._wt); }
+  if (!worldThingList) {   // the fixed ones: made once
+    worldThingList = [];
+    for (const s of [...(transport?.services || []), transport?.airport].filter(Boolean)) worldThingList.push({ obj: s, cls: 'VEH', kind: s === transport.airport ? 'PLN' : s.name === 'Tram' ? 'TRM' : 'TRN', mat: 'STL.GLS', owner: 'GOV', seed: 'transit:' + s.name, name: s.name, maker: 'Westhaven Transit', pos: () => s.g.position });
+    if (metro?.train) worldThingList.push({ obj: metro.train, cls: 'VEH', kind: 'TRN', mat: 'STL.GLS', owner: 'GOV', seed: 'metro:train', name: 'Subway train', maker: 'Westhaven Transit', pos: () => metro.train.g.getWorldPosition(new THREE.Vector3()) });
+    if (intercityRail?.train) worldThingList.push({ obj: intercityRail.train, cls: 'VEH', kind: 'TRN', mat: 'STL.GLS', owner: 'GOV', seed: 'intercity:train', name: 'Intercity train', maker: 'Anthos Rail', pos: () => intercityRail.train.getWorldPosition(new THREE.Vector3()) });
+    for (const p of helipads?.pads || []) if (p.heli) worldThingList.push({ obj: p.heli, cls: 'VEH', kind: 'HEL', mat: 'STL.GLS', owner: p.owner === 'government' ? 'GOV' : 'RES', seed: 'helipad:' + p.name, name: (p.owner === 'government' ? 'Government helicopter at ' : 'SkyLink charter helicopter at ') + p.name, maker: 'Kestrel Air', pos: () => p.heli.getWorldPosition(new THREE.Vector3()) });
+    for (const t of trafficLights) worldThingList.push({ obj: t, cls: 'PRD', kind: 'TLT', mat: 'STL.GLS', owner: 'GOV', seed: `tl:${Math.round(t.root.position.x)},${Math.round(t.root.position.z)},${Math.round((t.root.rotation?.y || 0) * 10)}`, name: 'Traffic light', maker: 'Westhaven Highways', pos: () => t.root.position });
+    if (homeCharger) worldThingList.push({ obj: homeCharger, cls: 'PRD', kind: 'CHG', mat: 'PLS.CPR', owner: 'PLR', seed: 'charger:home', name: 'Phone charger (living-room socket)', maker: 'Cryptic', pos: () => homeCharger.position });
+  }
+  return [...out, ...worldThingList];
+}
 worldIds=createWorldIds({isOwner,THREE,scene,trees:()=>forest.trees,plants:()=>LIFE.plants,plantId,species:k=>PLANTS[k],belongings:()=>society?.goods?.items()||[],firms:()=>society?.firms?.list()||[],whereIs:c=>{const e=peds[c.id];return e&&!e.hidden?e.root.position:null;},grass:()=>GRASS_TUFTS?(grass?.tufts?.()||[]):[],isRoad:(x,z)=>isRoadAt(x,z),blockedAt:(x,z,r)=>blockedAt(x,z,r),interactables:()=>interactables,
   reportBug:(cat,pos,ids,words)=>worldWatch?.report(cat,new THREE.Vector3(pos.x,0,pos.z),{ids,words}),player:()=>player,driving:()=>driving,peds:()=>peds,vehicles:()=>vehicles,buildings:()=>buildings,civicBuildings:()=>civicBuildings,houses:()=>houses,blocks:()=>idBlocks,
   roads:()=>{if(!idNewRoads&&roadCrew)idNewRoads=roadCrew.NEW_ROADS.map(n=>({minX:n.r[0],maxX:n.r[1],minZ:n.r[2],maxZ:n.r[3],name:n.name,byBots:true}));return [...roadRectList,...(idNewRoads||[])];},
-  extra:()=>[...idExtra,...(wilds?.ids||[]),...(shipyard?.ids||[]),...(spaceWing?.ids||[]),...(skyCity?.ids||[]),...(deepCity?.ids||[]),...LIFE.things,...(phone?.devices?.()||[]),...townWildlife(),...innovationsBuilt.map((b,i)=>(b.idInfo??={cls:'BLD',kind:'GEN',mat:'STL.PLS',owner:'BOT',seed:'innovation:'+b.group.name,maker:'the residents',name:b.group.name.replace('innovation:',''),pos:null}))],
+  things:()=>worldThings(),extra:()=>[...idExtra,...(wilds?.ids||[]),...(shipyard?.ids||[]),...(spaceWing?.ids||[]),...(skyCity?.ids||[]),...(deepCity?.ids||[]),...LIFE.things,...(phone?.devices?.()||[]),...townWildlife(),...innovationsBuilt.map((b,i)=>(b.idInfo??={cls:'BLD',kind:'GEN',mat:'STL.PLS',owner:'BOT',seed:'innovation:'+b.group.name,maker:'the residents',name:b.group.name.replace('innovation:',''),pos:null}))],
   citizenOf:e=>society?.citizenOf(e),monsters:()=>enemies.filter(e=>e.kind==='monster'),cops:()=>vehicles.filter(v=>v.ai?.officer?.e).map(v=>v.ai.officer.e),robots:()=>atlasWorld?.robots()||[],
   pause(){locked=false;mouseHeld=false;for(const code in keys)keys[code]=false;document.exitPointerLock();$('start').style.display='none';},resume:requestGameControl});
 // every purchase, uniform, worn-out shirt and pram goes on the thing's record (belongings.js → world IDs)
@@ -9506,10 +9526,11 @@ for(const it of interactables)if(it.label==='Open town travel board')it.action=(
 movieTv=createMovieTv({interactables,position:()=>player.position,volume:()=>Math.max(0,Math.min(1,Number(localStorage.getItem('masterVolume')??80)/100)),pause(){locked=false;mouseHeld=false;document.exitPointerLock();$('start').style.display='none';},resume:requestGameControl});movieTv.register(civicTvScreen,new THREE.Vector3(CIVIC_OFFSET.x,.3,CIVIC_OFFSET.z-7));
 if(basements)movieTv.register(basements.cinemaTv.screen,basements.cinemaTv.at,()=>basements.cinemaTv.canSee(player.position));   // the basement cinema
 if(interiors.layouts.cinema_screen)movieTv.register(interiors.layouts.cinema_screen,new THREE.Vector3(-7000,.3,-1.5),()=>interiors.active===interiors.layouts.cinema);   // Starlight Cinema's big screen
+let homeCharger=null;   // (it has an ID: world-ids.js)
 // A CHARGER at home: a wall socket by the sofa. Plug your phone in and it charges while you stay close (walk off and
 // it comes with you, unplugged).
 { const at=homeRooms.coffee,lr=homeRooms.rooms.find(q=>q.name==='living'),sx=lr?lr.minX+0.6:at.x-1.2,sz=lr?Math.max(lr.minZ+0.6,Math.min(lr.maxZ-0.6,at.z)):at.z,sy=at.y-0.1;   // (on the living-room wall, level with the coffee table)
-  const plate=new THREE.Mesh(new THREE.BoxGeometry(.12,.08,.02),new THREE.MeshStandardMaterial({color:0xf2f2f2,roughness:.6}));plate.position.set(sx,sy,sz);scene.add(plate);
+  const plate=new THREE.Mesh(new THREE.BoxGeometry(.12,.08,.02),new THREE.MeshStandardMaterial({color:0xf2f2f2,roughness:.6}));plate.position.set(sx,sy,sz);scene.add(plate);homeCharger=plate;
   interactables.push({pos:new THREE.Vector3(sx,sy,sz),r:2,get label(){return phone?.charging?'Unplug your phone':'Plug your phone in to charge ('+Math.round(phone?.battery??100)+'%)';},action:()=>phone?.plugIn(new THREE.Vector3(sx,sy,sz))}); }
 // YOUR LAPTOP: the Cryptic Book is a real laptop. Once you've bought it (phone > Cryptic Store) it sits open on the
 // coffee table at home, facing the sofa, and that's where you use it.
