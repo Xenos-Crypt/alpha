@@ -88,7 +88,8 @@ export function furnishHouse(ctx, h) {
   B((lu0 + lu1) / 2 - 0.35, (lu0 + lu1) / 2 + 0.35, lv - 0.55, lv + 0.55, 0.36, 0.42, 0x7a5636);   // coffee table
   B((lu0 + lu1) / 2 - 0.3, (lu0 + lu1) / 2 + 0.3, lv - 0.5, lv + 0.5, 0, 0.36, 0x6a4a30);
   B(lu1 - 0.5, lu1 - 0.06, lv - 0.9, lv + 0.9, 0, 0.5, 0x2c2c2c, true);               // TV stand
-  const tv = { x: X(lu1 - 0.13), y: y + 1.35, z: Z(lv), yaw: -Math.PI / 2, w: 1.6, h: 0.9 };   // TV on the hallway wall, facing the sofa
+  const tv = { x: X(lu1 - 0.13), y: y + 1.35, z: Z(lv), yaw: -Math.PI / 2, w: 1.6, h: 0.9 };
+  const coffee = { x: X((lu0 + lu1) / 2), y: y + 0.42, z: Z(lv) };   // the coffee table top (your laptop lives here once you have one)   // TV on the hallway wall, facing the sofa
   B(lu1 - 0.12, lu1 - 0.07, lv - 0.82, lv + 0.82, 0.9, 1.8, 0x111111);
   B(lu0 + 0.1, lu0 + 0.45, 0.15, 0.95, 0, 1.9, 0x6b4a30);                            // bookshelf in the corner
   for (let i = 0; i < 4; i++) B(lu0 + 0.15, lu0 + 0.4, 0.2, 0.9, 0.3 + i * 0.42, 0.55 + i * 0.42, [0x8e3b2f, 0x2f6f8f, 0xc9a24a, 0x4b6a3a][i]);
@@ -197,7 +198,7 @@ export function furnishHouse(ctx, h) {
     ],
     end: { x: X(1.75), z: Z(mirrorV), facing: { x: X(1.06) - X(1.75), z: 0 } },   // stand at the basin, facing the mirror
   };
-  return { tv, rooms, doors, spots, openDoor, update(dt = 1 / 60) { for (const d of doors) if (d.open !== d.target) {
+  return { tv, coffee, rooms, doors, spots, openDoor, update(dt = 1 / 60) { for (const d of doors) if (d.open !== d.target) {
       const n = d.open + Math.sign(d.target - d.open) * Math.min(Math.abs(d.target - d.open), dt * 3);
       if (ctx.sweep) {   // the door stops against anyone standing in its swing
         const r = ctx.sweep(d.hinge.position.x, d.hinge.position.z, 0, d.dir, d.len, d.hinge.rotation.y, d.swing * n);

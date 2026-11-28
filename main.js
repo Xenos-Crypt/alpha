@@ -8996,6 +8996,23 @@ function phoneSend(c,text){
 // It draws into a corner of the game's canvas and copies that out. The live viewfinder does it in the game's own frame,
 // just before the game view is drawn over it (so it costs no extra frame); the shutter does it at once and redraws.
 const phoneLens = new THREE.PerspectiveCamera(62, 3 / 4, 0.05, 3000), _lensSize = new THREE.Vector2();
+// A MAP ON THE PHONE (the Taxi app): the real city seen straight down from above, north at the top. Drawn in the game's
+// frame like the camera viewfinder (lensJob), with the fog pushed back so the ground shows.
+const mapLens = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 2000);
+function phoneMapShot({ x, z, span }, out, restore = true) {
+  const r = renderer, pr = r.getPixelRatio(), fog = scene.fog, fn = fog?.near, ff = fog?.far; r.getSize(_lensSize);
+  const k = Math.min(1, _lensSize.x / out.width, _lensSize.y / out.height), w = Math.floor(out.width * k), h = Math.floor(out.height * k), half = span / 2, ar = out.height / out.width;
+  try {
+    mapLens.left = -half; mapLens.right = half; mapLens.top = half * ar; mapLens.bottom = -half * ar;
+    mapLens.position.set(x, 600, z); mapLens.up.set(0, 0, -1); mapLens.lookAt(x, 0, z); mapLens.layers.mask = camera.layers.mask; mapLens.updateProjectionMatrix();
+    if (fog) { fog.near = 5000; fog.far = 6000; }
+    for (const c of clouds) { c._mv = c.visible; c.visible = false; }   // (a clear view of the ground, no clouds in the way)
+    r.setScissorTest(true); r.setViewport(0, 0, w, h); r.setScissor(0, 0, w, h); r.render(scene, mapLens);
+    out.getContext('2d').drawImage(r.domElement, 0, r.domElement.height - h * pr, w * pr, h * pr, 0, 0, out.width, out.height);
+    return true;
+  } catch { return false; }
+  finally { for (const c of clouds) if (c._mv != null) { c.visible = c._mv; c._mv = null; } if (fog) { fog.near = fn; fog.far = ff; } r.setScissorTest(false); r.getSize(_lensSize); r.setViewport(0, 0, _lensSize.x, _lensSize.y); if (restore) try { r.render(scene, camera); } catch { } }
+}
 let lensJob = null, lensLive = null;   // (one viewfinder frame to draw; or the camera filming a video, every frame)
 function phoneLensShot({ selfie = false, turn = 0, tilt = 0, zoom = 1 } = {}, out, restore = true) {
   if (!out) return false;
@@ -9027,6 +9044,9 @@ phone=createPhone({contacts:()=>phoneContacts(),sendMessage:(c,text)=>phoneSend(
   citizens:()=>society?.citizens||[],whereIs:c=>{const e=c&&c.id<peds.length?peds[c.id]:null;return e&&e.alive!==false&&!e.hidden?e.root.position.clone():null;},
   savings:()=>society?.state?.money?.player?.savings||0,takeSavings:n=>{const M=society?.state?.money?.player;if(!M)return 0;const t=Math.max(0,Math.min(M.savings||0,n));M.savings=(M.savings||0)-t;return Math.round(t);},
   reportFraud:c=>society?.justice?.charge(c,'fraud',{witnesses:[{reliability:.9,why:'the phone security log'}]}),waypoint:d=>setWaypoint(d),
+  mapView:(view,out,done)=>{lensJob=covered=>{const ok=phoneMapShot(view,out,covered);done?.(ok);};},
+  taxis:()=>(cityServices?.taxis||[]).map(c=>({x:c.v.group.position.x,z:c.v.group.position.z,yaw:c.v.group.rotation.y,city:c.city?.name||'',mine:!!c.called,arrived:!!c.arrived,free:!c.v.stolen&&!c.v.disabled&&!c.riderNPC&&!c.called,eta:c.route?Math.round(c.route.slice(c.index||0).reduce((d,p,i,a)=>d+(i?p.distanceTo(a[i-1]):p.distanceTo(c.v.group.position)),0)/9):0})),
+  playerXZ:()=>({x:player.position.x,z:player.position.z,yaw:inCar&&driving?driving.group.rotation.y:player.rotation.y}),
   lensLive:(o,out,fps=30)=>{if(!o){lensLive=null;return;}let last=0;lensLive=covered=>{const t=performance.now();if(t-last<1000/fps-4)return;last=t;phoneLensShot(o,out,covered);};},gameCanvas:()=>renderer.domElement,openTV:()=>movieTv?.show(),
   lens:(o,out,now)=>{if(now)return phoneLensShot(o,out);const opts={...o};lensJob=covered=>phoneLensShot(opts,out,covered);return true;},  snap:()=>{try{renderer.render(scene,camera);const src=renderer.domElement,c=document.createElement('canvas'),w=640,h=Math.round(640*src.height/src.width);c.width=w;c.height=h;c.getContext('2d').drawImage(src,0,0,w,h);return c.toDataURL('image/jpeg',0.82);}catch{return null;}},
   openMap:()=>worldMap?.show(),callTaxi:()=>cityServices?.callTaxi(player.position.clone()),openCareer:()=>careers?.openCareer(),openCityHall:()=>society?.openHall(),
@@ -9400,6 +9420,18 @@ for(const it of interactables)if(it.label==='Open town travel board')it.action=(
 movieTv=createMovieTv({interactables,position:()=>player.position,volume:()=>Math.max(0,Math.min(1,Number(localStorage.getItem('masterVolume')??80)/100)),pause(){locked=false;mouseHeld=false;document.exitPointerLock();$('start').style.display='none';},resume:requestGameControl});movieTv.register(civicTvScreen,new THREE.Vector3(CIVIC_OFFSET.x,.3,CIVIC_OFFSET.z-7));
 if(basements)movieTv.register(basements.cinemaTv.screen,basements.cinemaTv.at,()=>basements.cinemaTv.canSee(player.position));   // the basement cinema
 if(interiors.layouts.cinema_screen)movieTv.register(interiors.layouts.cinema_screen,new THREE.Vector3(-7000,.3,-1.5),()=>interiors.active===interiors.layouts.cinema);   // Starlight Cinema's big screen
+// YOUR LAPTOP: the Cryptic Book is a real laptop. Once you've bought it (phone > Cryptic Store) it sits open on the
+// coffee table at home, facing the sofa, and that's where you use it.
+{ const at=homeRooms.coffee,g=new THREE.Group();g.position.set(at.x,at.y,at.z);g.rotation.y=-Math.PI/2;g.visible=false;scene.add(g);   // (screen towards the sofa)
+  const alu=new THREE.MeshStandardMaterial({color:0xb9bec6,metalness:.7,roughness:.35});
+  const base=new THREE.Mesh(new THREE.BoxGeometry(.34,.018,.24),alu);base.position.set(0,.009,.04);g.add(base);
+  const keys=new THREE.Mesh(new THREE.PlaneGeometry(.3,.12),new THREE.MeshStandardMaterial({color:0x2a2d33,roughness:.8}));keys.rotation.x=-Math.PI/2;keys.position.set(0,.0185,.02);g.add(keys);
+  const lid=new THREE.Group();lid.position.set(0,.018,-.08);lid.rotation.x=-.28;g.add(lid);
+  const back=new THREE.Mesh(new THREE.BoxGeometry(.34,.22,.01),alu);back.position.y=.11;lid.add(back);
+  const screenTex=makeTex(256,160,q=>{const gr=q.createLinearGradient(0,0,256,160);gr.addColorStop(0,'#16324f');gr.addColorStop(1,'#1d1135');q.fillStyle=gr;q.fillRect(0,0,256,160);q.fillStyle='#eef3fa';q.font='bold 22px sans-serif';q.textAlign='center';q.fillText('CRYPTIC',128,80);q.font='12px sans-serif';q.fillText('Cryptic Book',128,102);});
+  const scr=new THREE.Mesh(new THREE.PlaneGeometry(.31,.19),new THREE.MeshBasicMaterial({map:screenTex}));scr.position.set(0,.11,.0055);lid.add(scr);
+  const use={pos:new THREE.Vector3(at.x,at.y,at.z),r:1.7,label:'Use your laptop (Cryptic Book)',action:()=>phone?.openLaptop()};
+  setInterval(()=>{const own=!!phone?.ownsLaptop;if(own===g.visible)return;g.visible=own;const i=interactables.indexOf(use);if(own&&i<0)interactables.push(use);else if(!own&&i>=0)interactables.splice(i,1);},1000); }
 const homeTvAt=homeRooms.tv;const homeTv=mesh(new THREE.PlaneGeometry(homeTvAt.w,homeTvAt.h),new THREE.MeshBasicMaterial({map:civicTvTexture}));homeTv.position.set(homeTvAt.x-.03,homeTvAt.y,homeTvAt.z);homeTv.rotation.y=homeTvAt.yaw;movieTv.register(homeTv,new THREE.Vector3(homeTvAt.x-1.4,homeTvAt.y-1.35,homeTvAt.z),()=>houseAt(player.position,-0.05)===houses[0]&&roomAt(player.position)?.name==='living');   // on the living-room wall, facing the sofa
 onlineAccount=createOnlineAccount({client:supabase,active:()=>onlinePlayReady&&!!hosting.room,snapshot:()=>({prog:{...prog},stats:{...stats},inventory,hasBag,adventure:adventureServices.snapshot(),support:supportSkills.snapshot(),supportCounters,monsterQuestKills,heroDungeonKills,villainKills,reputation:reputation.snapshot(),ownedCars:cityServices.snapshot().owned,quests:cityLife.quests.map(q=>({name:q.name,active:q.active,claimed:q.claimed,target:q.target}))})});
 applyLayout();

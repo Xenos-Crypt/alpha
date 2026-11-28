@@ -15,8 +15,6 @@ export const APPS = {
   camera:   { name: 'Camera', icon: '📷', pre: true },
   gallery:  { name: 'Photos', icon: '🖼️', pre: true },
   recorder: { name: 'Screen Recorder', icon: '⏺️', pre: true },
-  tv:       { name: 'TV', icon: '📺', pre: true },
-  laptopapp:{ name: 'Laptop', icon: '💻', pre: true },
   maps:     { name: 'Maps', icon: '🗺️', pre: true },
   messages: { name: 'Messages', icon: '💬', pre: true },
   taxi:     { name: 'Taxi', icon: '🚕', pre: true },
@@ -37,7 +35,7 @@ export const APPS = {
   quests:   { name: 'Quest Log', icon: '📜', price: 10, about: 'Your System quests, on your phone.' },
   security: { name: 'Security', icon: '🛡️', price: 40, about: 'Stops hackers getting into your phone and your bank, shows who tried, and lets you scout them and report them to the police.' },
   fitness:  { name: 'Fit Tracker', icon: '🏃', price: 15, about: 'Steps, distance and training today.' },
-  laptop:   { name: 'Cryptic Book (laptop)', icon: '💻', price: 300, device: true, about: 'A laptop: the same apps, full-size. Delivered to you straight away.' },
+  laptop:   { name: 'Cryptic Book (laptop)', icon: '💻', price: 300, device: true, about: 'A real laptop: the same apps, full-size. Delivered to your home, to the coffee table in the living room.' },
 };
 
 // Info Hub filters: what a message is about, from its words. Order is the order of the chips.
@@ -77,7 +75,7 @@ export function createPhone(ctx) {
 #crypticPhone .app i{font-style:normal;font-size:24px;width:52px;height:52px;border-radius:14px;display:grid;place-items:center;background:#ffffff1c}
 #crypticPhone h3{margin:2px 0 10px;font:700 18px system-ui}#crypticPhone .row{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid #ffffff14}
 #crypticPhone button.b{font:600 13px system-ui;padding:8px 12px;min-height:36px;border-radius:10px;border:0;background:#2f6fdf;color:#fff;cursor:pointer}#crypticPhone button.g{background:#ffffff22}
-#crypticPhone .pbtns{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:8px}#crypticPhone .home{height:5px;width:110px;border:0;padding:0;border-radius:3px;background:#fff9;cursor:pointer}#crypticPhone .pback{background:none;border:0;color:#8ec5ff;font:600 14px system-ui;padding:4px 2px;min-height:32px;cursor:pointer}#crypticPhone .apphead{display:flex;align-items:center;gap:6px;margin:2px 0 4px}#crypticPhone .apphead h3{margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#crypticPhone .apphead .pback{flex:none}#crypticPhone .body>button.b{margin:6px 8px 4px 0}#crypticPhone .body>input+button.b,#crypticPhone .body>textarea+button.b{margin-top:8px}#crypticPhone .chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}#crypticPhone .chip{font:600 12px system-ui;padding:5px 10px;min-height:30px;border-radius:999px;border:1px solid #ffffff33;background:#ffffff12;color:#fff;cursor:pointer}#crypticPhone .chip.on{background:#2f6fdf;border-color:#2f6fdf}#crypticPhone .app{position:relative}#crypticPhone .app b.n{position:absolute;top:-4px;right:2px;background:#e74c3c;color:#fff;border-radius:9px;padding:0 6px;font:700 11px/18px system-ui;min-width:18px}#crypticPhone .vf{display:block;width:100%;aspect-ratio:3/4;border-radius:14px;background:#000;touch-action:none;cursor:grab}#crypticPhone .vf.flash{animation:camflash .35s}@keyframes camflash{0%{filter:brightness(3)}100%{filter:none}}#crypticPhone .camtools{display:flex;align-items:center;justify-content:space-between;margin:10px 4px 4px}#crypticPhone .shutter{width:62px;height:62px;border-radius:50%;border:4px solid #fff;background:#ffffffd0;cursor:pointer;box-shadow:0 0 0 3px #0006 inset}#crypticPhone .shutter.rec{background:#ff3b30;border-color:#fff}#crypticPhone .cammodes{display:flex;justify-content:center;gap:18px;margin-top:8px}#crypticPhone .cammodes button{background:none;border:0;color:#fff9;font:700 12px system-ui;letter-spacing:.08em;padding:4px 2px;cursor:pointer}#crypticPhone .cammodes button.on{color:#ffd23f}#crypticPhone .vids{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}#crypticPhone .vids button{position:relative;aspect-ratio:3/4;border:0;border-radius:8px;background:#222 center/cover;cursor:pointer;color:#fff;padding:0}#crypticPhone .vids button span{position:absolute;left:4px;bottom:4px;font:600 11px system-ui;background:#0009;border-radius:6px;padding:1px 5px}#crypticPhone .vids button::after{content:'▶';position:absolute;inset:0;display:grid;place-items:center;font-size:22px;text-shadow:0 1px 4px #000}#crypticPhone .recbar{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#ff3b3033;border:1px solid #ff3b30;border-radius:12px;padding:8px 10px;margin-bottom:10px}#crypticPhone .walls{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#crypticPhone .walls button{position:relative;aspect-ratio:9/16;border-radius:8px;border:2px solid transparent;cursor:pointer;padding:0}#crypticPhone .walls button.on{border-color:#ffd23f}#crypticPhone .walls button span{position:absolute;left:0;right:0;bottom:3px;font:600 9px system-ui;color:#fff;text-shadow:0 1px 2px #000}#crypticPhone .lastpic{width:44px;height:44px;border-radius:10px;border:2px solid #fff8;background:#222 center/cover;cursor:pointer}#crypticPhone .camzoom{display:flex;justify-content:center;gap:6px;margin-top:8px}#crypticPhone .camzoom button.b{margin:0;padding:4px 10px;min-height:30px}#crypticPhone .camhint{opacity:.65;font-size:12px;text-align:center;margin:4px 0 0}#crypticPhone .pclose{background:#ffffff1a;color:#fff;border:1px solid #ffffff33;border-radius:999px;padding:3px 10px;font:12px system-ui;cursor:pointer}
+#crypticPhone .pbtns{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:8px}#crypticPhone .home{height:5px;width:110px;border:0;padding:0;border-radius:3px;background:#fff9;cursor:pointer}#crypticPhone .pback{background:none;border:0;color:#8ec5ff;font:600 14px system-ui;padding:4px 2px;min-height:32px;cursor:pointer}#crypticPhone .apphead{display:flex;align-items:center;gap:6px;margin:2px 0 4px}#crypticPhone .apphead h3{margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#crypticPhone .apphead .pback{flex:none}#crypticPhone .body>button.b{margin:6px 8px 4px 0}#crypticPhone .body>input+button.b,#crypticPhone .body>textarea+button.b{margin-top:8px}#crypticPhone .chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}#crypticPhone .chip{font:600 12px system-ui;padding:5px 10px;min-height:30px;border-radius:999px;border:1px solid #ffffff33;background:#ffffff12;color:#fff;cursor:pointer}#crypticPhone .chip.on{background:#2f6fdf;border-color:#2f6fdf}#crypticPhone .app{position:relative}#crypticPhone .app b.n{position:absolute;top:-4px;right:2px;background:#e74c3c;color:#fff;border-radius:9px;padding:0 6px;font:700 11px/18px system-ui;min-width:18px}#crypticPhone .vf{display:block;width:100%;aspect-ratio:3/4;border-radius:14px;background:#000;touch-action:none;cursor:grab}#crypticPhone .vf.flash{animation:camflash .35s}@keyframes camflash{0%{filter:brightness(3)}100%{filter:none}}#crypticPhone .camtools{display:flex;align-items:center;justify-content:space-between;margin:10px 4px 4px}#crypticPhone .shutter{width:62px;height:62px;border-radius:50%;border:4px solid #fff;background:#ffffffd0;cursor:pointer;box-shadow:0 0 0 3px #0006 inset}#crypticPhone .shutter.rec{background:#ff3b30;border-color:#fff}#crypticPhone .cammodes{display:flex;justify-content:center;gap:18px;margin-top:8px}#crypticPhone .cammodes button{background:none;border:0;color:#fff9;font:700 12px system-ui;letter-spacing:.08em;padding:4px 2px;cursor:pointer}#crypticPhone .cammodes button.on{color:#ffd23f}#crypticPhone .vids{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}#crypticPhone .vids button{position:relative;aspect-ratio:3/4;border:0;border-radius:8px;background:#222 center/cover;cursor:pointer;color:#fff;padding:0}#crypticPhone .vids button span{position:absolute;left:4px;bottom:4px;font:600 11px system-ui;background:#0009;border-radius:6px;padding:1px 5px}#crypticPhone .vids button::after{content:'▶';position:absolute;inset:0;display:grid;place-items:center;font-size:22px;text-shadow:0 1px 4px #000}#crypticPhone .recbar{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#ff3b3033;border:1px solid #ff3b30;border-radius:12px;padding:8px 10px;margin-bottom:10px}#crypticPhone .taximap{position:relative;width:100%;aspect-ratio:1;border-radius:14px;overflow:hidden;background:#1b2a1f}#crypticPhone .taximap canvas{position:absolute;inset:0;width:100%;height:100%}#crypticPhone .taxiinfo{margin:8px 0;font-size:13px;line-height:1.4}#crypticPhone .walls{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#crypticPhone .walls button{position:relative;aspect-ratio:9/16;border-radius:8px;border:2px solid transparent;cursor:pointer;padding:0}#crypticPhone .walls button.on{border-color:#ffd23f}#crypticPhone .walls button span{position:absolute;left:0;right:0;bottom:3px;font:600 9px system-ui;color:#fff;text-shadow:0 1px 2px #000}#crypticPhone .lastpic{width:44px;height:44px;border-radius:10px;border:2px solid #fff8;background:#222 center/cover;cursor:pointer}#crypticPhone .camzoom{display:flex;justify-content:center;gap:6px;margin-top:8px}#crypticPhone .camzoom button.b{margin:0;padding:4px 10px;min-height:30px}#crypticPhone .camhint{opacity:.65;font-size:12px;text-align:center;margin:4px 0 0}#crypticPhone .pclose{background:#ffffff1a;color:#fff;border:1px solid #ffffff33;border-radius:999px;padding:3px 10px;font:12px system-ui;cursor:pointer}
 #crypticPhone .crack{position:absolute;inset:0;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 200'%3E%3Cg stroke='white' stroke-opacity='.35' fill='none' stroke-width='.4'%3E%3Cpath d='M0 8 L14 18 L22 15 L35 30 M14 18 L10 34 L18 52 M22 15 L30 4 M35 30 L48 33 M35 30 L37 47'/%3E%3C/g%3E%3C/svg%3E") top left/100% 100% no-repeat}
 #crypticPhone img.ph{width:100%;border-radius:10px;display:block}#crypticPhone .pics{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}#crypticPhone .pics img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:4px;cursor:pointer}
 #crypticPhone textarea,#crypticPhone input{width:100%;box-sizing:border-box;background:#ffffff14;color:#fff;border:1px solid #ffffff2a;border-radius:10px;padding:8px;font:14px system-ui}
@@ -222,8 +220,6 @@ body.cinema #phoneBtn{visibility:hidden}`;
       body.append(button('Your videos', () => go('gallery'), 'g'));
     },
     maps() { close(); ctx.openMap(); },
-    tv() { close(); ctx.openTV?.(); },
-    laptopapp() { if (st().laptop) return setLaptop(true); ctx.toast('💻 You don\'t have a laptop yet. The Cryptic Book is in the Cryptic Store.'); app = 'store'; screens.store(); },
     security() { sec.render({ frame, row, button, esc, save, go, buy: n => { if (ctx.stats.gold < n) { ctx.toast(`Not enough cash: that's ${n} gold.`); return false; } ctx.stats.gold -= n; return true; } }, st()); },
     // Messages: text the people you know (and players in your room). People answer in their own time.
     messages() {
@@ -240,9 +236,45 @@ body.cinema #phoneBtn{visibility:hidden}`;
 
     career() { close(); ctx.openCareer(); },
     cityhall() { close(); ctx.openCityHall(); },
+    // Taxi: a live map from above of where your taxi is (once you've called one) and the nearest free taxis to you
     taxi() {
-      const body = frame('Taxi', '<p style="opacity:.8">A Cryptic Taxi picks you up where you are.</p>');
-      body.append(button('🚕 Call a taxi here', () => { close(); ctx.callTaxi(); }));
+      const body = frame('Taxi', '');
+      const wrap = document.createElement('div'); wrap.className = 'taximap';
+      const base = document.createElement('canvas'), over = document.createElement('canvas'); base.width = over.width = 300; base.height = over.height = 300; wrap.append(base, over);
+      const info = document.createElement('div'); info.className = 'taxiinfo';
+      const callB = button('🚕 Call the nearest taxi', () => { ctx.callTaxi(); setTimeout(() => { if (app === 'taxi') draw(true); }, 50); });
+      body.append(wrap, info, callB);
+      const fmtD = m => m < 1000 ? Math.round(m / 10) * 10 + ' m' : (m / 1000).toFixed(1) + ' km', fmtT = s => s < 60 ? Math.max(5, Math.round(s / 5) * 5) + ' s' : Math.ceil(s / 60) + ' min';
+      let view = null, lastShot = 0;
+      function draw(force) {
+        if (!open || app !== 'taxi' || !over.isConnected) return;
+        const me = ctx.playerXZ?.(), list = ctx.taxis?.() || []; if (!me) return;
+        const mine = list.find(t => t.mine), free = list.filter(t => t.free).map(t => ({ ...t, d: Math.hypot(t.x - me.x, t.z - me.z) })).sort((a, b) => a.d - b.d), near = free[0];
+        // frame you and your taxi (or you and the nearest one)
+        const other = mine || near, d = other ? Math.hypot(other.x - me.x, other.z - me.z) : 0;
+        const want = { x: other ? (me.x + other.x) / 2 : me.x, z: other ? (me.z + other.z) / 2 : me.z, span: Math.min(2400, Math.max(220, d * 1.5 + 80)) };
+        const moved = !view || Math.hypot(want.x - view.x, want.z - view.z) > view.span * 0.15 || Math.abs(want.span - view.span) > view.span * 0.25;
+        if (force || moved || performance.now() - lastShot > 8000) { view = want; lastShot = performance.now(); ctx.mapView?.(view, base); }   // (the ground picture is redrawn only when the view moves)
+        const g = over.getContext('2d'), W = over.width, H = over.height; g.clearRect(0, 0, W, H);
+        const px = x => (x - view.x) / view.span * W + W / 2, pz = z => (z - view.z) / view.span * W + H / 2;
+        const pin = (x, z, emoji, ring, label) => { const X = px(x), Y = pz(z); if (X < -20 || X > W + 20 || Y < -20 || Y > H + 20) return;
+          g.beginPath(); g.arc(X, Y, 13, 0, 7); g.fillStyle = ring; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke();
+          g.font = '15px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(emoji, X, Y + 1);
+          if (label) { g.font = '600 11px system-ui'; const tw = g.measureText(label).width + 10; g.fillStyle = '#000b'; g.fillRect(X - tw / 2, Y + 15, tw, 16); g.fillStyle = '#fff'; g.fillText(label, X, Y + 23); } };
+        for (const t of free.slice(1, 8)) pin(t.x, t.z, '🚕', '#5a5a5a', '');
+        if (near && !mine) pin(near.x, near.z, '🚕', '#2f6fdf', 'nearest');
+        if (mine) { g.setLineDash([6, 5]); g.strokeStyle = '#ffd23f'; g.lineWidth = 3; g.beginPath(); g.moveTo(px(mine.x), pz(mine.z)); g.lineTo(px(me.x), pz(me.z)); g.stroke(); g.setLineDash([]); pin(mine.x, mine.z, '🚕', '#f5b301', mine.arrived ? 'here' : 'your taxi'); }
+        // you: a dot with an arrow for the way you face
+        const X = px(me.x), Y = pz(me.z); g.save(); g.translate(X, Y); g.rotate(-me.yaw + Math.PI); g.fillStyle = '#2f80ed'; g.beginPath(); g.moveTo(0, -12); g.lineTo(7, 6); g.lineTo(0, 2); g.lineTo(-7, 6); g.closePath(); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); g.restore();
+        g.fillStyle = '#000a'; g.fillRect(W - 46, 6, 40, 18); g.fillStyle = '#fff'; g.font = '600 11px system-ui'; g.textAlign = 'center'; g.fillText('N ↑', W - 26, 15);
+        const sc = Math.round(view.span / 4 / 50) * 50 || 50; g.fillStyle = '#000a'; g.fillRect(6, H - 22, sc / view.span * W + 50, 16); g.fillStyle = '#fff'; g.fillRect(10, H - 16, sc / view.span * W, 4); g.textAlign = 'left'; g.fillText(fmtD(sc), sc / view.span * W + 14, H - 13);
+        info.innerHTML = mine
+          ? `<b>🚕 Your taxi</b> from ${esc(mine.city)}: ${mine.arrived ? '<b>it\'s here</b>, waiting for you.' : `${fmtD(Math.hypot(mine.x - me.x, mine.z - me.z))} away, about ${fmtT(mine.eta)}.`}`
+          : near ? `<b>Nearest taxi</b>: ${fmtD(near.d)} away (${esc(near.city)}). ${free.length} free taxi${free.length === 1 ? '' : 's'} on the map.` : 'No free taxis right now.';
+        callB.hidden = !!mine;
+        camTimer = setTimeout(draw, 1000);
+      }
+      clearTimeout(camTimer); draw(true);
     },
     infohub() {
       const c = ctx.calendar?.() || {}, d = new Date();
@@ -279,7 +311,7 @@ body.cinema #phoneBtn{visibility:hidden}`;
         if (a.pre) continue;
         const owned = a.device ? st().laptop : st().installed.includes(id);
         const r = row(`<span style="font-size:20px">${a.icon}</span> <b>${esc(a.name)}</b><br><small style="opacity:.7">${esc(a.about)}</small>`,
-          owned ? (a.device ? button('Open', () => setLaptop(true)) : button('Remove', () => { S.installed = S.installed.filter(x => x !== id); save(); go('store'); }, 'g'))
+          owned ? (a.device ? Object.assign(document.createElement('small'), { textContent: 'At home', style: 'opacity:.7' }) : button('Remove', () => { S.installed = S.installed.filter(x => x !== id); save(); go('store'); }, 'g'))
             : button(a.price ? `${a.price} gold` : 'Get', b2 => install(id, a, body)));
         body.append(r);
       }
@@ -289,7 +321,8 @@ body.cinema #phoneBtn{visibility:hidden}`;
       body.append(row('<b>Device</b>', Object.assign(document.createElement('span'), { textContent: laptop ? 'Cryptic Book' : ctx.premium?.() ? 'Cryptic Prime' : 'Cryptic C1 (cracked screen)' })));
       body.append(row('<b>Maker</b>', Object.assign(document.createElement('span'), { textContent: 'Cryptic, Government of Anthos' })));
       body.append(row('<b>Apps installed</b>', Object.assign(document.createElement('span'), { textContent: String(Object.keys(APPS).filter(has).length) })));
-      if (st().laptop) body.append(button(laptop ? 'Switch to phone' : 'Switch to laptop', () => setLaptop(!laptop)));
+      if (laptop) body.append(button('Close the laptop (back to your phone)', () => setLaptop(false)));
+      else if (st().laptop) body.append(Object.assign(document.createElement('p'), { textContent: '💻 Your Cryptic Book is on the coffee table at home. Go there to use it.', style: 'opacity:.75' }));
       body.append(Object.assign(document.createElement('h3'), { textContent: 'Wallpaper' }));
       const cur = S.wallpaper || { preset: 0 }, grid = document.createElement('div'); grid.className = 'walls';
       WALLS.forEach(([name, bg], i) => { const b = document.createElement('button'); b.type = 'button'; b.title = name; b.style.background = bg; if (!cur.photo && (cur.preset ?? 0) === i) b.className = 'on';
@@ -398,7 +431,7 @@ body.cinema #phoneBtn{visibility:hidden}`;
     if (a.price) ctx.stats.gold -= a.price;
     const body = frame('Cryptic Store', `<p>Downloading ${esc(a.name)}…</p><div style="height:8px;background:#ffffff22;border-radius:4px;overflow:hidden"><i style="display:block;height:100%;width:0;background:#2f6fdf;transition:width 1.2s"></i></div>`);
     requestAnimationFrame(() => { const bar = body.querySelector('i'); if (bar) bar.style.width = '100%'; });
-    setTimeout(() => { if (a.device) { S.laptop = true; ctx.toast('💻 Your Cryptic Book has arrived. Switch to it in your phone Settings.'); } else { S.installed.push(id); ctx.toast(`${a.icon} ${a.name} installed.`); } save(); go('store'); }, 1300);
+    setTimeout(() => { if (a.device) { S.laptop = true; ctx.toast('💻 Your Cryptic Book has been delivered to your home: it\'s on the coffee table in the living room. Use it there.'); } else { S.installed.push(id); ctx.toast(`${a.icon} ${a.name} installed.`); } save(); go('store'); }, 1300);
   }
   function setLaptop(on) { if (on && !st().laptop) return ctx.toast('You need a Cryptic Book. Get one in the Cryptic Store.'); laptop = on; if (!open) toggle(true); go('home'); }
 
@@ -468,7 +501,7 @@ body.cinema #phoneBtn{visibility:hidden}`;
     devices,
     get open() { return open; },
     securityTick: dt => sec.tick(dt, st(), save),   // (tests)
-    toggle, close, back, badge, openLaptop: () => setLaptop(true), receive,
+    toggle, close, back, badge, openLaptop: () => setLaptop(true), get ownsLaptop() { return !!st().laptop; }, receive,
     reset() { S = null; things.clear(); },   // a different player signed in
     update(p, onFoot) { const t = performance.now(), dt = Math.min(1, (t - (lastTick || t)) / 1000); lastTick = t; if (S || uid()) sec.tick(dt, st(), save); if (onFoot && last) { const d = Math.hypot(p.x - last.x, p.z - last.z); if (d < 3) { st().steps += d; } } last = onFoot ? { x: p.x, z: p.z } : null; },
     save,
