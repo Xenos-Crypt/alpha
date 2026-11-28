@@ -7563,12 +7563,24 @@ let WEATHER_CYCLE = ['clear', 'rain', 'clear', 'snow'], weatherIdx = 0;   // rep
 const WEATHER_LABEL = { clear: '☀️ Clear', rain: '🌧️ Raining', snow: '❄️ Snowing' };
 const RAIN_TOP = new THREE.Color(0x56697c), RAIN_HAZE = new THREE.Color(0x7d91a6), RAIN_LIGHT = new THREE.Color(0x8fa9c4);
 let rain = null, playerIndoors = false;
+// The weather ahead is decided in advance (what comes next, and for how long), so the Weather app's forecast is the
+// weather you'll actually get, the way a forecast should be.
+const weatherSpell = s => s === 'clear' ? 90 + rand() * 120 : s === 'snow' ? 50 + rand() * 40 : 45 + rand() * 45;
+let weatherAhead = [];
+function planWeather() { let i = weatherIdx; while (weatherAhead.length < 12) { i = (i + 1) % WEATHER_CYCLE.length; weatherAhead.push({ state: WEATHER_CYCLE[i], secs: weatherSpell(WEATHER_CYCLE[i]) }); } }
+function weatherForecast() {   // what's coming, in game-clock times (a real second is 24*3600/DAY_LEN game seconds)
+  planWeather(); const k = 86400 / DAY_LEN, now = (dayTime * 24 + 6) % 24 * 3600; let t = weatherT;
+  const out = [{ state: weatherState, label: WEATHER_LABEL[weatherState], from: now, to: now + weatherT * k }];
+  for (const w of weatherAhead) { out.push({ state: w.state, label: WEATHER_LABEL[w.state], from: now + t * k, to: now + (t + w.secs) * k }); t += w.secs; }
+  return { spells: out, cycle: [...WEATHER_CYCLE], season: seasons?.calendar?.season };
+}
 function updateWeather(dt) {
   weatherT -= dt;
   if (weatherT <= 0) {
-    weatherIdx = (weatherIdx + 1) % WEATHER_CYCLE.length; const next = WEATHER_CYCLE[weatherIdx];
+    planWeather(); const w = weatherAhead.shift();
+    weatherIdx = (weatherIdx + 1) % WEATHER_CYCLE.length; const next = w.state;
     weatherState = next;
-    weatherT = next === 'clear' ? 90 + rand() * 120 : next === 'snow' ? 50 + rand() * 40 : 45 + rand() * 45;
+    weatherT = w.secs;
     toast(next === 'clear' ? 'The weather has cleared up.' : next === 'snow' ? 'Snow is starting to fall.' : 'Rain is moving in.');
     $('weatherBadge').textContent = WEATHER_LABEL[weatherState];
     if (weatherState === 'snow') toast('Roads are icy — cars handle looser, and trams/buses have paused service.');
@@ -9055,12 +9067,15 @@ phone=createPhone({contacts:()=>phoneContacts(),sendMessage:(c,text)=>phoneSend(
   savings:()=>society?.state?.money?.player?.savings||0,takeSavings:n=>{const M=society?.state?.money?.player;if(!M)return 0;const t=Math.max(0,Math.min(M.savings||0,n));M.savings=(M.savings||0)-t;return Math.round(t);},
   reportFraud:c=>society?.justice?.charge(c,'fraud',{witnesses:[{reliability:.9,why:'the phone security log'}]}),waypoint:d=>setWaypoint(d),
   mapView:(view,out,done)=>{lensJob=covered=>{const ok=phoneMapShot(view,out,covered);done?.(ok);};},
+  // the Taxi app books like a ride app (city-services.js): places to go, a price, the driver, cancelling
+  places:()=>townPlaces.destinations.filter(d=>Number.isFinite(d.x)&&Number.isFinite(d.z)&&Math.hypot(d.x-170,d.z-150)<3000).map(d=>({name:d.name,x:d.x,z:d.z,d:Math.hypot(d.x-player.position.x,d.z-player.position.z)})),
+  taxiQuote:d=>cityServices?.quote(player.position.clone(),new THREE.Vector3(d.x,0,d.z)),taxiBook:d=>cityServices?.book(player.position.clone(),new THREE.Vector3(d.x,0,d.z),d.name),taxiCancel:()=>cityServices?.cancel(),taxiRide:()=>cityServices?.ride()||{phase:'none'},
   taxis:()=>(cityServices?.taxis||[]).map(c=>({x:c.v.group.position.x,z:c.v.group.position.z,yaw:c.v.group.rotation.y,city:c.city?.name||'',mine:!!c.called,arrived:!!c.arrived,free:!c.v.stolen&&!c.v.disabled&&!c.riderNPC&&!c.called,eta:cityServices.eta?.(c)||0})),
   playerXZ:()=>({x:player.position.x,z:player.position.z,yaw:inCar&&driving?driving.group.rotation.y:player.rotation.y}),
   lensLive:(o,out,fps=30)=>{if(!o){lensLive=null;return;}let last=0;lensLive=covered=>{const t=performance.now();if(t-last<1000/fps-4)return;last=t;phoneLensShot(o,out,covered);};},gameCanvas:()=>renderer.domElement,openTV:()=>movieTv?.show(),
   lens:(o,out,now)=>{if(now)return phoneLensShot(o,out);const opts={...o};lensJob=covered=>phoneLensShot(opts,out,covered);return true;},  snap:()=>{try{renderer.render(scene,camera);const src=renderer.domElement,c=document.createElement('canvas'),w=640,h=Math.round(640*src.height/src.width);c.width=w;c.height=h;c.getContext('2d').drawImage(src,0,0,w,h);return c.toDataURL('image/jpeg',0.82);}catch{return null;}},
   openMap:()=>worldMap?.show(),callTaxi:()=>cityServices?.callTaxi(player.position.clone()),openCareer:()=>careers?.openCareer(),openCityHall:()=>society?.openHall(),
-  calendar:()=>seasons?.calendar,calendarOn:d=>calendarFor(d),weather:()=>WEATHER_LABEL[weatherState],
+  calendar:()=>seasons?.calendar,calendarOn:d=>calendarFor(d),weather:()=>WEATHER_LABEL[weatherState],forecast:()=>weatherForecast(),
   notices:()=>notices,unreadNotices:()=>unreadNotices,seenNotices:()=>{unreadNotices=0;noticeBadge();},gameTime:()=>{const h=(dayTime*24+6)%24;return String(Math.floor(h)).padStart(2,'0')+':'+String(Math.floor(h%1*60)).padStart(2,'0');},
   news:()=>(society?.state?.news||[]).map(n=>n.text),quests:()=>system?.quests?.()||[],
   openBanking:()=>{if(!bankPanel?.phone)return false;bankPanel.openPhone();return true;}});
@@ -9183,7 +9198,7 @@ circus=buildCircus({scene,colliders,interactables,sitSpots,planeBlocks,makeTex,t
     gardenTrees:[],
     livingCorner:(()=>{const r=homeRooms.rooms.find(q=>q.name==='living');return r?{x:r.minX+0.7,z:r.maxZ-0.7}:null;})(),
     playerPos:()=>player.position,burst:(at,c)=>burst(at,70,[c,0xffffff],16,0.28,1.5,3,0)});
-  WEATHER_CYCLE=seasons.weatherCycle;weatherIdx=0;
+  WEATHER_CYCLE=seasons.weatherCycle;weatherIdx=0;weatherAhead=[];
   // St Mary's, the port and the naval base, brought up to date
   { const up={...leisureCtx,glowMats,maxHp:()=>maxHp()};
     hospitalPlus=upgradeHospital(up,{top:HOSPITAL_TOP}); HOSPITAL_POS.copy(hospitalPlus.bay);
@@ -9491,6 +9506,11 @@ for(const it of interactables)if(it.label==='Open town travel board')it.action=(
 movieTv=createMovieTv({interactables,position:()=>player.position,volume:()=>Math.max(0,Math.min(1,Number(localStorage.getItem('masterVolume')??80)/100)),pause(){locked=false;mouseHeld=false;document.exitPointerLock();$('start').style.display='none';},resume:requestGameControl});movieTv.register(civicTvScreen,new THREE.Vector3(CIVIC_OFFSET.x,.3,CIVIC_OFFSET.z-7));
 if(basements)movieTv.register(basements.cinemaTv.screen,basements.cinemaTv.at,()=>basements.cinemaTv.canSee(player.position));   // the basement cinema
 if(interiors.layouts.cinema_screen)movieTv.register(interiors.layouts.cinema_screen,new THREE.Vector3(-7000,.3,-1.5),()=>interiors.active===interiors.layouts.cinema);   // Starlight Cinema's big screen
+// A CHARGER at home: a wall socket by the sofa. Plug your phone in and it charges while you stay close (walk off and
+// it comes with you, unplugged).
+{ const at=homeRooms.coffee,lr=homeRooms.rooms.find(q=>q.name==='living'),sx=lr?lr.minX+0.6:at.x-1.2,sz=lr?Math.max(lr.minZ+0.6,Math.min(lr.maxZ-0.6,at.z)):at.z,sy=at.y-0.1;   // (on the living-room wall, level with the coffee table)
+  const plate=new THREE.Mesh(new THREE.BoxGeometry(.12,.08,.02),new THREE.MeshStandardMaterial({color:0xf2f2f2,roughness:.6}));plate.position.set(sx,sy,sz);scene.add(plate);
+  interactables.push({pos:new THREE.Vector3(sx,sy,sz),r:2,get label(){return phone?.charging?'Unplug your phone':'Plug your phone in to charge ('+Math.round(phone?.battery??100)+'%)';},action:()=>phone?.plugIn(new THREE.Vector3(sx,sy,sz))}); }
 // YOUR LAPTOP: the Cryptic Book is a real laptop. Once you've bought it (phone > Cryptic Store) it sits open on the
 // coffee table at home, facing the sofa, and that's where you use it.
 { const at=homeRooms.coffee,g=new THREE.Group();g.position.set(at.x,at.y,at.z);g.rotation.y=-Math.PI/2;g.visible=false;scene.add(g);   // (screen towards the sofa)
@@ -9539,7 +9559,7 @@ function frame() {
   const nowFrame=performance.now(),frameMs=nowFrame-lastFrameAt;lastFrameAt=nowFrame;perfWarmup+=frameMs;
   if(locked&&!document.hidden&&!manualGraphics&&perfWarmup>5000){const next=qualityGovernor.frame(optimiser.cpuHeavy?Math.min(frameMs,30):frameMs,gfxQuality);if(next)setGraphicsQuality(next,false);}   // steps down when slow, back up when there's room (never above what this device can handle)
   if(document.hidden&&!(onlinePlayReady&&hosting.room)){clock.getDelta();requestAnimationFrame(frame);return;}
-  const running=(locked||(onlinePlayReady&&!!hosting.room))&&!menuPaused;   // (the action menu pauses the game)
+  const running=(locked||!!phone?.open||(onlinePlayReady&&!!hosting.room))&&!menuPaused;   // (the action menu pauses the game; using your phone doesn't: the world goes on, the taxi keeps coming)
   const rawDt = Math.min(clock.getDelta(), 0.05);
   let dt = rawDt;
   optimiser.beginFrame(); const simStart = performance.now();
