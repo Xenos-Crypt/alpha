@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import {createLift} from './lifts.js';
-export const SPACE_CENTRE={x:985,z:-470};   // where the complex stands (the 9-storey centre's front door); its pad is 150 m north
+// Where the complex stands (the 9-storey centre's front door); its pad is 150 m north. It used to be at (985, -470),
+// which put it on the admin's Xenos Estate (the mansion's forecourt): it's on open land east of the Capital now, beside
+// the Orbital Forge shipyard, 190 m from The Reserve's homes and 240 m from the Capital's streets.
+export const SPACE_CENTRE={x:698,z:855};
 // The complex was built round (420, 720) in Capital; it now stands on open land in the north-east, well away from
 // any other building. Everything below is still written in the old coordinates and shifted as a whole: meshes sit in
 // `root` (moved), and colliders, interactables, people, the player and teleports go through the helpers below.
