@@ -1,6 +1,6 @@
 # Website-to-Unity migration
 
-Source baseline: `Xenos-Crypt/alpha` commit `55e872f7c2416d424e5150ee804dcedaefdf9711` (27 November 2026). The current browser application remains separate. The user's Unity transport models and designs are retained.
+Location inventory baseline: `Xenos-Crypt/alpha` commit `55e872f7c2416d424e5150ee804dcedaefdf9711` (27 November 2026). The current browser application remains separate. The user's Unity transport models and designs are retained.
 
 ## Location coverage
 
@@ -48,3 +48,7 @@ Browser verification exposed an integration issue: the existing dome cloak disab
 C# logic/syntax checks and the actual Unity scene review pass. The scene review covers neutrality, faction thresholds, paid kindness and cooldown, persistence, combat attribution, exterior visibility while the city is cloaked, entrance/aisle collision clearance and cathedral shelter bounds. Reference renders were inspected and revised to close roof-end gaps and improve interior lighting.
 
 The corrected Unity Web build succeeds. Chromium loads the real instanced player with no recorded browser errors; reputation starts at 0 Neutral, the compound and believers remain visible outside the dome, and the player walks through the gate. The arrival and courtyard screenshots were inspected after fixing the cloak-parenting bug. Reports and images are in `Logs/`. These are local software-rendered checks, not a mobile frame-rate guarantee. The complete website location migration, richer compound detailing/side rooms and authenticated Story Mode persistence remain unfinished.
+
+## Source refresh ? 28 November 2026
+
+Fetched website main at `373277fe` and merged it into the Unity source branch. The Unity Web loading video and poster now exactly match that revision (replacement video introduced by `783a697a`). The 710-record inventory remains from `55e872f7`; it has not been regenerated for the newer world. New website entrance roads, door-entry restrictions, terrain and other gameplay changes are present as website source, but are not yet ported into the Unity runtime. Do not treat a Git merge as runtime feature parity.
