@@ -53,7 +53,7 @@ export function buildTransport(ctx){
   else if(a.state==='takeoff'){if(moveTo(a,new THREE.Vector3(-550,70,390),28,dt)){a.state='cruise';a.timer=0;}}
   else if(a.state==='cruise'){if(moveTo(a,new THREE.Vector3(-550,60,-400),30,dt)){a.state='approach';a.timer=0;}}
   for(const p of people){const unloading=a.state==='unloading',boarding=a.state==='boarding',progress=Math.min(1,a.timer/10);p.h.root.visible=unloading||boarding;if(p.h.root.visible){const t=boarding?1-progress:progress;p.h.root.position.set(-623-t*25,0,24+t*30+p.phase*.6);p.h.root.rotation.y=boarding?Math.PI/2:-Math.PI/2;animatePerson(p.h,true,dt);}}
-  for(const s of [...services,a]){s.interaction.pos.copy(s.g.position).add(new THREE.Vector3(0,0,s.name==='Train'?3:-9));s.interaction.label=transit.rider===s?'Leave '+s.name:'Board '+s.name;s.g.visible=!(transit.rider===s&&ctx.firstPerson());}
+  for(const s of [...services,a]){s.interaction.pos.copy(s.g.position).add(new THREE.Vector3(0,0,s.name==='Train'?3:-9));{const fare=s===a?ctx.fares?.flight:s.name==='Tram'?ctx.fares?.tram:ctx.fares?.train;s.interaction.label=transit.rider===s?'Leave '+s.name:'Board '+s.name+(fare?' ('+fare+' gold)':'');}s.g.visible=!(transit.rider===s&&ctx.firstPerson());}
  boardTimer-=dt;if(boardTimer<=0){boardTimer=1;for(const {s,x,board}of stopBoards){const eta=railArrival(s,x);board.update(eta?.boarding?'BOARDING NOW':eta?'ARRIVAL ~'+formatWait(eta.seconds):'NO SERVICE',eta?.boarding?'Doors close in '+Math.ceil(eta.seconds)+' seconds':'Estimated from vehicle location');}}
   if(transit.rider)ctx.carry(transit.rider.g.position.clone().add(new THREE.Vector3(0,.7,0)));
  }

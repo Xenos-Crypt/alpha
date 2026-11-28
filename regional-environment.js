@@ -20,6 +20,8 @@ export function buildRegionalEnvironment(ctx){
   box(3,.25,12,island.x,.08,island.z-island.r-4,0x85745b,false);label(island.name,island.x,island.z-island.r+2);
  }
  return {regions,islands,squirrels,roadMeshes,
+  // the streets of Riverside and the Capital: a 16 m road every 40 m each way (as laid above)
+  isRoad(x,z){for(const g of regions)if(x>=g.minX-8&&x<=g.maxX+8&&z>=g.minZ-8&&z<=g.maxZ+8){const dx=Math.abs(x-Math.round(x/40)*40),dz=Math.abs(z-Math.round(z/40)*40);return (dx<=7.5&&x>=g.minX-8&&x<=g.maxX+8)||(dz<=7.5&&z>=g.minZ-8&&z<=g.maxZ+8);}return false;},
   groundAt(x,z){for(const i of islands)if(Math.hypot(x-i.x,z-i.z)<=i.r||(Math.abs(x-i.x)<=1.5&&z>=i.z-i.r-10&&z<=i.z-i.r))return .2;for(const r of regions)if(x>=r.minX-8&&x<=r.maxX+8&&z>=r.minZ-8&&z<=r.maxZ+8){const dx=Math.abs(x-Math.round(x/40)*40),dz=Math.abs(z-Math.round(z/40)*40);return dx>8&&dx<=12||dz>8&&dz<=12?(r.name==='Ashford Capital'?.4:.2):dx<=8||dz<=8?(r.name==='Ashford Capital'?.28:.08):(r.name==='Ashford Capital'?.2:.15);}return null;},
   update(time){for(const a of squirrels){const candidate=new THREE.Vector3(a.x+Math.sin(time*.4+a.phase)*1.4,.2,a.z+Math.cos(time*.35+a.phase)*1.4);if(!ctx.insideCollider(candidate)){a.g.position.copy(candidate);a.g.rotation.y=time*.4+a.phase;}}}
  };
