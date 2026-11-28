@@ -9352,6 +9352,7 @@ const roadGrid = new Map(), ROAD_CELL = 20;
     }
     if (!['BoxGeometry', 'PlaneGeometry'].includes(g.type)) return;
     tmpC.copy(m.color); const lum = tmpC.r * 0.3 + tmpC.g * 0.59 + tmpC.b * 0.11; if (lum > 0.08 && !m.map) { if (lum > 0.32) return; }   // (up to mid-grey: the Capital's roads are 0x444b50)
+    if (!m.map && tmpC.g > tmpC.r * 1.08 && tmpC.g > tmpC.b * 1.15) return;   // green: a lawn or a field, never a road (the campus quad and the grey-green ground east of the city used to count as road, so traffic and taxis cut across them)
     if (!g.boundingBox) g.computeBoundingBox(); const bb = g.boundingBox.clone().applyMatrix4(o.matrixWorld);
     if (bb.max.y > 0.35 || bb.min.y < -0.4 || bb.max.y - bb.min.y > 0.3) return;
     const w = bb.max.x - bb.min.x, d = bb.max.z - bb.min.z; if (Math.max(w, d) < 6 || w * d > 200000 || (m.map && lum > 0.2)) return;

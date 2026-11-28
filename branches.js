@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 
 export const BRANCHES = [
-  { kind: 'local', name: 'Westhaven Local · Eastside', x: 367, z: 14, face: 'N' },
+  { kind: 'local', name: 'Westhaven Local · Eastside', x: 367, z: 17.5, face: 'N' },
   { kind: 'local', name: 'Westhaven Local · Northfield', x: -194, z: -459, face: 'S' },
   { kind: 'local', name: 'Westhaven Local · Crossroads', x: 370, z: 522, face: 'E' },
   { kind: 'shop', name: 'Ashford News & Grocer', x: -23, z: -366, face: 'E' },
@@ -17,11 +17,11 @@ export const BRANCHES = [
   { kind: 'arcade', name: 'Pixel Palace Crossroads', x: 546, z: 370, face: 'S' },
   { kind: 'church', name: "St Mary's Church", x: 142, z: -421, face: 'N' },
   { kind: 'church', name: 'Riverside Baptist Church', x: 426, z: 370, face: 'S' },
-  { kind: 'mosque', name: 'Westhaven Central Mosque', x: 463, z: 14, face: 'N' },
+  { kind: 'mosque', name: 'Westhaven Central Mosque', x: 463, z: 17.5, face: 'N' },
   { kind: 'mosque', name: 'Northfield Masjid', x: -122, z: -421, face: 'N' },
-  { kind: 'bank', name: 'Meridian Bank · Eastside branch', x: 506, z: -101, face: 'S' },
+  { kind: 'bank', name: 'Meridian Bank · Eastside branch', x: 506, z: -110, face: 'S' },
   { kind: 'cafe', name: 'Brew & Bean Café', x: 202, z: -421, face: 'N' },
-  { kind: 'pharmacy', name: 'Westhaven Pharmacy', x: 607, z: -22, face: 'S' },
+  { kind: 'pharmacy', name: 'Westhaven Pharmacy', x: 632, z: -22, face: 'S' },
   { kind: 'office', name: 'Nexus Cyber Systems · North Office', x: 674, z: -63, face: 'N' },
   { kind: 'jobcentre', name: 'Westhaven Job Centre', x: 319, z: -22, face: 'S' },
   { kind: 'college', name: 'Ashford Polytechnic', x: 82, z: -421, face: 'N' },

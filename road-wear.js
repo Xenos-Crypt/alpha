@@ -115,7 +115,7 @@ export function createRoadWear(ctx) {
   }
   function packUp(crew) { crew.g.visible = false; crew.team.forEach(h => { h.root.visible = false; }); crew.it.pos.set(0, -999, 0); crew.target = null; crew.helped = false; }
   // ---- driving: the depot, and a route along the roads (a search over a grid of road points) ----
-  const DEPOT_NEAR = ctx.depot || [640, -93];
+  const DEPOT_NEAR = ctx.depot || [640, -97];
   let depot = null;
   function findDepot() {
     if (depot) return depot;

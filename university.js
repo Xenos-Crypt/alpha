@@ -18,7 +18,7 @@ export function buildUniversity(ctx) {
   const { x: cx } = CAMPUS;
 
   // access road from the East Road and the gate
-  B(9, 0.06, 36, cx, 0.045, -100, 0x2e3135, false, { rough: 0.95 });
+  B(9, 0.06, 21, cx, 0.045, -108, 0x2e3135, false, { rough: 0.95 });
   for (const s of [-1, 1]) { B(1.4, 6, 1.4, cx + s * 6.5, 3, CAMPUS.gateZ, stone, true); C(0.9, 0.6, cx + s * 6.5, 6.3, CAMPUS.gateZ, stone); }
   B(14.4, 1.4, 1.2, cx, 6.2, CAMPUS.gateZ, stone); sign('UNIVERSITY OF WESTHAVEN', 'founded 1891 · scientia et virtus', 12, cx, 6.2, CAMPUS.gateZ + 0.65, 0);
   // low railings round the campus, with the gate gap
