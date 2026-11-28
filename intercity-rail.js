@@ -161,7 +161,7 @@ export function buildIntercityRail(ctx){
   for(const dz of [-14,-2,12]){part(.6,.12,2.4,P(PLAT_OUT-1.1),DECK+.5,s.z+dz,0x6e6051);part(.1,.5,2.4,P(PLAT_OUT-.8),DECK+.8,s.z+dz,0x6e6051);ctx.sitSpots?.push({x:P(PLAT_OUT-1.1),z:s.z+dz,yaw:v>0?-Math.PI/2:Math.PI/2,seatY:DECK+.85,label:'Sit and wait for the train'});}
   ctx.destinations?.push({name:s.name+' railway station',x:sx,z:s.z+STAIR_BOT-3});
   // interactions
-  const boardSpot={pos:new THREE.Vector3(P(PLAT_IN+1.2),DECK,s.z),r:PLAT_LEN/2+1,label:'Board the intercity train',action:()=>boardAt(s)};
+  const boardSpot={pos:new THREE.Vector3(P(PLAT_IN+1.2),DECK,s.z),r:PLAT_LEN/2+1,label:'Board the intercity train'+(ctx.fares?` (${ctx.fares.intercity} gold)`:''),action:()=>boardAt(s)};
   // the boarding spot covers the whole platform edge: it only reaches when you stand near the edge
   s.boardSpot=boardSpot;ctx.interactables.push(boardSpot);
   s.cab=cab;s.liftX=lx;s.liftZ=lz;
@@ -174,6 +174,7 @@ export function buildIntercityRail(ctx){
   if(!ctx.canBoard())return;
   const i=stops.indexOf(s);
   if(wait<=0||index!==i){ctx.toast(`The train isn't here yet. Next train: ${etaText(i)}.`);return;}
+  if(ctx.fares&&ctx.fare&&!ctx.fare(ctx.fares.intercity,'Intercity ticket'))return;   // a ticket, paid as you board
   rider=true;ctx.prepare();announced=index;
   ctx.toast('You board the intercity train. It stops at every station — press E (or the action button) when it stops to get off.');
  }

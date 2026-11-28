@@ -1,3 +1,4 @@
+import { createSkyBodies } from './sky-bodies.js';
 import {createReputation} from './reputation.js';
 import { startupStage } from './startup-scheduler.js';
 import { enforcementResponse } from './enforcement-response.js';
@@ -72,6 +73,8 @@ import {buildShipMesh, buildShipyard} from './spaceships.js';
 import {buildSpaceWing, buildMilitaryShip} from './space-wing.js';
 import {buildSkyCity} from './sky-city.js';
 import {buildDeepCity} from './deep-city.js';
+import {buildWilds} from './wilds.js';
+import {buildAccessRoads} from './access-roads.js';
 import {createSolidProps} from './solid-props.js';
 import {auditScene} from './world-grid.js';
 import {buildBlackMarket, NARROWS, hasTool} from './black-market.js';
@@ -83,10 +86,10 @@ import {createConditions,conditionOf} from './condition.js';
 import {createLicences} from './licences.js';
 import {createFootball} from './football.js';
 import {createRace} from './race.js';
-import {buildDoors,shopOpen} from './doors.js';
+import {buildDoors,shopOpen,doorReach} from './doors.js';
 import { profileDevice, createQualityGovernor, createOptimiser } from './device-profile.js';
 import {createWalkIns,WALKIN_STOREY} from './walkin.js';
-import {buildHills, buildRidge} from './hills.js';
+import {buildHills, buildRidge, onHillRoad} from './hills.js';
 import {buildVehicleDealers} from './vehicle-dealers.js';
 import {createMarketPanel} from './market-panel.js';
 import {createProperty} from './property.js';
@@ -140,7 +143,7 @@ import { makeRundown, buildAdminEstate } from './home-styles.js';
 import { createSlum, createRent, SLUM_HOME, SLUM_HOME_Y, SLUM_HOME_YARD, slumGroundAt, RENT } from './slum.js';
 import { upgradeHospital, upgradePort, upgradeNavy } from './civic-upgrades.js';
 import { buildVenueFences } from './venue-fences.js';
-import { buildRoadLinks } from './road-links.js';
+import { buildRoadLinks, LINKS as ROAD_LINKS, linkGroundAt } from './road-links.js';
 import { createCockpit, EYE as COCKPIT_EYE } from './car-cockpit.js';
 import { buildSupermarket } from './supermarket.js';
 import { createRoadWear } from './road-wear.js';
@@ -370,6 +373,7 @@ function makeTex(w, h, draw) {
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
+const skyBodies = createSkyBodies({ THREE, scene, makeTex });   // the sun's glow, the moon and its phase, the stars, the planets (sky-bodies.js)
 function speckle(g, w, h, count, colors, size = 2) {
   for (let i = 0; i < count; i++) {
     g.fillStyle = colors[Math.floor(rand() * colors.length)];
@@ -535,6 +539,7 @@ let roadLaw=null,hunterGuilds=null,frontier=null,border=null,yabatan=null,venues
 let poisonLand = null;
 let interiorFloorAt = null;   // upper floors, lifts and stairs inside buildings (interiors.js)
 let resistingUntil = 0;   // you fought the police or the military recently: the patrol ships may open fire (arrest first otherwise)
+let wilds = null;   // the forests along the south, the hidden church and the snow monsters outside the shield (wilds.js)
 let skyCity = null, deepCity = null, shipyard = null, spaceWing = null;   // shipyard: Orbital Forge (spaceships.js)   // Skyhaven (sky-city.js) and Deephaven (deep-city.js)
 let spaceCentre = null, volcanicIsland = null, ghostIsland = null, worldAudio = null;
 let harbour = null, townPlaces = null, transport = null, harbourBridge = null, urban = null, sewers = null, regionalEnvironment = null, metro = null;
@@ -1724,7 +1729,8 @@ let lastInputAt = -1e9; const notices = []; let unreadNotices = 0;
 const MOVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'Space']);
 addEventListener('keydown', e => { if (!e.repeat && !MOVE_KEYS.has(e.code)) lastInputAt = performance.now(); }, true);
 for (const ev of ['mousedown', 'touchstart', 'click']) addEventListener(ev, () => { lastInputAt = performance.now(); }, true);
-function noticeBadge() { const b = document.getElementById('phoneBtn'); if (b) b.dataset.unread = unreadNotices ? String(unreadNotices) : ''; }
+function noticeBadge() { let ph = null; try { ph = phone; } catch { }   // (not created yet early in loading)
+  if (ph?.badge) return ph.badge(); const b = document.getElementById('phoneBtn'); if (b) b.dataset.unread = unreadNotices ? `ℹ️ ${unreadNotices}` : ''; }   // the phone button says which app has something new
 function toast(text) {
   if (talkCapture) { talkCapture(text); return; }   // (someone talking to you: it goes in the talk box)
   try { if (snackShop?.talking && snackShop.echo(text)) return; } catch { }   // talking to someone: what they say shows in the talk box
@@ -2604,7 +2610,7 @@ function saveSolo() {
       kitchen:kitchen?.snapshot(),rent:rent?.snapshot(),careers:careers?.snapshot(),roadWear:roadWear?.snapshot(),adventure:adventureServices?.snapshot(),buildingCondition:conditions?.snapshot(),property:property?.snapshot(),licences:licences.snapshot(),cityServices:cityServices?.snapshot(),support: supportSkills?.snapshot(),supportCounters,heroDungeonKills,reputation:reputation.snapshot(),stats:{...stats},inventory,hasBag,dayTime,reconstructionDays,pitch,cameraView,monsterQuestKills,
       metro:metro?.snapshot(),sewer:sewers?.snapshot(),law:roadLaw?.snapshot(),hunter:hunterGuilds?.snapshot(),transport:transport?.snapshot(),sitting:sitting&&activeSitSpot?{x:activeSitSpot.x,z:activeSitSpot.z}:null,
       navy:navy?.snapshot(),intercityRail:intercityRail?.snapshot(),questState:cityLife?.quests.map(q=>({name:q.name,active:q.active,claimed:q.claimed,target:q.target})),space:spaceCentre?.snapshot(),
-      driving:inCar&&driving?{kind:driving.kind,name:driving.name,ownedId:driving.ownedId,index:vehicles.indexOf(driving),position:driving.group.position.toArray(),rotation:driving.group.rotation.toArray(),health:driving.health,speed:driving.speed,alt:driving.alt}:null,
+      driving:inCar&&driving?{kind:driving.kind,name:driving.name,ownedId:driving.ownedId,machineId:driving.machineId,heli:!!driving.heli&&!driving.spaceship&&!driving.ownedId,color:driving.heli?driving.color:undefined,index:vehicles.indexOf(driving),position:driving.group.position.toArray(),rotation:driving.group.rotation.toArray(),health:driving.health,speed:driving.speed,alt:driving.alt}:null,
       dungeon:dungeon?{gate:{name:dungeon.gate.name,level:dungeon.gate.level,rank:dungeon.gate.rank,stars:dungeon.gate.stars,theme:dungeon.gate.theme,tier:dungeon.gate.tier,finalBoss:dungeon.gate.finalBoss,persistent:dungeon.gate.persistent},wave:dungeon.wave,waves:dungeon.waves,cleared:dungeon.cleared,nextT:dungeon.nextT,entryLevel:dungeon.entryLevel,secretBonus:dungeon.secretBonus,returnPos:dungeon.returnPos.toArray(),mobs:dungeon.mobs.map(m=>({type:m.type,level:m.level,hp:m.hp,alive:m.alive,position:m.root.position.toArray(),boss:m===dungeon.boss}))}:null,
       pos: { x: player.position.x, y: player.position.y, z: player.position.z }, yaw,
     }));
@@ -2638,7 +2644,10 @@ function applySoloSave(save) {
   adventureServices?.restore(save.adventure);
   roadLaw?.restore(save.law);hunterGuilds?.restore(save.hunter);
   cityServices?.restore(save.cityServices);
-  if(save.driving){const v=save.driving.ownedId?vehicles.find(v=>v.ownedId===save.driving.ownedId):vehicles[save.driving.index]?.kind===save.driving.kind?vehicles[save.driving.index]:null;if(v&&!v.disabled){v.group.position.fromArray(save.driving.position);v.group.rotation.fromArray(save.driving.rotation);v.health=save.driving.health??v.health;v.speed=save.driving.speed||0;if(save.driving.alt!=null)v.alt=save.driving.alt;driving=v;inCar=true;v.ai=null;activeDrivingControls={carMovement:controlPrefs.carMovement,drivingMode:controlPrefs.drivingMode};}}
+  if(save.driving){const sd=save.driving,mach=sd.machineId&&workMachines.find(m=>m.machineId===sd.machineId);if(mach)takeWorkMachine(mach);
+    // a stolen helicopter isn't part of the world until you take it: bring it back
+    const stolenHeli=!mach&&sd.heli?Object.assign(makeHelicopter({name:sd.name,color:sd.color??0x2f6f8f}),{stolen:true,reputationTheft:true}):null;
+    const v=mach||stolenHeli||(save.driving.ownedId?vehicles.find(v=>v.ownedId===save.driving.ownedId):vehicles[save.driving.index]?.kind===save.driving.kind?vehicles[save.driving.index]:null);if(v&&!v.disabled){v.group.position.fromArray(save.driving.position);v.group.rotation.fromArray(save.driving.rotation);v.health=save.driving.health??v.health;v.speed=save.driving.speed||0;if(save.driving.alt!=null)v.alt=save.driving.alt;driving=v;inCar=true;v.ai=null;activeDrivingControls={carMovement:controlPrefs.carMovement,drivingMode:controlPrefs.drivingMode};}}
   if(save.dungeon){const d=save.dungeon;dungeon={...d,returnPos:new THREE.Vector3().fromArray(d.returnPos),mobs:[],boss:null};applyTheme(d.gate.theme);for(const saved of d.mobs){if(!MONSTERS[saved.type])continue;const m=makeMonster(saved.type,saved.level,new THREE.Vector3().fromArray(saved.position));m.hp=saved.hp;m.alive=saved.alive;m.root.visible=saved.alive;m.respawn=saved.alive?0:Infinity;dungeon.mobs.push(m);if(saved.boss)dungeon.boss=m;}setGateColor(exitGate,d.cleared?0xffd166:0xffffff);}
 
 }
@@ -2692,7 +2701,7 @@ function showMenu(hasSave) {
 }
 
 let isAdmin = false, phone = null;
-// Admin god mode: infinite health and energy, never hungry, level 1000, maxed stats. On by default for admins;
+// Admin god mode: infinite health, energy and money, never hungry, level 1000, maxed stats. On by default for admins;
 // they can switch it off in the System window (to test deaths, say).
 let adminFlying = false, lastSpaceTap = 0;
 // admin flight: double-tap Space to take off or land (only with god mode on)
@@ -2725,8 +2734,9 @@ function setUpHome(){
 }
 function updateAdminGod(){
   if(!isAdmin||!adminGod)return;
-  if(!adminMaxed){adminMaxed=true;prog.level=Math.max(prog.level,1000);prog.xp=0;prog.str=Math.max(prog.str,100);prog.def=Math.max(prog.def,100);prog.men=Math.max(prog.men,100);prog.agi=Math.max(prog.agi,25);buildHotbar();toast('🛠 Admin: god mode on (infinite health and energy, never hungry, level 1000, maxed stats).');}
+  if(!adminMaxed){adminMaxed=true;prog.level=Math.max(prog.level,1000);prog.xp=0;prog.str=Math.max(prog.str,100);prog.def=Math.max(prog.def,100);prog.men=Math.max(prog.men,100);prog.agi=Math.max(prog.agi,25);buildHotbar();toast('🛠 Admin: god mode on (infinite health, energy and money, never hungry, level 1000, maxed stats).');}
   stats.hp=maxHp();stats.energy=100;stats.hunger=100;
+  if(stats.gold<1e9)stats.gold=1e9;   // the admin never runs out of money
 }
 let playerUsername = null;   // set once the user signs in/up; null for guests or if they skipped it
 function offlinePlayerSession(){let id=localStorage.getItem('lastSoloPlayer')||localStorage.getItem('guestId');if(!id){id='guest-'+crypto.randomUUID();localStorage.setItem('guestId',id);}return {user:{id,isGuest:true}};}
@@ -2862,6 +2872,27 @@ function spendPoint(key) {
 // VEHICLES (your car, traffic, police, buses) + PLANES
 // =====================================================================
 const vehicles = [];
+// WORK MACHINES: the excavators, dump trucks, mixer lorries, rollers, pavers, crew vans and port forklifts are scenery
+// that the building sites, road crews and the port move about themselves. Each one is registered here so you can also
+// steal it and drive it (slowly; they're heavy). Until it's stolen it is NOT in vehicles: it can sit inside a moved or
+// hidden site group, so nothing else should treat it as traffic. Once stolen it joins the world like any other vehicle,
+// and its module sees machine.stolen and leaves it alone (a road crew sends for a replacement).
+const workMachines = [];
+const inScene = o => { for (let p = o; p; p = p.parent) { if (!p.visible) return false; if (p === scene) return true; } return false; };
+function registerWorkMachine(g, { id, name, maxSpeed = 5, radius = 1.8, length = 4, stats = {}, onSteal } = {}) {
+  if (!g) return null;
+  for (let i = workMachines.length - 1; i >= 0; i--) { const o = workMachines[i]; if (!o.stolen && (o.machineId === id || !o.group.parent)) workMachines.splice(i, 1); }   // replaced or torn down
+  const v = { kind: 'machine', machineId: id, name, group: g, wheels: [], speed: 0, radius, length, maxSpeed, ai: { parked: true }, passengers: null,
+    stealable: true, workMachine: true, health: 100, stats: { accel: 0.35, brake: 0.7, handling: 0.7, ...stats }, onSteal };
+  workMachines.push(v); return v;
+}
+function takeWorkMachine(v) {   // it leaves its site and becomes an ordinary (stolen) vehicle
+  if (v.stolen) return;
+  if (v.group.parent !== scene) { v.group.parent?.updateWorldMatrix(true, false); scene.attach(v.group); }
+  v.group.rotation.set(0, v.group.rotation.y, 0); v.group.visible = true;
+  v.stolen = true; v.ai = null; if (!vehicles.includes(v)) vehicles.push(v);
+  v.onSteal?.(v);
+}
 let drivingSchool = null, ridge = null, blackMarket = null, military = null, navyCrew = null, conditions = null, football = null, race = null, doors = null, hills = null, homeBuilder = null, estate = null, roadLinks = null, roadCrew = null, property = null;
 let driving = null, inCar = false, wanted = 0, pursuitBackupCooldown = 0, militaryAlert = 0;
 let lastPlayerGunshot = -Infinity;
@@ -3414,17 +3445,46 @@ if (CITY_ENABLED) fetch('./assets/map/tiles/manifest.json').then(r => r.json()).
 // register into it too (see there for why).
 // Hand-placed hospital — guaranteed to exist even with the OSM city (which also
 // has real hospitals) disabled. Ambulances stage from here and return here.
-let HOSPITAL_POS = null;
+let HOSPITAL_POS = null, HOSPITAL_TOP = 24;
+const accessPoints = [];   // places that must be joined to the road network (a compound's gate): access-roads.js links them
 (function buildHospital() {
-  const x = -200, z = -200, w = 20, d = 16, floors = 8, h = floors * 3;
+  // St Mary General: the country's main hospital. A 16-storey main tower, an 8-storey west wing (surgery and wards)
+  // joined to it by sky bridges, a 6-storey south block (maternity and children's), a multi-storey car park, and a
+  // second helipad on the west wing. (It grew into the land the police headquarters left when it moved out of town.)
+  const x = -200, z = -195, w = 36, d = 26, floors = 16, h = floors * 3;
   const f = facades[2]; // clinical off-white facade
   addTower(x, CURB, z, w, h, d, f, true);
   // Red cross, lit up, high on the tower face so it reads from a distance.
-  box(2.4, 0.5, 0.15, x, h * 0.82, z - d / 2 - 0.1, 0xe84118, false);
-  box(0.5, 2.4, 0.15, x, h * 0.82, z - d / 2 - 0.1, 0xe84118, false);
+  box(4.8, 1, 0.2, x, h * 0.86, z - d / 2 - 0.12, 0xe84118, false);
+  box(1, 4.8, 0.2, x, h * 0.86, z - d / 2 - 0.12, 0xe84118, false);
+  signboard('ST MARY GENERAL HOSPITAL', x, h - 3, z - d / 2 - 0.15, 26, '#1f5fa8');
   colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
-  civicBuildings.push({ type: 'hospital', name: 'St. Mary General Hospital', x, z, minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
+  civicBuildings.push({ type: 'hospital', name: 'St. Mary General Hospital', x, z, minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, storeys: floors });
   HOSPITAL_POS = new THREE.Vector3(x, 0, z - d / 2 - 6);
+  HOSPITAL_TOP = h;
+  // the west wing, joined to the tower by two sky bridges
+  { const wx = -256, wz = -197, ww = 64, wd = 34, wh = 24; addTower(wx, CURB, wz, ww, wh, wd, f, true);
+    colliders.push({ minX: wx - ww / 2, maxX: wx + ww / 2, minZ: wz - wd / 2, maxZ: wz + wd / 2 });
+    civicBuildings.push({ type: 'hospital', name: 'St. Mary — West Wing (surgery and wards)', x: wx, z: wz, minX: wx - ww / 2, maxX: wx + ww / 2, minZ: wz - wd / 2, maxZ: wz + wd / 2, storeys: 8 });
+    signboard('WEST WING · SURGERY · WARDS', wx, wh + 1.2, wz - wd / 2 - 0.1, 18, '#1f5fa8');
+    for (const y of [10, 19]) box(x - w / 2 - (wx + ww / 2) + 0.4, 3, 6, (x - w / 2 + wx + ww / 2) / 2, y, z, 0xcfd8dc, false);   // sky bridges
+    // the second helipad, on the west wing's roof
+    const padTex = makeTex(128, 128, g => { g.fillStyle = '#2b2f36'; g.fillRect(0, 0, 128, 128); g.strokeStyle = '#ffffff'; g.lineWidth = 6; g.beginPath(); g.arc(64, 64, 56, 0, 7); g.stroke(); g.fillStyle = '#e84118'; g.fillRect(40, 54, 48, 20); g.fillRect(54, 40, 20, 48); });
+    const pad = new THREE.Mesh(new THREE.CircleGeometry(9, 32), new THREE.MeshStandardMaterial({ map: padTex })); pad.rotation.x = -Math.PI / 2; pad.position.set(wx - 12, wh + 0.12, wz); scene.add(pad); }
+  // the south block
+  { const sx = -238, sz = -148, sw = 100, sd = 32, sh = 18; addTower(sx, CURB, sz, sw, sh, sd, facades[2], true);
+    colliders.push({ minX: sx - sw / 2, maxX: sx + sw / 2, minZ: sz - sd / 2, maxZ: sz + sd / 2 });
+    civicBuildings.push({ type: 'hospital', name: "St. Mary — South Block (maternity and children's)", x: sx, z: sz, minX: sx - sw / 2, maxX: sx + sw / 2, minZ: sz - sd / 2, maxZ: sz + sd / 2, storeys: 6 });
+    signboard("MATERNITY · CHILDREN'S HOSPITAL", sx, sh + 1.2, sz + sd / 2 + 0.1, 22, '#1f5fa8'); }
+  // the multi-storey car park: four decks on columns, open sides
+  { const px = -318, pz = -197, pw = 34, pd = 56;
+    for (let k = 0; k < 4; k++) box(pw, 0.4, pd, px, 0.2 + k * 3.2, pz, 0x9a9ea3, false);
+    box(pw, 0.4, pd, px, 12.9, pz, 0x9a9ea3, false);
+    for (const cx2 of [px - pw / 2 + 1, px, px + pw / 2 - 1]) for (let zz = pz - pd / 2 + 2; zz <= pz + pd / 2 - 2; zz += 9) box(0.6, 12.8, 0.6, cx2, 6.4, zz, 0x7b7f84);
+    for (const s of [-1, 1]) box(pw, 1, 0.25, px, 13.6, pz + s * pd / 2, 0x7b7f84, false);
+    signboard('HOSPITAL CAR PARK', px, 14.6, pz - pd / 2 - 0.1, 12, '#1f5fa8');
+    civicBuildings.push({ type: 'parking', name: 'St. Mary Hospital car park', x: px, z: pz, minX: px - pw / 2, maxX: px + pw / 2, minZ: pz - pd / 2, maxZ: pz + pd / 2, noDoor: true });
+    accessPoints.push({ x: px + pw / 2 + 0.5, z: pz, dir: [1, 0], name: 'Hospital car park entrance' }); }
 })();
 // Hand-placed fire station, next door to the hospital — firefighters standing by.
 const firefighters = [];
@@ -3448,13 +3508,31 @@ const firefighters = [];
 // (optional) leaves a gap in one edge for a vehicle/pedestrian entrance.
 const fenceWireMat = new THREE.MeshStandardMaterial({ color: 0x8a949e, transparent: true, opacity: 0.3, side: THREE.DoubleSide, roughness: 0.6 });
 function fenceRect(x0,x1,z0,z1,{postSpacing=4,h=2.6,gate=null}={}){
- for(const [side,x1a,z1a,x2a,z2a]of [['z0',x0,z0,x1,z0],['z1',x0,z1,x1,z1],['x0',x0,z0,x0,z1],['x1',x1,z0,x1,z1]])for(const span of fenceSegments(x1a,z1a,x2a,z2a,gate?.side===side?[gate.from,gate.to]:null)){
-  const len=Math.hypot(span.x2-span.x1,span.z2-span.z1),alongX=Math.abs(span.x2-span.x1)>.1,mx=(span.x1+span.x2)/2,mz=(span.z1+span.z2)/2;
-  for(let d=0;d<=len;d+=len/Math.max(1,Math.ceil(len/postSpacing)))box(.12,h,.12,span.x1+(span.x2-span.x1)*d/len,h/2,span.z1+(span.z2-span.z1)*d/len,0x454c50,false);
-  for(const y of [.5,1.4,2.3])box(alongX?len:.04,.04,alongX?.04:len,mx,y,mz,0x596468,false);
-  const fabric=mesh(new THREE.PlaneGeometry(len,h),fenceWireMat);fabric.position.set(mx,h/2,mz);if(!alongX)fabric.rotation.y=Math.PI/2;fabric.castShadow=false;
-  const collider={minX:Math.min(span.x1,span.x2)-.12,maxX:Math.max(span.x1,span.x2)+.12,minZ:Math.min(span.z1,span.z2)-.12,maxZ:Math.max(span.z1,span.z2)+.12};colliders.push(collider);planeBlocks.push({...collider,bottom:0,top:h});
- }
+ for(const [side,x1a,z1a,x2a,z2a]of [['z0',x0,z0,x1,z0],['z1',x0,z1,x1,z1],['x0',x0,z0,x0,z1],['x1',x1,z0,x1,z1]])for(const span of fenceSegments(x1a,z1a,x2a,z2a,gate?.side===side?[gate.from,gate.to]:null))wireSpan(span.x1,span.z1,span.x2,span.z2,h,postSpacing);
+}
+// One straight run of chain-link fence (posts, three rails, the mesh, barbed wire on the posts). Its collider
+// remembers its parts: a vehicle that drives into it at speed knocks a 6 m stretch down (breakWireFence) and goes
+// through undamaged; the rest stays standing.
+function wireSpan(x1,z1,x2,z2,h,postSpacing){
+ const len=Math.hypot(x2-x1,z2-z1);if(len<0.3)return null;const alongX=Math.abs(x2-x1)>.1,mx=(x1+x2)/2,mz=(z1+z2)/2,parts=[];
+ for(let d=0;d<=len+1e-6;d+=len/Math.max(1,Math.ceil(len/postSpacing)))parts.push(box(.12,h,.12,x1+(x2-x1)*d/len,h/2,z1+(z2-z1)*d/len,0x454c50,false));
+ for(const y of [.5,1.4,2.3])if(y<h)parts.push(box(alongX?len:.04,.04,alongX?.04:len,mx,y,mz,0x596468,false));
+ const fabric=mesh(new THREE.PlaneGeometry(len,h),fenceWireMat);fabric.position.set(mx,h/2,mz);if(!alongX)fabric.rotation.y=Math.PI/2;fabric.castShadow=false;parts.push(fabric);
+ const collider={minX:Math.min(x1,x2)-.12,maxX:Math.max(x1,x2)+.12,minZ:Math.min(z1,z2)-.12,maxZ:Math.max(z1,z2)+.12,wire:{x1,z1,x2,z2,h,postSpacing,parts}};colliders.push(collider);
+ const pb={minX:collider.minX,maxX:collider.maxX,minZ:collider.minZ,maxZ:collider.maxZ,bottom:0,top:h};planeBlocks.push(pb);collider.wire.pb=pb;
+ return collider;
+}
+function breakWireFence(c,x,z){
+ const w=c.wire,len=Math.hypot(w.x2-w.x1,w.z2-w.z1),t=clamp(((x-w.x1)*(w.x2-w.x1)+(z-w.z1)*(w.z2-w.z1))/(len*len),0,1)*len,a=Math.max(0,t-3),b=Math.min(len,t+3);
+ const at2=d=>[w.x1+(w.x2-w.x1)*d/len,w.z1+(w.z2-w.z1)*d/len];
+ for(const m of w.parts)m.removeFromParent();
+ const i=colliders.indexOf(c);if(i>=0)colliders.splice(i,1);const j=planeBlocks.indexOf(w.pb);if(j>=0)planeBlocks.splice(j,1);
+ if(a>0.5){const [ex,ez]=at2(a);wireSpan(w.x1,w.z1,ex,ez,w.h,w.postSpacing);}
+ if(b<len-0.5){const [sx,sz]=at2(b);wireSpan(sx,sz,w.x2,w.z2,w.h,w.postSpacing);}
+ // the knocked-down stretch, flat on the ground, and a bent post
+ const [cx,cz]=at2((a+b)/2),flat=mesh(new THREE.PlaneGeometry(b-a,w.h),fenceWireMat);flat.rotation.set(-Math.PI/2,0,Math.abs(w.x2-w.x1)>.1?0:Math.PI/2);flat.position.set(cx,.06,cz);flat.castShadow=false;
+ const post=box(.12,w.h,.12,cx,.4,cz,0x454c50,false);post.rotation.z=1.25;
+ burst(new THREE.Vector3(x,1,z),14,[0x8a949e,0x596468],5,.06,.4,8,1);
 }
 
 function buildWatchtower(x, z) {
@@ -3484,95 +3562,120 @@ buildDowntownPolice(-140, 60, 'Ashford Downtown Police Post — West');
 buildDowntownPolice(100, -140, 'Ashford Downtown Police Post — South');
 
 // =====================================================================
-// POLICE HEADQUARTERS: a full 4-storey HQ + attached prison, west of the
-// hospital/fire station. Canteen wing, prison reception, a receptionist,
-// watchtowers, a gated high fence topped with barbed wire, parked cruisers,
-// guards patrolling the perimeter, and prisoners wandering the rec yard.
+// POLICE HEADQUARTERS AND STATE PRISON: out of the city, on open land in the far west (x -990..-770,
+// z 485..675), where a scan of the map found nothing built. (It used to stand in town next to the hospital.)
+// The compound: a 6 m concrete outer wall with razor wire and eight tall watchtowers with sweeping
+// searchlights; a sterile strip and an inner double fence; a two-gate sally port with a guardhouse and
+// barriers on the south side; the 6-storey HQ, its canteen and the prison intake building inside the gate;
+// four cell blocks; a fenced exercise yard; floodlight masts and CCTV. Guards patrol the strip, prisoners
+// in orange walk the yard.
 // =====================================================================
 const hqPeople = [];
+const PRISON = { x: -880, z: 580, hx: 110, z0: -95, z1: 95 };   // the outer wall: x ±110, z -95..95 round the centre
 (function buildPoliceHQ() {
-  const hx = -260, hz = -200;
-  const x0 = hx - 34, x1 = hx + 34, z0 = hz - 26, z1 = hz + 30;
-
-  // Main HQ tower — 4 storeys.
-  const mw = 26, md = 18, floors = 4, mh = floors * 3;
-  const mx = hx, mz = hz - 10;
+  const hx = PRISON.x, hz = PRISON.z;
+  const W0 = hx - PRISON.hx, W1 = hx + PRISON.hx, WZ0 = hz + PRISON.z0, WZ1 = hz + PRISON.z1;   // outer wall
+  const F0 = W0 + 7, F1 = W1 - 7, FZ0 = WZ0 + 7, FZ1 = WZ1 - 7;                                    // inner fence
+  const concrete = 0xb4b1a8, darkConcrete = 0x8c8a84;
+  // the ground inside: tarmac apron by the gate, gravel strip between wall and fence
+  box(W1 - W0, 0.06, WZ1 - WZ0, hx, 0.03, hz, 0x7d7a72, false);
+  box(54, 0.07, 48, hx + 1, 0.035, FZ1 - 24, 0x3c3f44, false);   // the apron inside the gate, between the HQ and the intake building (a road surface)
+  box(14, 0.07, 14, hx, 0.035, WZ1, 0x3c3f44, false);           // through the sally port
+  // ---- the outer wall, with razor wire on top and a gap for the gate ----
+  const GATE = 7;
+  const wallSeg = (x0, z0, x1, z1) => { const len = Math.hypot(x1 - x0, z1 - z0), alongX = Math.abs(x1 - x0) > 0.1; box(alongX ? len : 0.8, 6, alongX ? 0.8 : len, (x0 + x1) / 2, 3, (z0 + z1) / 2, concrete); box(alongX ? len : 1.1, 0.35, alongX ? 1.1 : len, (x0 + x1) / 2, 6.15, (z0 + z1) / 2, darkConcrete, false); planeBlocks.push({ minX: Math.min(x0, x1) - 0.4, maxX: Math.max(x0, x1) + 0.4, minZ: Math.min(z0, z1) - 0.4, maxZ: Math.max(z0, z1) + 0.4, bottom: 0, top: 7 }); };
+  wallSeg(W0, WZ0, W1, WZ0); wallSeg(W0, WZ0, W0, WZ1); wallSeg(W1, WZ0, W1, WZ1); wallSeg(W0, WZ1, hx - GATE, WZ1); wallSeg(hx + GATE, WZ1, W1, WZ1);
+  { // razor wire coils along the top of the wall
+    const coil = new THREE.TorusGeometry(0.45, 0.03, 4, 10), runs = [[W0, WZ0, W1, WZ0], [W0, WZ0, W0, WZ1], [W1, WZ0, W1, WZ1], [W0, WZ1, hx - GATE, WZ1], [hx + GATE, WZ1, W1, WZ1]];
+    let n = 0; for (const [x0, z0, x1, z1] of runs) n += Math.floor(Math.hypot(x1 - x0, z1 - z0) / 0.6);
+    const im = new THREE.InstancedMesh(coil, new THREE.MeshStandardMaterial({ color: 0xb8c0c6, metalness: 0.7, roughness: 0.4 }), n), o = new THREE.Object3D(); let i = 0;
+    for (const [x0, z0, x1, z1] of runs) { const len = Math.hypot(x1 - x0, z1 - z0), k = Math.floor(len / 0.6); for (let j = 0; j < k; j++) { o.position.set(x0 + (x1 - x0) * j / k, 6.75, z0 + (z1 - z0) * j / k); o.rotation.set(0, Math.atan2(x1 - x0, z1 - z0), 0); o.updateMatrix(); im.setMatrixAt(i++, o.matrix); } }
+    scene.add(im);
+  }
+  // ---- the inner double fence (4.2 m, 2 m apart) round everything but the front apron's gate ----
+  fenceRect(F0, F1, FZ0, FZ1, { h: 4.2, postSpacing: 4, gate: { side: 'z1', from: hx - 5, to: hx + 5 } });
+  fenceRect(F0 + 2, F1 - 2, FZ0 + 2, FZ1 - 50, { h: 4.2, postSpacing: 4, gate: { side: 'z1', from: hx - 4, to: hx + 4 } });   // the second fence keeps the prison apart from the HQ in front
+  // ---- the sally port: two gates, a guardhouse, barriers ----
+  for (const s of [-1, 1]) { box(1.6, 7.5, 1.6, hx + s * (GATE + 0.8), 3.75, WZ1, darkConcrete); box(0.4, 1.2, 9, hx + s * 4.6, 0.6, WZ1 + 9, 0xd9d9d9); }
+  box(2 * GATE + 3.2, 1.4, 1.6, hx, 7.9, WZ1, darkConcrete, false);
+  signboard('ASHFORD POLICE HEADQUARTERS · ANTHOS STATE PRISON', hx, 9.4, WZ1 + 0.9, 30, '#162a4d');
+  { const gh = { x: hx + GATE + 6, z: WZ1 + 6 }; box(6, 3.2, 5, gh.x, 1.6, gh.z, 0xd8d4c8); box(6.6, 0.3, 5.6, gh.x, 3.35, gh.z, 0x5a5a5a, false); box(4, 1, 0.08, gh.x, 1.9, gh.z - 2.54, 0x9fd3ff, false); }
+  for (const s of [-1, 1]) { const arm = box(6, 0.18, 0.18, hx + s * 3, 1.1, WZ1 + 12, 0xe84118, false); arm.material = arm.material.clone(); box(0.4, 1.2, 0.4, hx + s * 6.2, 0.6, WZ1 + 12, 0x333333, false); }
+  // ---- watchtowers: eight tall ones on the wall, each with a searchlight that sweeps the strip ----
+  const beams = [];
+  const tower = (x, z) => {
+    const legH = 12; for (const [ox, oz] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]]) box(0.35, legH, 0.35, x + ox, legH / 2, z + oz, 0x4a4a4a, false);
+    box(4.2, 0.35, 4.2, x, legH + 0.17, z, 0x55595e); box(4.6, 2, 4.6, x, legH + 1.4, z, 0x3a3f45, false); box(3.6, 0.9, 0.06, x, legH + 1.7, z - 2.31, 0x9fd3ff, false); box(5, 0.3, 5, x, legH + 2.55, z, 0x2a2e33, false);
+    colliders.push({ minX: x - 2, maxX: x + 2, minZ: z - 2, maxZ: z + 2 });
+    const pivot = new THREE.Group(); pivot.position.set(x, legH + 2.2, z); scene.add(pivot);
+    const lamp = mesh(new THREE.CylinderGeometry(0.35, 0.45, 0.7, 10), 0xfff4c8, pivot); lamp.material = new THREE.MeshBasicMaterial({ color: 0xfff4c8 }); lamp.rotation.x = Math.PI / 2;
+    const beam = new THREE.Mesh(new THREE.ConeGeometry(4.5, 40, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff6d0, transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide }));
+    beam.rotation.x = -(Math.PI / 2 - 0.42); beam.position.set(0, -8.2, 18.4); pivot.add(beam);   // apex at the lamp, the beam falling inwards onto the strip
+    beams.push({ pivot, phase: Math.random() * 6, aim: Math.atan2(hx - x, hz - z) });
+  };
+  for (const [x, z] of [[W0, WZ0], [W1, WZ0], [W0, WZ1], [W1, WZ1], [hx, WZ0], [W0, hz], [W1, hz], [hx - 60, WZ0]]) tower(x, z);
+  // floodlight masts and CCTV
+  for (const [x, z] of [[hx - 70, hz - 40], [hx + 70, hz - 40], [hx - 70, hz + 20], [hx + 70, hz + 20], [hx, hz - 70], [hx, hz + 40]]) {
+    box(0.4, 16, 0.4, x, 8, z, 0x6b6f73); box(3.2, 0.8, 0.8, x, 16.2, z, 0x2a2e33, false); const l = box(2.8, 0.5, 0.2, x, 16, z + 0.45, 0xffffff, false); l.material = new THREE.MeshBasicMaterial({ color: 0xfff8e0 }); }
+  for (const [x, z] of [[F0 + 1, FZ0 + 1], [F1 - 1, FZ0 + 1], [F0 + 1, FZ1 - 1], [F1 - 1, FZ1 - 1], [hx - 8, FZ1 - 52], [hx + 8, FZ1 - 52]]) { box(0.15, 5, 0.15, x, 2.5, z, 0x555a5e, false); box(0.6, 0.35, 0.35, x, 5.1, z + 0.3, 0x222222, false); }
+  // ---- the HQ: 6 storeys, inside the gate on the west of the apron ----
+  const mw = 40, md = 20, floors = 6, mh = floors * 3, mx = hx - 48, mz = FZ1 - 30;
   addTower(mx, CURB, mz, mw, mh, md, facades[3], true);
-  box(2, 0.6, 0.15, mx, mh - 2, mz - md / 2 - 0.1, 0x3867d6, false);
-  signboard('ASHFORD POLICE HEADQUARTERS', mx, mh + 1.4, mz - md / 2 - 0.1, 22, '#162a4d');
+  box(2, 0.6, 0.15, mx, mh - 2, mz + md / 2 + 0.1, 0x3867d6, false);
+  signboard('ASHFORD POLICE HEADQUARTERS', mx, mh + 1.4, mz + md / 2 + 0.1, 26, '#162a4d');
   civicBuildings.push({ type: 'police', name: 'Ashford Police Headquarters', x: mx, z: mz, minX: mx - mw / 2, maxX: mx + mw / 2, minZ: mz - md / 2, maxZ: mz + md / 2 });
-
-  // Canteen wing, attached to the HQ's east side.
-  const cw = 11, cd = 9, ch = 4, cx = mx + mw / 2 + cw / 2, cz = mz;
-  box(cw, ch, cd, cx, ch / 2, cz, 0xd7c9a8);
-  box(cw + 0.4, 0.4, cd + 0.4, cx, ch + 0.2, cz, 0x9a8a68);
+  // the canteen, on the HQ's west side
+  const cw = 12, cd = 10, ch = 4, cx = mx - mw / 2 - cw / 2 - 1, cz = mz;
+  box(cw, ch, cd, cx, ch / 2, cz, 0xd7c9a8); box(cw + 0.4, 0.4, cd + 0.4, cx, ch + 0.2, cz, 0x9a8a68);
   colliders.push({ minX: cx - cw / 2, maxX: cx + cw / 2, minZ: cz - cd / 2, maxZ: cz + cd / 2 });
   signboard('CANTEEN', cx, ch + 0.9, cz + cd / 2 + 0.1, 8, '#4a3b1d');
   civicBuildings.push({ type: 'police', name: 'Police HQ Canteen', x: cx, z: cz, minX: cx - cw / 2, maxX: cx + cw / 2, minZ: cz - cd / 2, maxZ: cz + cd / 2 });
-  for (const [bx, bz] of [[-3, 0], [3, 0]]) { addBench(cx + bx, cz + cd / 2 + 3, Math.PI); }
-
-  // Prison reception, near the gate — a receptionist staffs the front desk.
-  const rw = 14, rd = 10, rh = 5, rx = hx, rz = hz + 14;
-  box(rw, rh, rd, rx, rh / 2, rz, 0xb9c0c8);
-  box(rw + 0.4, 0.4, rd + 0.4, rx, rh + 0.2, rz, 0x7c838c);
+  for (const bx of [-3, 3]) addBench(cx + bx, cz + cd / 2 + 3, Math.PI);
+  // the prison intake building, east of the apron; a receptionist at the desk
+  const rw = 30, rd = 14, rh = 7, rx = hx + 45, rz = FZ1 - 30;
+  box(rw, rh, rd, rx, rh / 2, rz, 0xb9c0c8); box(rw + 0.4, 0.4, rd + 0.4, rx, rh + 0.2, rz, 0x7c838c);
   colliders.push({ minX: rx - rw / 2, maxX: rx + rw / 2, minZ: rz - rd / 2, maxZ: rz + rd / 2 });
-  signboard('PRISON RECEPTION', rx, rh + 0.9, rz - rd / 2 - 0.1, 14, '#162a4d');
-  civicBuildings.push({ type: 'police', name: 'Police HQ — Prison Reception', x: rx, z: rz, minX: rx - rw / 2, maxX: rx + rw / 2, minZ: rz - rd / 2, maxZ: rz + rd / 2 });
-  box(1.4, 0.8, 0.5, rx, 0.4, rz - rd / 2 - 1.2, 0x5a4530, false); // front desk, just outside the door
+  signboard('PRISON INTAKE · VISITORS', rx, rh + 0.9, rz + rd / 2 + 0.1, 16, '#162a4d');
+  civicBuildings.push({ type: 'police', name: 'Anthos State Prison — Intake and Visitors', x: rx, z: rz, minX: rx - rw / 2, maxX: rx + rw / 2, minZ: rz - rd / 2, maxZ: rz + rd / 2 });
+  box(1.4, 0.8, 0.5, rx, 0.4, rz + rd / 2 + 1.2, 0x5a4530, false);
   const receptionist = makeHumanoid({ outfit: 0x2a3a4a, hair: 0x3a2a1a, pants: 0x1c242c });
-  receptionist.root.position.set(rx, 0, rz - rd / 2 - 1.8); receptionist.root.rotation.y = Math.PI;
-
-  // Outdoor rec yard between reception and the main tower — a basketball hoop for prisoners.
-  const yardCX = hx, yardCZ = hz + 2;
-  box(14, 0.08, 10, yardCX, 0.04, yardCZ, 0x6b6e73, false);
-  box(0.18, 3.2, 0.18, yardCX, 1.6, yardCZ - 5, 0x3a3a3a, false);
-  box(1.4, 0.08, 0.9, yardCX, 3.1, yardCZ - 5, 0xe8e8e8, false);
-  const hoop = mesh(new THREE.TorusGeometry(0.4, 0.04, 8, 16), 0xff6b35); hoop.position.set(yardCX, 2.75, yardCZ - 4.6); hoop.rotation.x = Math.PI / 2;
-
-  // Watchtowers at the yard's back corners.
-  buildWatchtower(x0 + 3, z0 + 3);
-  buildWatchtower(x1 - 3, z0 + 3);
-
-  // High perimeter fence with barbed wire, gated at the south (street) side.
-  fenceRect(x0, x1, z0, z1, { h: 3.2, postSpacing: 4.5, gate: { side: 'z1', from: hx - 5, to: hx + 5 } });
-
-  // Parked police cruisers just inside the gate.
-  for (const [vx, vz, rot] of [[hx - 10, hz + 24, Math.PI], [hx + 2, hz + 24, Math.PI], [hx + 14, hz + 24, Math.PI]]) {
-    const v = makeVehicle('police', 0xf5f6fa);
-    v.group.position.set(vx, 0, vz); v.group.rotation.y = rot; v.ai = null;
+  receptionist.root.position.set(rx, 0, rz + rd / 2 + 1.8);
+  // ---- four cell blocks behind the second fence: long, windows barred, 3 storeys ----
+  const cellTex = makeTex(256, 128, g => { g.fillStyle = '#a9a69d'; g.fillRect(0, 0, 256, 128); for (let r = 0; r < 3; r++) for (let c = 0; c < 8; c++) { g.fillStyle = '#2b2d30'; g.fillRect(8 + c * 31, 14 + r * 40, 14, 20); g.fillStyle = '#8a8a8a'; for (let b = 0; b < 4; b++) g.fillRect(10 + c * 31 + b * 3.5, 14 + r * 40, 1.2, 20); } });
+  cellTex.wrapS = THREE.RepeatWrapping; cellTex.repeat.set(5, 1);
+  const cellMat = new THREE.MeshStandardMaterial({ map: cellTex, roughness: 0.9 });
+  const blocks = [['A', hx - 52, hz - 60], ['B', hx + 52, hz - 60], ['C', hx - 52, hz - 25], ['D', hx + 52, hz - 25]];
+  for (const [n, bx, bz] of blocks) {
+    const bw = 76, bd = 16, bh = 11; const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), [cellMat, cellMat, new THREE.MeshStandardMaterial({ color: 0x8c8a84 }), cellMat, cellMat, cellMat]); m.position.set(bx, bh / 2, bz); m.castShadow = m.receiveShadow = true; scene.add(m); camBlockers.push(m);
+    colliders.push({ minX: bx - bw / 2, maxX: bx + bw / 2, minZ: bz - bd / 2, maxZ: bz + bd / 2 });
+    signboard('CELL BLOCK ' + n, bx, bh + 1, bz + bd / 2 + 0.1, 10, '#3a3a3a');
+    civicBuildings.push({ type: 'police', name: 'Anthos State Prison — Cell Block ' + n, x: bx, z: bz, minX: bx - bw / 2, maxX: bx + bw / 2, minZ: bz - bd / 2, maxZ: bz + bd / 2 });
   }
-
-  // Guards patrolling a loop just inside the fence line.
-  const patrolLoop = [[x0 + 5, z0 + 5], [x1 - 5, z0 + 5], [x1 - 5, z1 - 5], [x0 + 5, z1 - 5]];
-  for (let i = 0; i < 5; i++) {
-    const h = makeHumanoid({ outfit: 0x2a3a4a, hair: pick([0x1a1a1a, 0x3a2a1a, 0x222]), pants: 0x1c242c });
-    const wp = i % patrolLoop.length;
-    h.root.position.set(patrolLoop[wp][0], 0, patrolLoop[wp][1]);
-    hqPeople.push({ h, kind: 'guard', wp, speed: 2.1 + Math.random() * 0.4 });
-  }
-
-  // Prisoners wandering the rec yard, orange jumpsuits.
-  for (let i = 0; i < 8; i++) {
-    const h = makeHumanoid({ outfit: 0xff7a1a, hair: pick([0x1a1a1a, 0x5a4a3a, 0x2a2a2a]), pants: 0xff7a1a, shoes: 0x2a2a2a });
-    h.root.position.set(yardCX + (Math.random() - 0.5) * 12, 0, yardCZ + (Math.random() - 0.5) * 8);
-    hqPeople.push({ h, kind: 'prisoner', target: null, speed: 1.1 + Math.random() * 0.5, waitT: Math.random() * 3,
-      bounds: { x0: yardCX - 7, x1: yardCX + 7, z0: yardCZ - 5, z1: yardCZ + 5 } });
-  }
-
-  // More guards milling around the yard and gate, keeping order.
-  for (let i = 0; i < 4; i++) {
-    const h = makeHumanoid({ outfit: 0x2a3a4a, hair: pick([0x1a1a1a, 0x3a2a1a]), pants: 0x1c242c });
-    h.root.position.set(yardCX + (Math.random() - 0.5) * 10, 0, yardCZ + (Math.random() - 0.5) * 6);
-    hqPeople.push({ h, kind: 'yardGuard', target: null, speed: 1.4, waitT: Math.random() * 3,
-      bounds: { x0: yardCX - 8, x1: yardCX + 8, z0: yardCZ - 6, z1: yardCZ + 6 } });
-  }
-
+  // ---- the exercise yard (its own fence), between the cell blocks and the HQ ----
+  const yardCX = hx, yardCZ = hz + 10, YW = 70, YD = 22;
+  box(YW, 0.08, YD, yardCX, 0.05, yardCZ, 0x6b6e73, false);
+  fenceRect(yardCX - YW / 2, yardCX + YW / 2, yardCZ - YD / 2, yardCZ + YD / 2, { h: 4, gate: { side: 'z0', from: yardCX - 2, to: yardCX + 2 } });
+  for (const s of [-1, 1]) { box(0.18, 3.2, 0.18, yardCX + s * 20, 1.6, yardCZ, 0x3a3a3a, false); box(0.9, 0.08, 1.4, yardCX + s * 20, 3.1, yardCZ, 0xe8e8e8, false); const hoop = mesh(new THREE.TorusGeometry(0.4, 0.04, 8, 16), 0xff6b35); hoop.position.set(yardCX + s * 19.6, 2.75, yardCZ); hoop.rotation.x = Math.PI / 2; }
+  for (const bx of [-28, -8, 8, 28]) addBench(yardCX + bx, yardCZ + YD / 2 - 2, Math.PI);
+  // ---- police cars parked on the apron ----
+  for (let i = 0; i < 6; i++) { const v = makeVehicle('police', 0xf5f6fa); v.group.position.set(hx - 22 + i * 7, 0, FZ1 - 8); v.group.rotation.y = Math.PI; v.ai = null; }
+  // ---- guards walking the strip, and in the yard; prisoners in the yard ----
+  const patrolLoop = [[F0 - 3.5, FZ0 - 3.5], [F1 + 3.5, FZ0 - 3.5], [F1 + 3.5, FZ1 + 3.5], [F0 - 3.5, FZ1 + 3.5]];   // the strip between the wall and the fence
+  for (let i = 0; i < 8; i++) { const h = makeHumanoid({ outfit: 0x2a3a4a, hair: pick([0x1a1a1a, 0x3a2a1a, 0x222]), pants: 0x1c242c }); const wp = i % 4; h.root.position.set(patrolLoop[wp][0], 0, patrolLoop[wp][1]); hqPeople.push({ h, kind: 'guard', wp, speed: 2.1 + Math.random() * 0.4 }); }
+  for (let i = 0; i < 16; i++) { const h = makeHumanoid({ outfit: 0xff7a1a, hair: pick([0x1a1a1a, 0x5a4a3a, 0x2a2a2a]), pants: 0xff7a1a, shoes: 0x2a2a2a }); h.root.position.set(yardCX + (Math.random() - 0.5) * (YW - 6), 0, yardCZ + (Math.random() - 0.5) * (YD - 4)); hqPeople.push({ h, kind: 'prisoner', target: null, speed: 1.1 + Math.random() * 0.5, waitT: Math.random() * 3, bounds: { x0: yardCX - YW / 2 + 2, x1: yardCX + YW / 2 - 2, z0: yardCZ - YD / 2 + 2, z1: yardCZ + YD / 2 - 2 } }); }
+  for (let i = 0; i < 4; i++) { const h = makeHumanoid({ outfit: 0x2a3a4a, hair: pick([0x1a1a1a, 0x3a2a1a]), pants: 0x1c242c }); h.root.position.set(yardCX + (Math.random() - 0.5) * 20, 0, yardCZ + YD / 2 + 3); hqPeople.push({ h, kind: 'yardGuard', target: null, speed: 1.4, waitT: Math.random() * 3, bounds: { x0: yardCX - YW / 2, x1: yardCX + YW / 2, z0: yardCZ + YD / 2 + 1.5, z1: yardCZ + YD / 2 + 5 } }); }
+  accessPoints.push({ x: hx, z: WZ1 + 7, dir: [0, 1], name: 'Police HQ and State Prison gate' });   // (where the sally port's apron ends)
+  let t = 0;
   addTask({ dur: 1e9, update(dt) {
+    t += dt;
+    const near = Math.hypot(player.position.x - hx, player.position.z - hz) < 450;
+    for (const b of beams) b.pivot.rotation.y = b.aim + Math.sin(t * 0.35 + b.phase) * 0.9;
+    if (!near) return;   // nobody out here moves unless you're close
     for (const p of hqPeople) {
       const pos = p.h.root.position;
       if (p.kind === 'guard') {
-        const t = patrolLoop[p.wp];
-        const dir = new THREE.Vector3(t[0] - pos.x, 0, t[1] - pos.z), dist = dir.length();
+        const tg = patrolLoop[p.wp];
+        const dir = new THREE.Vector3(tg[0] - pos.x, 0, tg[1] - pos.z), dist = dir.length();
         if (dist < 1.2) { p.wp = (p.wp + 1) % patrolLoop.length; }
         else { dir.normalize(); pos.addScaledVector(dir, p.speed * dt); p.h.root.rotation.y = Math.atan2(dir.x, dir.z); animateHumanoid(p.h, null, true, false, true, dt); }
       } else {
@@ -3872,7 +3975,7 @@ function makeHelicopter({ name = 'Helicopter', color = 0x2f6f8f, x = 0, z = 0, y
   const rotor = new THREE.Group(); rotor.position.y = 3.0; g.add(rotor);
   for (let i = 0; i < 4; i++) { const arm = new THREE.Group(); arm.rotation.y = i * Math.PI / 2; const blade = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.04, 5.2), dark); blade.position.z = 2.6; arm.add(blade); rotor.add(arm); }
   g.position.set(x, groundY(x, z, 0), z); g.rotation.y = yaw;
-  const v = { kind: 'plane', heli: true, name, group: g, wheels: [], speed: 0, radius: 3, wingSpan: 6, length: 7, maxSpeed: 40, takeoff: 0, turnRate: 1.3, ai: null, passengers: null,
+  const v = { kind: 'plane', heli: true, name, color, group: g, wheels: [], speed: 0, radius: 3, wingSpan: 6, length: 7, maxSpeed: 40, takeoff: 0, turnRate: 1.3, ai: null, passengers: null,
     alt: g.position.y, crashed: false, prop: null, exhaust: null, rotor, tail, plane: { throttle: 0, pitch: 0, roll: 0, yaw }, home: { x, z, yaw } };
   vehicles.push(v);
   return v;
@@ -3908,7 +4011,7 @@ function flyHelicopter(v, dt) {
     if (d3 > 1325) { const k = 1325 / d3; p.x = 170 + dx * k; p.z = 150 + dz * k; v.alt = Math.min(v.alt, v.alt * k); v.speed *= 0.3; }
   }
   if (v.alt < ground + 4 && collide(p, 2.4) && Math.abs(v.speed) > 12) return crashPlane(v);
-  if (planeBlocks.some(b => p.x + 3 > b.minX && p.x - 3 < b.maxX && p.z + 3 > b.minZ && p.z - 3 < b.maxZ && v.alt + 1 > (b.bottom ?? 0) && v.alt - 1 < b.top)) { if (Math.abs(v.speed) > 15) return crashPlane(v); v.speed = 0; }
+  if (v.alt > ground + 0.6 && planeTouches(v, p.x, p.z, v.alt, P.yaw, 0)) { if (Math.abs(v.speed) > 15) return crashPlane(v); p.x -= Math.sin(P.yaw) * v.speed * dt * 1.5; p.z -= Math.cos(P.yaw) * v.speed * dt * 1.5; v.speed = 0; }   // helicopters and ships too: buildings, masts, trees
   p.y = v.alt;
   v.group.rotation.set(P.pitch, P.yaw, P.roll);
   if (v.rotor) { v.rotor.rotation.y += dt * 30 * P.throttle; v.tail.rotation.x += dt * 40 * P.throttle; }
@@ -3918,6 +4021,40 @@ function flyHelicopter(v, dt) {
 // fast travel — same "for now, revert later" spirit as CHEAT_NO_NEEDS/SPEED.
 makeAircraft({ name: 'Your plane', color: 0xf5f6fa, accent: 0xd63031, maxSpeed: 60, takeoff: 24, turn: 0.95, jet: false, home: [RUNWAY.x, RUNWAY.z - 35] });
 
+// What an aircraft touches: its nose, tail and wingtips (turned with its heading and tilted with its roll), each a
+// small circle, against the building blocks (planeBlocks) and against every collider below it. Plenty of buildings
+// have no plane block, so a collider's height is found once, the first time an aircraft is over it, by looking
+// straight down at what is there.
+const planeTopRay = new THREE.Raycaster(), DOWN = new THREE.Vector3(0, -1, 0), planeRayFrom = new THREE.Vector3();
+function colliderTop(c, x, z) {
+  if (c.planeTop != null) return c.planeTop;
+  if (c.baseYAt) return (c.planeTop = -1);   // floors and upper storeys: their building has its own block
+  planeRayFrom.set(clamp(x, c.minX + 0.2, c.maxX - 0.2), 400, clamp(z, c.minZ + 0.2, c.maxZ - 0.2)); planeTopRay.set(planeRayFrom, DOWN); planeTopRay.far = 400; planeTopRay.camera = camera;
+  let top = 0;
+  for (const h of planeTopRay.intersectObjects(scene.children, true)) {
+    const o = h.object, m = Array.isArray(o.material) ? o.material[0] : o.material;
+    if (!o.isMesh || (m && m.transparent && m.opacity < 0.4) || o.geometry?.boundingSphere?.radius > 400) continue;
+    let mine = false; for (let n = o; n; n = n.parent) if (n === driving?.group || n === player) { mine = true; break; } if (mine) continue;
+    top = h.point.y; break;
+  }
+  return (c.planeTop = top);
+}
+let planeTouched = null;   // what it last touched (for checking)
+const planePts = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 0]];   // nose, tail, right tip, left tip, middle
+function planeTouches(v, x, z, alt, yaw, roll = 0) {
+  const half = (v.length || 8) / 2, span = (v.wingSpan || 10) / 2, s = Math.sin(yaw), c = Math.cos(yaw), cr = Math.cos(roll);
+  for (const [f, r] of planePts) {
+    const px = x + s * f * half - c * r * span * cr, pz = z + c * f * half + s * r * span * cr, py = alt + r * span * Math.sin(roll) * (f === 0 ? 1 : 0), rad = 1.2;
+    for (const b of planeBlocks) if (px + rad > b.minX && px - rad < b.maxX && pz + rad > b.minZ && pz - rad < b.maxZ && py + 1 > (b.bottom ?? 0) && py - 1 < b.top) { if (v === driving) planeTouched = { block: b, px, pz, py }; return true; }
+    if (py > 260) continue;
+    for (const k of collidersAround(px, pz, rad)) {
+      if (k.circleRadius != null) { if (Math.hypot(px - k.circleX, pz - k.circleZ) > k.circleRadius + rad) continue; }
+      else if (!(px + rad > k.minX && px - rad < k.maxX && pz + rad > k.minZ && pz - rad < k.maxZ)) continue;
+      if (py - 0.6 < colliderTop(k, px, pz)) { if (v === driving) planeTouched = { collider: k, px, pz, py }; return true; }
+    }
+  }
+  return false;
+}
 function crashPlane(v) {
   const p = v.group.position.clone();
   // Flying into a building at speed brings it down
@@ -3984,11 +4121,11 @@ function flyPlane(v, dt) {
     P.pitch = Math.max(0, P.pitch);
   }
   p.y = v.alt;
-  const planeRadius=v.wingSpan? v.wingSpan/2:5;
-  if ((airborne||Math.abs(v.speed)>2)&&planeBlocks.some(b=>p.x+planeRadius>b.minX&&p.x-planeRadius<b.maxX&&p.z+planeRadius>b.minZ&&p.z-planeRadius<b.maxZ&&v.alt+1.2>(b.bottom??0)&&v.alt-1.2<b.top))return crashPlane(v);
-  if (v.alt < 6 && collide(p, 2.5)) {
-    if (airborne || v.speed > 20) return crashPlane(v);
-    v.speed *= 0.2;
+  if (planeTouches(v, p.x, p.z, v.alt + (airborne ? 0 : 0.8), P.yaw, P.roll + (P.stuntRoll || 0))) {
+    // in the air, or rolling fast, that's a crash; taxiing slowly into something, the plane just stops against it
+    if (airborne || v.speed > 12) return crashPlane(v);
+    p.x -= Math.sin(P.yaw) * v.speed * dt * 1.5; p.z -= Math.cos(P.yaw) * v.speed * dt * 1.5; v.speed = 0; P.throttle = Math.min(P.throttle, 0.05);
+    if (v === driving && !v.bumpNote) { v.bumpNote = true; toast('Your wing is up against something. Turn away to get clear.'); addTask({ dur: 4, end: () => { v.bumpNote = false; } }); }
   }
   v.group.rotation.set(-P.pitch, P.yaw, P.roll+(P.stuntRoll||0));
   if (v.prop) v.prop.rotation.z += (5 + v.speed) * dt * 3;
@@ -6388,15 +6525,31 @@ function nearestVehicle() {
     const d = distXZ(player.position, v.group.position) - (v.kind === 'bus' ? 2.5 : v.kind === 'boat' ? 1.5 : v.kind === 'plane' ? 3 : v.kind === 'mech' ? 2.4 : v.kind === 'tank' ? 1.6 : 0);
     if (d < bd) { bd = d; best = v; }
   }
+  for (const v of workMachines) {
+    if (v.stolen || !inScene(v.group)) continue;
+    const d = distXZ(player.position, v.group.getWorldPosition(_machinePos)) - (v.radius - 1.2);
+    if (d < bd && Math.abs(player.position.y - _machinePos.y) < 3) { bd = d; best = v; }
+  }
   return best;
 }
+const _machinePos = new THREE.Vector3();
 // Riding the town buses as a passenger: board at a stop, pay the fare, get off at any later stop.
 let busRide = null;
+// FARES: public transport costs money, like anywhere. You pay with the cash you carry, or by card from your bank account
+// when your pocket's short. Bus 2 · tram 2 · local train 3 · subway 3 · intercity train 10 · regional flight 40 ·
+// taxis by the distance (city-services.js).
+const FARES = { bus: 2, tram: 2, train: 3, subway: 3, intercity: 10, flight: 40 };
+function payFare(n, what = 'Fare', quiet = false) {   // (quiet: the caller says what happened; only paying by card is mentioned)
+  const cash = Math.max(0, Math.floor(stats.gold)), M = society?.state?.money?.player, bank = Math.floor(M?.savings || 0);
+  if (cash >= n) { stats.gold -= n; if (!quiet) toast(`🎫 ${what}: ${n} gold, paid in cash.`); return true; }
+  if (cash + bank >= n) { const card = n - cash; stats.gold -= cash; M.savings -= card; toast(`💳 ${what}: ${n} gold${cash ? ` (${cash} cash, ${card} by card)` : ', paid by card'}.`); return true; }
+  if (!quiet) toast(`🎫 ${what} is ${n} gold, and you haven't got it (${cash} cash${M ? `, ${bank} in the bank` : ''}).`); return false;
+}
 function boardBus(v) {
   if (!canAct()) return;
-  if (stats.gold < 2) { toast('The bus fare is 2 gold.'); return; }
-  stats.gold -= 2; busRide = { v, t: 0 }; action = null; vy = 0; pvel.set(0, 0, 0);
-  toast('You pay 2 gold and take a seat on the bus. Press E (or the action button) at a stop to get off.');
+  if (!payFare(FARES.bus, 'Bus fare')) return;
+  busRide = { v, t: 0 }; action = null; vy = 0; pvel.set(0, 0, 0);
+  toast('You take a seat on the bus. Press E (or the action button) at a stop to get off.');
 }
 function leaveBus() {
   if (!busRide) return;
@@ -6480,6 +6633,7 @@ function enterVehicle(v) {
   if(v.noSteal&&!v.stealable){toast('This is a display car. Buy it at the dealership instead.');return;}
   if(v.disabled){toast('This vehicle is wrecked.');return;}
   if(v.military&&!v.militaryTaken){v.militaryTaken=true;militaryCrime(`Taking a military ${v.kind==='mech'?'mech':'tank'}`);}
+  if(v.workMachine&&!v.stolen){takeWorkMachine(v);if(!v.reputationTheft){reputation.record('theft');v.reputationTheft=true;}if(seenBy(40))raiseWanted(30);toast(`You climb into the ${v.name} and fire it up. The crew shout after you!`);}
   if((v.stealable||v.ai)&&!v.reputationTheft){reputation.record('theft');v.reputationTheft=true;}
   if(v.stealable&&!v.stolen){v.stolen=true;if(v.bikeRider)v.bikeRider.root.visible=false;if(v.driver)v.driver.root.visible=false;v.ai??={cruise:0,stopTimer:0};toast(v.kind==='bicycle'||v.kind==='motorcycle'?'You shove the rider off and take the '+(v.kind==='bicycle'?'bike':'motorbike')+'!':'You drag the taxi driver out and take the cab!');}
   v.routeTraffic=false;
@@ -6524,7 +6678,7 @@ function exitVehicle(force = false) {
     else if(Math.hypot(v.group.position.x-ISLAND.x,v.group.position.z-ISLAND.z)<ISLAND_R+14)player.position.set(ISLAND.x,CURB,ISLAND.z-ISLAND_R+2);
     else player.position.copy(v.group.position).add(new THREE.Vector3(2,.2,0));
   } else {
-    const side = v.kind === 'bus' ? 2.4 : v.kind === 'plane' ? 4 : v.kind === 'mech' ? 3.2 : v.kind === 'tank' ? 2.4 : 2;
+    const side = v.kind === 'bus' ? 2.4 : v.kind === 'plane' ? 4 : v.kind === 'mech' ? 3.2 : v.kind === 'tank' ? 2.4 : v.workMachine ? v.radius + 0.8 : 2;
     player.position.set(v.group.position.x + Math.cos(h) * side, 0, v.group.position.z - Math.sin(h) * side);
     collide(player.position, 0.4);
   }
@@ -6622,6 +6776,7 @@ function resolveInteractTarget() {
   const v = nearestVehicle();
   if (v) {
     const names = { car: v.cab ? 'taxi' : 'car', police: 'police car', bus: 'bus', boat: 'boat', ambulance: 'ambulance', tank: 'tank', mech: 'mech', bicycle: 'bicycle', motorcycle: 'motorbike' };
+    if (v.workMachine) return { label: `${v.stolen ? 'Drive' : 'Steal'} the ${v.name}`, action: () => enterVehicle(v) };
     if (v.ai && !v.stolen && !v.isTow && CAR_LIKE.has(v.kind)) return withMenu(carTitle(v, names), () => carActions(v));
     const label = v.isTow ? (v.company && !careers?.job?.tow ? 'Steal the recovery truck' : 'Drive the recovery truck') : v.kind === 'plane' ? `Fly the ${v.name.toLowerCase()}` : (v.ai && v.kind !== 'boat' && !v.stolen ? 'Steal the ' : ['bicycle','motorcycle'].includes(v.kind) ? 'Ride the ' : 'Drive the ') + (names[v.kind] || v.kind);
     return { label, action: () => enterVehicle(v) };
@@ -6988,7 +7143,10 @@ function nearestCivicBuilding() {
     // well inside solid walls for anything bigger than a small house, which made
     // most of the city effectively unenterable (you could never get "close enough").
     let d;
-    if (b.minX != null) {
+    if (b.door) {
+      // A building with a door is entered at its door, never through a back or side wall.
+      d = doorReach(b, player.position); if (d == null) continue;
+    } else if (b.minX != null) {
       const cx = clamp(player.position.x, b.minX, b.maxX), cz = clamp(player.position.z, b.minZ, b.maxZ);
       d = Math.hypot(player.position.x - cx, player.position.z - cz);
     } else {
@@ -7318,6 +7476,7 @@ function setFreeMouse(on) {
 
 addEventListener('keydown', e => {
   if(e.target.closest?.('input,textarea,select,[contenteditable=true]'))return;
+  if (!e.repeat && e.code === 'Escape' && phone?.open) { phone.back(); return; }   // Esc goes back a screen, like a phone's back button (from the home screen it puts the phone away)
   if (actionMenu.key(e)) { e.preventDefault(); return; }   // the action menu (and a lock you're working) takes the keys first
   if(e.code==='KeyP'&&!e.ctrlKey&&!e.metaKey){if(!e.repeat&&(locked||settingsOpen||hosting.open||$('start').style.display==='flex'))toggleSettings(!settingsOpen);e.preventDefault();return;}
   if(e.code==='KeyS'&&!e.ctrlKey&&!e.metaKey&&(controlPrefs.desktopMovement==='arrows'||e.shiftKey&&!inCar&&!navy?.rider)){if(!e.repeat&&(locked||settingsOpen||$('start').style.display==='flex'))toggleSettings(!settingsOpen);e.preventDefault();return;}
@@ -7335,7 +7494,6 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyU' && locked && !e.repeat) society?.openHall();
   if (e.code === 'KeyO' && !e.repeat && system?.active()) system.toggle();
   if (e.code === 'KeyH' && !e.repeat && (locked || phone?.open)) phone?.toggle();
-  if (e.code === 'Escape' && phone?.open) { phone.toggle(false); return; }   // Esc puts the phone away too
   if (e.code === 'KeyK' && locked && !e.repeat && isOwner()) worldIds?.open();
   if (e.code === 'KeyJ' && military?.toggleSuit()) return;
   if (e.code === 'KeyE') interact();
@@ -7402,17 +7560,29 @@ let basements = null, roomDoors = null, neighbours = null, venueFences = null, s
 let dayTime = 0.1;   // 0 = sunrise, 0.25 = noon, 0.5 = sunset
 // Weather: cycles clear/rain on its own timer, independent of day/night.
 let weatherState = 'clear', weatherT = 90 + rand() * 120;
-$('weatherBadge').textContent = '☀️ Clear';
+$('weatherBadge').textContent = '☀️ Clear'; $('weatherBadge').style.display = 'none';   // (the weather is on your phone now)
 let WEATHER_CYCLE = ['clear', 'rain', 'clear', 'snow'], weatherIdx = 0;   // replaced by the season's cycle once seasons.js starts
 const WEATHER_LABEL = { clear: '☀️ Clear', rain: '🌧️ Raining', snow: '❄️ Snowing' };
 const RAIN_TOP = new THREE.Color(0x56697c), RAIN_HAZE = new THREE.Color(0x7d91a6), RAIN_LIGHT = new THREE.Color(0x8fa9c4);
 let rain = null, playerIndoors = false;
+// The weather ahead is decided in advance (what comes next, and for how long), so the Weather app's forecast is the
+// weather you'll actually get, the way a forecast should be.
+const weatherSpell = s => s === 'clear' ? 90 + rand() * 120 : s === 'snow' ? 50 + rand() * 40 : 45 + rand() * 45;
+let weatherAhead = [];
+function planWeather() { let i = weatherIdx; while (weatherAhead.length < 12) { i = (i + 1) % WEATHER_CYCLE.length; weatherAhead.push({ state: WEATHER_CYCLE[i], secs: weatherSpell(WEATHER_CYCLE[i]) }); } }
+function weatherForecast() {   // what's coming, in game-clock times (a real second is 24*3600/DAY_LEN game seconds)
+  planWeather(); const k = 86400 / DAY_LEN, now = (dayTime * 24 + 6) % 24 * 3600; let t = weatherT;
+  const out = [{ state: weatherState, label: WEATHER_LABEL[weatherState], from: now, to: now + weatherT * k }];
+  for (const w of weatherAhead) { out.push({ state: w.state, label: WEATHER_LABEL[w.state], from: now + t * k, to: now + (t + w.secs) * k }); t += w.secs; }
+  return { spells: out, cycle: [...WEATHER_CYCLE], season: seasons?.calendar?.season };
+}
 function updateWeather(dt) {
   weatherT -= dt;
   if (weatherT <= 0) {
-    weatherIdx = (weatherIdx + 1) % WEATHER_CYCLE.length; const next = WEATHER_CYCLE[weatherIdx];
+    planWeather(); const w = weatherAhead.shift();
+    weatherIdx = (weatherIdx + 1) % WEATHER_CYCLE.length; const next = w.state;
     weatherState = next;
-    weatherT = next === 'clear' ? 90 + rand() * 120 : next === 'snow' ? 50 + rand() * 40 : 45 + rand() * 45;
+    weatherT = w.secs;
     toast(next === 'clear' ? 'The weather has cleared up.' : next === 'snow' ? 'Snow is starting to fall.' : 'Rain is moving in.');
     $('weatherBadge').textContent = WEATHER_LABEL[weatherState];
     if (weatherState === 'snow') toast('Roads are icy — cars handle looser, and trams/buses have paused service.');
@@ -7600,7 +7770,7 @@ const busDoor = v => v.group.localToWorld(new THREE.Vector3(2.0, 0, v.length / 2
 // A vehicle you are driving, or one that is parked
 const isRoadVehicle = v => ['car', 'police', 'bus','ambulance','motorcycle'].includes(v.kind);
 function vehicleVelocity(v) { return v.slideVelocity||{ x: Math.sin(v.group.rotation.y) * v.speed, z: Math.cos(v.group.rotation.y) * v.speed }; }
-function damageVehicle(v, deltaSpeed, point) {
+function damageVehicle(v, deltaSpeed, point, opt) {
   if(deltaSpeed>3&&point.distanceTo(player.position)<60)worldAudio?.impact(deltaSpeed);
   if (!isRoadVehicle(v)) return;
   const damage = impactDamage(deltaSpeed);
@@ -7608,7 +7778,7 @@ function damageVehicle(v, deltaSpeed, point) {
   v.health = Math.max(0, (v.health ?? 100) - damage);
   v.crashCooldown = 0.3;applyVehicleCondition(v);conditions?.crash(point, deltaSpeed, v === driving);
   // hit a tree? it takes damage too, and falls over at 0%
-  const tr = forest.nearest(point.x, point.z, 3.2), treeHit = tr && forest.damage(tr, deltaSpeed, v.group.position.x, v.group.position.z);
+  const tr = opt?.tree !== undefined ? null : forest.nearest(point.x, point.z, 3.2), treeHit = opt?.tree || (tr && forest.damage(tr, deltaSpeed, v.group.position.x, v.group.position.z));
   const treeNote = !treeHit ? '' : treeHit.fell ? ' · 🌳 You knocked the tree down!' : ` · 🌳 Tree condition ${Math.ceil(treeHit.before)}% → ${Math.ceil(treeHit.after)}%`;
   if (deltaSpeed > 5) burst(at(point, 0.7), Math.min(25, Math.ceil(deltaSpeed)), [0xffc266, 0x777777], 5, 0.08, 0.3, 8, 1);
   if (deltaSpeed > 8) breakLampsNear(point, 1.5);   // ram a lamp post hard enough and it goes down
@@ -7662,6 +7832,48 @@ function hitStreetSeats(v, from, to) {
     if (v === driving) { raiseWanted(30); toast('Street bench broken by the impact.'); }
   }
 }
+// A vehicle meeting the small things of the world. A tree takes the hit (a heavy or fast vehicle fells it and carries
+// on; otherwise the vehicle stops against the trunk). Benches, bins, planters, bollards, signs and railings (anything
+// under 3.2 m across and 3.6 m tall) are knocked flat. A chain-link fence gives way over 6 m and does the vehicle no
+// harm. Anything bigger stops the vehicle like a wall. Returns true when the vehicle has been stopped.
+const SMASH_M4 = new THREE.Matrix4().makeScale(0, 0, 0), smashFrom = new THREE.Vector3();
+function vehicleMass(v) { return v.kind === 'tank' || v.kind === 'mech' ? 10 : v.workMachine ? 5 : v.kind === 'bus' || v.kind === 'truck' || v.kind === 'firetruck' ? 3 : v.kind === 'bike' || v.kind === 'motorbike' ? 0.6 : 1.5; }
+function smashProp(o) {
+  if (o.inst >= 0 && o.mesh.isInstancedMesh) { o.mesh.setMatrixAt(o.inst, SMASH_M4); o.mesh.instanceMatrix.needsUpdate = true; } else o.mesh.visible = false;
+  solidProps.remove(o);
+  const m = Array.isArray(o.mesh.material) ? o.mesh.material[0] : o.mesh.material, c = m?.color?.getHex?.() ?? 0x777777;
+  burst(new THREE.Vector3(o.x, (o.minY + o.maxY) / 2, o.z), 12, [c, 0x777777, 0x555555], 5, 0.09, 0.45, 9, 1.2);
+}
+function smashThings(v, prev, p, vel) {
+  const speed = Math.hypot(vel.x, vel.z), mass = vehicleMass(v), sign = Math.sign(v.speed) || 1, r = v.radius || 2;
+  const stop = (dS, point, opt) => { p.copy(prev); if (!v.crashCooldown) damageVehicle(v, dS, point, opt); v.speed = -sign * Math.min(2, speed * 0.12); return true; };
+  // trees
+  const t = forest.nearest(p.x, p.z, r * 0.75 + 0.35);
+  if (t && t.hp > 0 && !t.falling) {
+    smashFrom.set(t.x, p.y + 0.6, t.z);
+    if (speed < 2) { p.copy(prev); v.speed = 0; return true; }
+    const hit = v.crashCooldown ? null : forest.damage(t, speed * mass, prev.x, prev.z);   // (a car at 100 km/h fells a tree; slower, it takes a few hits)
+    if (hit?.fell) { if (!v.crashCooldown) damageVehicle(v, speed * 0.4 * 1.5 / mass, smashFrom, { tree: hit }); v.speed *= mass >= 3 ? 0.85 : 0.6; }
+    else return stop(speed, smashFrom, { tree: hit });
+  }
+  // small things on the ground
+  if (solidProps.count) for (const o of solidProps.overlap(p, r * 0.8)) {
+    if (o.gone) continue;
+    const small = Math.max(o.hx, o.hz) * 2 <= 3.2 && o.maxY - o.minY <= 3.6 && !/rock|boulder|stone|statue|monument|pillar|column/i.test(o.name || '');
+    smashFrom.set(o.x, p.y + 0.5, o.z);
+    if (small && (speed > 2.5 || mass >= 3)) { smashProp(o); v.speed *= mass >= 3 ? 0.97 : 0.9; if (!v.crashCooldown && speed > 8) damageVehicle(v, speed * 0.25, smashFrom, { tree: null }); if (v === driving && Math.random() < 0.3) raiseWanted(10); }
+    else if (!small && mass < 10) return stop(speed, smashFrom, { tree: null });
+    else if (!small) smashProp(o);   // a tank flattens it anyway
+  }
+  // chain-link fences: a security fence (soft) stops you without harming the vehicle; the plain ones give way
+  for (const c of collidersAround(p.x, p.z, r)) if (c.soft && p.x + r + 0.3 > c.minX && p.x - r - 0.3 < c.maxX && p.z + r + 0.3 > c.minZ && p.z - r - 0.3 < c.maxZ) { p.copy(prev); v.speed = 0; return true; }
+  if (speed > 3) for (const c of [...collidersAround(p.x, p.z, r)]) {
+    if (!c.wire || p.x + r + 0.3 < c.minX || p.x - r - 0.3 > c.maxX || p.z + r + 0.3 < c.minZ || p.z - r - 0.3 > c.maxZ) continue;
+    breakWireFence(c, p.x, p.z); v.speed *= 0.85;
+    if (v === driving) toast('You burst through the fence.');
+  }
+  return false;
+}
 function resolveRoadMovement(v, start, dt) {
   if (!isRoadVehicle(v)||v.bridgeFlight) return;
   const p = v.group.position, destination = p.clone();
@@ -7672,6 +7884,7 @@ function resolveRoadMovement(v, start, dt) {
     const previous = p.clone();
     p.lerpVectors(start, destination, i / steps);
     hitStreetSeats(v, previous, p);
+    if (smashThings(v, previous, p, velocity)) break;   // trees, benches, bins, signs, wire fences
     const attempted = p.clone();
     if (collide(p, v.radius)) {
       const normal = p.clone().sub(attempted).setY(0).normalize();
@@ -8240,7 +8453,7 @@ const hemiDay = new THREE.Color(0xcfe6ff), hemiNight = new THREE.Color(0x8a9ad0)
 const moonColor = new THREE.Color(0xb8c8ff);
 function updateWorldLight(dt) {
   const focus = inCar ? driving.group.position : player.position;
-  const inSpace=!!spaceCentre?.inSpace;spaceStars.visible=inSpace;spaceStars.position.copy(camera.position);for(const cloud of clouds)cloud.visible=!inSpace&&!(navy?.rider?.depth>2)&&!metro?.underground&&!sewers?.underground&&!dungeon;
+  const inSpace=!!spaceCentre?.inSpace;spaceStars.visible=false;spaceStars.position.copy(camera.position);for(const cloud of clouds)cloud.visible=!inSpace&&!(navy?.rider?.depth>2)&&!metro?.underground&&!sewers?.underground&&!dungeon;
   const a = dayTime * Math.PI * 2;
   const elev = Math.sin(a);
   tintClouds(elev, weatherState === 'rain' || weatherState === 'storm');
@@ -8252,7 +8465,7 @@ function updateWorldLight(dt) {
   const moon = elev < 0;
   sun.position.copy(focus).addScaledVector(moon ? new THREE.Vector3(-sunDir.x, Math.max(0.35, -sunDir.y), -sunDir.z).normalize() : sunDir, 120);
   sun.target.position.copy(focus);
-  sun.intensity = moon ? 0.55 * clamp(-elev * 4, 0, 1) : 2.4 * day;
+  sun.intensity = moon ? 0.55 * clamp(-elev * 4, 0, 1) * skyBodies.moonLight : 2.4 * day;   // (a full moon lights the streets; a new moon hardly)
   if (moon) sun.color.copy(moonColor); else sun.color.copy(sunColorLow).lerp(sunColorHigh, day);
   hemi.intensity = 0.62 + 0.38 * clamp(elev * 2 + 0.2, 0, 1);
   renderer.toneMappingExposure = 1.1 + 0.25 * clamp(-elev * 3, 0, 1);
@@ -8276,7 +8489,8 @@ function updateWorldLight(dt) {
   sunDisc.position.copy(camera.position).addScaledVector(sunDir, perfBudget.celestialDistance());
   moonDisc.position.copy(camera.position).addScaledVector(sunDir, -perfBudget.celestialDistance());
   sunDisc.visible = elev > -0.1 && weatherState !== 'rain';
-  moonDisc.visible = elev < 0.1 && weatherState !== 'rain';
+  moonDisc.visible = false;   // (the moon is sky-bodies.js's now: craters, its real phase, its own place in the sky)
+  skyBodies.update({ camera, dayTime, sunDir, weather: weatherState, inSpace, distance: perfBudget.celestialDistance(), oldSun: sunDisc, oldMoon: moonDisc, dt });
 
   // Drift with the wind and wrap around the camera so clouds cover the whole world.
   const half = CLOUD_SPAN / 2;
@@ -8324,9 +8538,12 @@ function updateWorldLight(dt) {
     sunDisc.visible = moonDisc.visible = false;
   } else {
     scene.fog.near = 140 - 125 * haze; scene.fog.far = 600 - 450 * haze;   // rain closes the distance in
+    const mist = wilds?.mistAt(player.position) || 0;   // deep in Mistwood the fog closes right in
+    if (mist > 0) { scene.fog.near *= 1 - mist * 0.97; scene.fog.far = THREE.MathUtils.lerp(scene.fog.far, 38, mist); scene.fog.color.lerp(MIST_COLOR, mist * 0.8); horizon.lerp(MIST_COLOR, mist * 0.8); }
   }
 }
 
+const MIST_COLOR = new THREE.Color(0xc3cbcf);
 const raycaster = new THREE.Raycaster();
 // First-person driving: you sit in a proper cabin (car-cockpit.js)
 const cockpit = createCockpit({ scene, makeTex });
@@ -8468,7 +8685,9 @@ function updateHud(dt) {
   $('energyBar').style.width = stats.energy + '%';
   const hours = (dayTime * 24 + 6) % 24;
   const hh = String(Math.floor(hours)).padStart(2, '0'), mm = String(Math.floor(hours % 1 * 60)).padStart(2, '0');
-  $('clock').textContent = `Time ${hh}:${mm}  ·  Gold ${stats.gold}`;
+  // The time and the weather are on your phone now, and your money is in the Bank app. The screen only shows the
+  // cash you're carrying, while you have some on you.
+  void hh; void mm; { const c = $('clock'), cash = Math.floor(stats.gold); c.textContent = cash > 0 ? `Cash ${cash} gold` : ''; c.style.display = cash > 0 ? '' : 'none'; }
   $('extra').textContent = (inCar ? `Speed ${Math.round(Math.abs(driving.speed) * 2.237)} mph${isRoadVehicle(driving) ? ' · Condition ' + Math.ceil(driving.health ?? 100) + '%' : ''}`
       + (driving.kind === 'plane' ? `  ·  Alt ${Math.round(driving.alt)} m  ·  Throttle ${Math.round(driving.plane.throttle * 100)}%` : '')
     : awaken > 0 ? `AWAKENED ${awaken.toFixed(1)}s` : '')
@@ -8522,8 +8741,9 @@ blackMarket = buildBlackMarket({ openVehicleShop: (t, cats, place, o) => openVeh
 statSources.push(blackMarket);
 addEventListener('aw-clear-wanted', () => { wanted = 0; pursuitBackupCooldown = 0; });
 spaceCentre=buildSpaceCentre({safeFence:fenceRect,colliders,makePerson:makeHumanoid,animatePerson:(h,moving,dt)=>animateHumanoid(h,null,moving,false,true,dt),playerPosition:()=>player.position,resume:()=>requestGameControl(),scene,box,makeTex,interactables,toast,destinations:townPlaces.destinations,canTravel:()=>!navy?.rider&&!intercityRail?.rider&&!adventureServices?.parachuting&&!spaceCentre?.rider&&!inCar&&!sitting&&!transport?.rider&&!metro?.rider&&!action&&wanted===0,moveTo(x,y,z){player.position.set(x,y,z);vy=0;pvel.set(0,0,0);swimming=false;}});
+if(spaceCentre?.gate)accessPoints.push({...spaceCentre.gate,dir:[-1,0],name:'Space Centre gate'});
 buildHotbar();
-harbour = buildHarbour({scene,box,colliders,planeBlocks,interactables,makeTex,toast,makePerson:makeHumanoid,animatePerson:(h,moving,dt,pose)=>animateHumanoid(h,pose||null,moving,false,true,dt),playerPosition:()=>player.position,restrictedEntry:()=>raiseWanted(90),canEnter:()=>wanted===0,machineImpact:(from,dt)=>{if(!inCar)hurtPlayer(12,from,5);},
+harbour = buildHarbour({scene,workMachine:registerWorkMachine,box,colliders,planeBlocks,interactables,makeTex,toast,makePerson:makeHumanoid,animatePerson:(h,moving,dt,pose)=>animateHumanoid(h,pose||null,moving,false,true,dt),playerPosition:()=>player.position,restrictedEntry:()=>raiseWanted(90),canEnter:()=>wanted===0,machineImpact:(from,dt)=>{if(!inCar)hurtPlayer(12,from,5);},
   boardShip(x,z){player.position.set(x,2.8,z);swimming=false;vy=0;pvel.set(0,0,0);toast('Aboard the moored cargo ship. Use Interact to return to the dock.');},
   returnDock(x,z){player.position.set(x,1.2,z);swimming=false;vy=0;pvel.set(0,0,0);}
 });
@@ -8539,7 +8759,7 @@ const companion=parkPets.filter(a=>a.kind==='dog')[2];
 interactables.push({pos:companion.home.clone(),r:3,label:'Adopt companion dog',action:()=>{if(companion.owner){toast('Your companion dog follows you around town.');return;}companion.owner=player;companion.leash=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0xa68752}));scene.add(companion.leash);toast('You adopted a dog. Your companion will follow you.');}});
 harbourBridge=buildBridge({scene,box,colliders,planeBlocks,makeTex,camBlockers});
 townPlaces.destinations.push({name:'Harbour bridge',x:220,z:85});
-transport=buildTransport({scene,box,makeTex,sitSpots,interactables,makePerson:makeHumanoid,animatePerson:(h,moving,dt)=>animateHumanoid(h,null,moving,false,true,dt),toast,
+transport=buildTransport({fare:(n,what)=>payFare(n,what),fares:FARES,scene,box,makeTex,sitSpots,interactables,makePerson:makeHumanoid,animatePerson:(h,moving,dt)=>animateHumanoid(h,null,moving,false,true,dt),toast,
  tramTravelLimit(p,dir,distance,s){return junctionControl.limitTravel(p,dir,distance,{kind:'tram',length:s.length});},
  canBoard:()=>!navy?.rider&&!intercityRail?.rider&&!adventureServices?.parachuting&&!inCar&&!sitting&&!action&&!swimming,firstPerson:()=>cameraView==='first',board(){action=null;vy=0;pvel.set(0,0,0);},
  carry(pos){player.position.copy(pos);},leave(pos){player.position.copy(pos);player.position.y=groundY(pos.x,pos.z);collide(player.position,.4);vy=0;pvel.set(0,0,0);}
@@ -8556,7 +8776,7 @@ sewers=buildSewersAndOffices({scene,box,colliders,camBlockers,planeBlocks,sitSpo
 interactables.push({pos:new THREE.Vector3(TRAIN.x-13.6,CURB,TRAIN.z),r:3,label:'Claim special training ability',action:()=>{if(prog.level<5){toast('Reach level 5 to unlock support-skill quests.');return;}if(specialUnlocked){toast('Special training complete. Your SP ability is equipped.');return;}if(specialTrainingKills<5){toast('Special training: defeat 5 enemies. Progress '+specialTrainingKills+'/5.');return;}specialUnlocked=true;supportSkills?.grantPsychic();localStorage.setItem('specialUnlocked','true');buildHotbar();toast('Special training completed. Psychic Grip is now equipped in SP.');}});
 buildControlSettings($('controlChoices'),controlPrefs,matchMedia('(pointer: coarse)').matches&&navigator.maxTouchPoints>0,()=>{for(const key in keys)keys[key]=false;mobileControls?.reset();mobileControls?.update();applyLayout();});
 regionalEnvironment=buildRegionalEnvironment({forest,scene,box,makeTex,addTrafficLight,addBird,insideCollider,addLampSpot});
-metro=buildMetro({scene,box,colliders,camBlockers,interactables,sitSpots,makeTex,toast,groundY,
+metro=buildMetro({fare:(n,what)=>payFare(n,what),fares:FARES,scene,box,colliders,camBlockers,interactables,sitSpots,makeTex,toast,groundY,
  makePerson:makeHumanoid,animatePerson:(h,moving,dt)=>animateHumanoid(h,null,moving,false,true,dt),
  clearEntrance(rect){for(let i=0;i<lampSpots.length;i++){const p=lampSpots[i];if(p.x>rect.minX-.4&&p.x<rect.maxX+.4&&p.z>rect.minZ-.4&&p.z<rect.maxZ+.4){p.z=rect.maxZ+2;placeLampInstance(i,p);}}for(const b of buildings)if(b.alive&&b.x+b.w/2>rect.minX-.5&&b.x-b.w/2<rect.maxX+.5&&b.z+b.d/2>rect.minZ&&b.z-b.d/2<rect.maxZ){b.alive=false;b.redeveloped=true;for(const m of b.meshes||[]){m.visible=false;const i=camBlockers.indexOf(m);if(i>=0)camBlockers.splice(i,1);}for(const c of [b.collider,...(b.extraColliders||[])]){const i=colliders.indexOf(c);if(i>=0)colliders.splice(i,1);}for(const c of b.blocks||[]){const i=planeBlocks.indexOf(c);if(i>=0)planeBlocks.splice(i,1);}}},
  canEnter:()=>!navy?.rider&&!intercityRail?.rider&&!inCar&&!transport?.rider&&!metro?.rider&&!riding&&!sitting&&!action,
@@ -8598,9 +8818,9 @@ controlTarget:()=>enemies.find(e=>e.alive&&e.kind==='monster'&&!e.superArmor&&di
 controlUpdate(e,dt){const target=enemies.filter(t=>t!==e&&t.alive&&t.kind==='monster').sort((a,b)=>distXZ(a.root.position,e.root.position)-distXZ(b.root.position,e.root.position))[0];if(!target)return;walkTowards(e,target.root.position,3,dt);animateHumanoid(e.h,null,true,false,true,dt);e.controlAttackCd=Math.max(0,(e.controlAttackCd||0)-dt);if(distXZ(e.root.position,target.root.position)<3&&!e.controlAttackCd){applyHit(target,{dmg:25,from:e.root.position.clone(),kb:2,up:0,stun:.3});e.controlAttackCd=1;}}
 });
 specialUnlocked=false;buildHotbar();
-cityServices=buildCityServices({openVehicleShop:(title,place)=>openVehicleShop(title,CAR_CATS,place),colliders,destinations:townPlaces.destinations,upgradeCar:v=>detailVehicle(v,'luxury'),firstPerson:()=>cameraView==='first',scene,box,makeTex,makePerson:makeHumanoid,makeVehicle,groundY,interactables,toast,
+cityServices=buildCityServices({roadRoute:(a,b)=>roadRouter(a,b),openVehicleShop:(title,place)=>openVehicleShop(title,CAR_CATS,place),colliders,destinations:townPlaces.destinations,upgradeCar:v=>detailVehicle(v,'luxury'),firstPerson:()=>cameraView==='first',scene,box,makeTex,makePerson:makeHumanoid,makeVehicle,groundY,interactables,toast,
 canBoard:()=>!navy?.rider&&!intercityRail?.rider&&!adventureServices?.parachuting&&!cityServices?.rider&&!inCar&&!sitting&&!riding&&!dungeon&&!action&&!transport?.rider&&!metro?.rider&&!spaceCentre?.rider,
-pay(price){if(stats.gold<price)return false;stats.gold-=price;return true;},
+pay(price,what){return payFare(price,what||'Payment',true);},
 board(){action=null;vy=0;pvel.set(0,0,0);},carry:p=>player.position.copy(p),leave(p){player.position.copy(p);player.position.y=groundY(p.x,p.z,p.y);collide(player.position,.4);vy=0;},
 pause(){locked=false;mouseHeld=false;document.exitPointerLock();$('start').style.display='none';},resume:requestGameControl,
 waypoint(name,x,z){setWaypoint({name,x,z});},attractions:name=>townPlaces.destinations.filter(d=>name==='Capital'?/capital|capitol|museum|government/i.test(d.name):name==='Poison Land'?/poison/i.test(d.name):name==='Riverside'?/riverside|bridge/i.test(d.name):/market|airport|port|clock|park|school/i.test(d.name)).slice(0,12),
@@ -8617,7 +8837,7 @@ for(const side of [1,-1]){const b={minX:BRIDGE_X-BRIDGE_HALF_W,maxX:BRIDGE_X+BRI
 bridgeTraffic=buildBridgeTraffic({makeVehicle,makePerson:makeHumanoid,animatePerson:(h,moving,dt)=>animateHumanoid(h,null,moving,false,true,dt),groundY,harbourHeight:harbourBridge.heightAt,vehicles,resolve:resolveRoadMovement,liftWarning:()=>bridgeLiftState!=='down'});
 const equippedGun=new THREE.Group();P.armR.pivot.add(equippedGun);equippedGun.position.copy(P.armR.end.position);equippedGun.rotation.x=1;mesh(new THREE.BoxGeometry(.12,.12,.65),0x293541,equippedGun).position.z=.25;mesh(new THREE.BoxGeometry(.1,.22,.14),0x394853,equippedGun).position.y=-.08;equippedGun.visible=false;holdOnBody(equippedGun,'hand');playerHolding=()=>swordGrip.visible||equippedGun.visible;
 adventureServices=buildAdventureServices({licensed:id=>licences.has(id),licenceCheck:(id,c,who)=>licences.check(id,c,who),openLicences:name=>licences.open(name),illegalPurchase:()=>raiseWanted(60),showEquipment(id){swordGrip.visible=id==='sword'||!id&&!!origin?.weapon;equippedGun.visible=id==='pistol'||id==='rifle';equippedGun.scale.setScalar(id==='rifle'?1.5:1);},scene,box,makePerson:makeHumanoid,animatePerson:(h,moving,dt)=>animateHumanoid(h,null,moving,false,true,dt),sign:signboard,destinations:townPlaces.destinations,interactables,playerPosition:()=>player.position,toast,
-pause(){locked=false;mouseHeld=false;document.exitPointerLock();$('start').style.display='none';},resume:requestGameControl,counters:()=>({kills:monsterQuestKills,dungeons:supportCounters.dungeons}),pay(price){if(stats.gold<price)return false;stats.gold-=price;return true;},reward(gold,xp){stats.gold+=gold;gainXp(xp);},changed(){saveSolo();},
+pause(){locked=false;mouseHeld=false;document.exitPointerLock();$('start').style.display='none';},resume:requestGameControl,counters:()=>({kills:monsterQuestKills,dungeons:supportCounters.dungeons}),pay(price,what){return payFare(price,what||'Payment',true);},reward(gold,xp){stats.gold+=gold;gainXp(xp);},changed(){saveSolo();},
 repair(price){const car=vehicles.find(v=>isRoadVehicle(v)&&!v.disabled&&!v.noSteal&&distXZ(v.group.position,player.position)<12);if(!car){toast('Bring an operational car within 12 metres of the shop.');return;}if(stats.gold<price){toast('Not enough gold.');return;}stats.gold-=price;car.health=100;applyVehicleCondition(car);toast('Vehicle repaired. Full power and steering restored.');},
 swordAttack(){hitCone(player.position,aimForward(),5,.1,new Set(),{dmg:35,kb:5,stun:.5,from:player.position.clone()},3);},
 shoot(range,damage){lastPlayerGunshot=performance.now();const origin=at(player.position,1.5),dir=aimShot(range),ray=new THREE.Raycaster(origin,dir,.1,range),obstacle=ray.intersectObjects(camBlockers,true)[0],limit=obstacle?.distance??range;
@@ -8628,7 +8848,7 @@ shoot(range,damage){lastPlayerGunshot=performance.now();const origin=at(player.p
 walk(h,target,speed,dt){const d=target.clone().sub(h.root.position).setY(0),distance=d.length();if(distance>.5){h.root.position.addScaledVector(d.normalize(),Math.min(distance,speed*dt));h.root.rotation.y=Math.atan2(d.x,d.z);collide(h.root.position,.4);}h.root.position.y=groundY(h.root.position.x,h.root.position.z,h.root.position.y);},
 makeRaidMonster(pos){const e=makeMonster('demon',8,pos);e.npcRaid=true;return e;},raidHit(e,damage){applyHit(e,{dmg:damage,kb:1,from:e.root.position.clone().add(new THREE.Vector3(0,0,1)),police:true,fromPlayer:false});},removeEnemy
 });
-const regionalTransportContext={scene,box,sign:signboard,makePerson:makeHumanoid,animatePerson:(h,moving,dt)=>animateHumanoid(h,null,moving,false,true,dt),destinations:townPlaces.destinations,interactables,planeBlocks,
+const regionalTransportContext={fare:(n,what)=>payFare(n,what),fares:FARES,scene,box,sign:signboard,makePerson:makeHumanoid,animatePerson:(h,moving,dt)=>animateHumanoid(h,null,moving,false,true,dt),destinations:townPlaces.destinations,interactables,planeBlocks,
  canBoard:()=>!navy?.rider&&!intercityRail?.rider&&!cityServices?.rider&&!spaceCentre?.rider&&!metro?.rider&&!transport?.rider&&!inCar&&!sitting&&!action&&!dungeon&&!adventureServices?.parachuting,
  prepare(){action=null;swimming=false;vy=0;pvel.set(0,0,0);},move(p){player.position.copy(p);vy=0;pvel.set(0,0,0);swimming=false;},carry:p=>player.position.copy(p),toast,
  addSeat(x,z,y){box(3,.15,.7,x,y+.65,z,0x69727c,false);box(3,.6,.1,x,y+1,z+.3,0x69727c,false);sitSpots.push({x,z,seatY:y+.75,yaw:Math.PI,label:'Sit at railway station'});}};
@@ -8683,7 +8903,7 @@ basements = createMansionBasements({ doors: roomDoors, scene, colliders, interac
   freeMouse: on => { if (on) { setFreeMouse(true); locked = true; document.exitPointerLock(); $('mouseHint').style.display = 'none'; } else { setFreeMouse(false); if (!boardOpen && !settingsOpen) requestGameControl(); } },   // (the game keeps running while you use a panel: bowling, an instrument)
   routine: (steps, done) => startRoutine(steps, done), stopRoutine: () => stopRoutine(false), lockRoutine: on => { if (routine) routine.locked = on; }, lookFrom: (pos, at) => { camOverride = pos ? { pos, at } : null; }, playerPos: () => player.position });
 hills = buildHills({ doors: roomDoors, scene, basement: spec => basements.add(spec), colliders, civicBuildings, interactables, makeTex, toast, destinations: townPlaces.destinations, playerPos: () => player.position, sitSpots, planeBlocks, chore: (k, o) => doChore(k, o), sleep: () => sleep() });
-homeBuilder = createHouseBuilder({ scene, colliders, interactables, sitSpots, planeBlocks, poolZones, doors: roomDoors, makeTex, toast: m => toast(m), sign: signboard, destinations: townPlaces.destinations,
+homeBuilder = createHouseBuilder({ scene, workMachine: registerWorkMachine, colliders, interactables, sitSpots, planeBlocks, poolZones, doors: roomDoors, makeTex, toast: m => toast(m), sign: signboard, destinations: townPlaces.destinations,
   money: () => stats.gold, spend: n => { stats.gold = Math.max(0, stats.gold - n); }, pause: () => pauseForPanel(), resume: () => { if (!boardOpen && !settingsOpen) requestGameControl(); },
   sleep: () => sleep(), chore: (k, o) => doChore(k, o), eat: n => { stats.hunger = Math.min(100, stats.hunger + n); }, rest: n => { stats.energy = clamp(stats.energy + n, 0, 100); }, rebuild: () => rebuildSolidProps(),
   makePerson: o => makeHumanoid(o), animatePerson: (h, moving, dt) => animateHumanoid(h, null, moving, false, true, dt), hours: () => (dayTime * 24 + 6) % 24, placeNear: (x, z) => placeNear(x, z),
@@ -8750,10 +8970,30 @@ const townWildlife=()=>{const out=[];const one=(o,key,owner,pos,where)=>{const s
 const idExtra=[{cls:'BLD',kind:'AIB',mat:'GLS.STL',owner:'GOV',seed:'atlas-base',maker:'Westhaven Builders',name:'ATLAS national AI base',pos:{x:80,z:922}},{cls:'BLD',kind:'TMP',mat:'STN',owner:'GOV',seed:'temple-dig',maker:'the First Kings (ancient)',name:'Ancient temple dig',pos:{x:-147,z:-357}},{cls:'BLD',kind:'GEN',mat:'STL.CON',owner:'GOV',seed:'waste-centre',maker:'Westhaven Builders',name:'Waste & Recycling Centre',pos:{x:283,z:-411}}];
 // The IDs are for the AI and the back end, not for players: only the owner (open the game once with ?owner) gets the hidden registry view.
 const isOwner=()=>{try{if(/[?&]owner\b/.test(location.search))localStorage.setItem('aw.owner','1');return localStorage.getItem('aw.owner')==='1';}catch{return false;}};
+// THINGS WITH IDs that aren't buildings, vehicles or people already (world-ids.js): the work machines, the trams,
+// trains and the regional flight, the metro and intercity trains, the helicopters waiting on helipads, every traffic
+// light, the phone charger at home. Each is handed over as its own object, so its ID stays the same for good.
+const MACHINE_ID = { excavator: ['MCH', 'EXC', 'STL'], 'road crew excavator': ['MCH', 'EXC', 'STL'], 'road roller': ['MCH', 'RLR', 'STL'], 'asphalt paver': ['MCH', 'PAV', 'STL'], forklift: ['MCH', 'FRK', 'STL'],
+  'dump truck': ['VEH', 'TRK', 'STL'], 'cement mixer lorry': ['VEH', 'TRK', 'STL'], 'line-painting truck': ['VEH', 'TRK', 'STL'], 'road crew van': ['VEH', 'VAN', 'STL'] };
+let worldThingList = null;
+function worldThings() {
+  const out = [];
+  for (const m of workMachines) { const [cls, kind, mat] = MACHINE_ID[m.name] || ['MCH', 'EXC', 'STL']; m._wt ??= { obj: m, cls, kind, mat, owner: /^port/.test(m.machineId) ? 'GOV' : /^home/.test(m.machineId) ? 'REQ' : 'GOV', seed: 'machine:' + m.machineId, name: m.name[0].toUpperCase() + m.name.slice(1), maker: /^roadcrew/.test(m.machineId) ? 'Westhaven Highways' : /^port/.test(m.machineId) ? 'the port authority' : 'the building contractor', pos: () => m.group.getWorldPosition(new THREE.Vector3()) }; out.push(m._wt); }
+  if (!worldThingList) {   // the fixed ones: made once
+    worldThingList = [];
+    for (const s of [...(transport?.services || []), transport?.airport].filter(Boolean)) worldThingList.push({ obj: s, cls: 'VEH', kind: s === transport.airport ? 'PLN' : s.name === 'Tram' ? 'TRM' : 'TRN', mat: 'STL.GLS', owner: 'GOV', seed: 'transit:' + s.name, name: s.name, maker: 'Westhaven Transit', pos: () => s.g.position });
+    if (metro?.train) worldThingList.push({ obj: metro.train, cls: 'VEH', kind: 'TRN', mat: 'STL.GLS', owner: 'GOV', seed: 'metro:train', name: 'Subway train', maker: 'Westhaven Transit', pos: () => metro.train.g.getWorldPosition(new THREE.Vector3()) });
+    if (intercityRail?.train) worldThingList.push({ obj: intercityRail.train, cls: 'VEH', kind: 'TRN', mat: 'STL.GLS', owner: 'GOV', seed: 'intercity:train', name: 'Intercity train', maker: 'Anthos Rail', pos: () => intercityRail.train.getWorldPosition(new THREE.Vector3()) });
+    for (const p of helipads?.pads || []) if (p.heli) worldThingList.push({ obj: p.heli, cls: 'VEH', kind: 'HEL', mat: 'STL.GLS', owner: p.owner === 'government' ? 'GOV' : 'RES', seed: 'helipad:' + p.name, name: (p.owner === 'government' ? 'Government helicopter at ' : 'SkyLink charter helicopter at ') + p.name, maker: 'Kestrel Air', pos: () => p.heli.getWorldPosition(new THREE.Vector3()) });
+    for (const t of trafficLights) worldThingList.push({ obj: t, cls: 'PRD', kind: 'TLT', mat: 'STL.GLS', owner: 'GOV', seed: `tl:${Math.round(t.root.position.x)},${Math.round(t.root.position.z)},${Math.round((t.root.rotation?.y || 0) * 10)}`, name: 'Traffic light', maker: 'Westhaven Highways', pos: () => t.root.position });
+    if (homeCharger) worldThingList.push({ obj: homeCharger, cls: 'PRD', kind: 'CHG', mat: 'PLS.CPR', owner: 'PLR', seed: 'charger:home', name: 'Phone charger (living-room socket)', maker: 'Cryptic', pos: () => homeCharger.position });
+  }
+  return [...out, ...worldThingList];
+}
 worldIds=createWorldIds({isOwner,THREE,scene,trees:()=>forest.trees,plants:()=>LIFE.plants,plantId,species:k=>PLANTS[k],belongings:()=>society?.goods?.items()||[],firms:()=>society?.firms?.list()||[],whereIs:c=>{const e=peds[c.id];return e&&!e.hidden?e.root.position:null;},grass:()=>GRASS_TUFTS?(grass?.tufts?.()||[]):[],isRoad:(x,z)=>isRoadAt(x,z),blockedAt:(x,z,r)=>blockedAt(x,z,r),interactables:()=>interactables,
   reportBug:(cat,pos,ids,words)=>worldWatch?.report(cat,new THREE.Vector3(pos.x,0,pos.z),{ids,words}),player:()=>player,driving:()=>driving,peds:()=>peds,vehicles:()=>vehicles,buildings:()=>buildings,civicBuildings:()=>civicBuildings,houses:()=>houses,blocks:()=>idBlocks,
   roads:()=>{if(!idNewRoads&&roadCrew)idNewRoads=roadCrew.NEW_ROADS.map(n=>({minX:n.r[0],maxX:n.r[1],minZ:n.r[2],maxZ:n.r[3],name:n.name,byBots:true}));return [...roadRectList,...(idNewRoads||[])];},
-  extra:()=>[...idExtra,...(shipyard?.ids||[]),...(spaceWing?.ids||[]),...(skyCity?.ids||[]),...(deepCity?.ids||[]),...LIFE.things,...(phone?.devices?.()||[]),...townWildlife(),...innovationsBuilt.map((b,i)=>(b.idInfo??={cls:'BLD',kind:'GEN',mat:'STL.PLS',owner:'BOT',seed:'innovation:'+b.group.name,maker:'the residents',name:b.group.name.replace('innovation:',''),pos:null}))],
+  things:()=>worldThings(),extra:()=>[...idExtra,...(wilds?.ids||[]),...(shipyard?.ids||[]),...(spaceWing?.ids||[]),...(skyCity?.ids||[]),...(deepCity?.ids||[]),...LIFE.things,...(phone?.devices?.()||[]),...townWildlife(),...innovationsBuilt.map((b,i)=>(b.idInfo??={cls:'BLD',kind:'GEN',mat:'STL.PLS',owner:'BOT',seed:'innovation:'+b.group.name,maker:'the residents',name:b.group.name.replace('innovation:',''),pos:null}))],
   citizenOf:e=>society?.citizenOf(e),monsters:()=>enemies.filter(e=>e.kind==='monster'),cops:()=>vehicles.filter(v=>v.ai?.officer?.e).map(v=>v.ai.officer.e),robots:()=>atlasWorld?.robots()||[],
   pause(){locked=false;mouseHeld=false;for(const code in keys)keys[code]=false;document.exitPointerLock();$('start').style.display='none';},resume:requestGameControl});
 // every purchase, uniform, worn-out shirt and pram goes on the thing's record (belongings.js → world IDs)
@@ -8795,12 +9035,71 @@ function phoneSend(c,text){
   else if(c.id==='police')reply=wanted>0?"We know who you are. Hand yourself in at the nearest station and it'll go easier.":/report|crime|stole|attack|help|robbed/.test(t)?"Thank you for your report. An officer will look into it. If it's an emergency, get somewhere safe.":any(["Ashford Police. How can we help?","Noted. Stay safe.","For emergencies, get to a police station or a hospital."]);
   if(reply)setTimeout(()=>phone?.receive(c,reply),1800+Math.random()*3500);
 }
+// THE PHONE'S CAMERA: what the lens sees, live in the Camera app and when you take the picture. The rear camera looks out
+// from your eyes the way your view faces (drag the viewfinder to aim, zoom in or out); the selfie camera is held out at
+// arm's length in front of your face, looking back at you (drag to swing it round you, or raise and lower it).
+// It draws into a corner of the game's canvas and copies that out. The live viewfinder does it in the game's own frame,
+// just before the game view is drawn over it (so it costs no extra frame); the shutter does it at once and redraws.
+const phoneLens = new THREE.PerspectiveCamera(62, 3 / 4, 0.05, 3000), _lensSize = new THREE.Vector2();
+// A MAP ON THE PHONE (the Taxi app): the real city seen straight down from above, north at the top. Drawn in the game's
+// frame like the camera viewfinder (lensJob), with the fog pushed back so the ground shows.
+const mapLens = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 2000);
+function phoneMapShot({ x, z, span }, out, restore = true) {
+  const r = renderer, pr = r.getPixelRatio(), fog = scene.fog, fn = fog?.near, ff = fog?.far; r.getSize(_lensSize);
+  const k = Math.min(1, _lensSize.x / out.width, _lensSize.y / out.height), w = Math.floor(out.width * k), h = Math.floor(out.height * k), half = span / 2, ar = out.height / out.width;
+  try {
+    mapLens.left = -half; mapLens.right = half; mapLens.top = half * ar; mapLens.bottom = -half * ar;
+    mapLens.position.set(x, 600, z); mapLens.up.set(0, 0, -1); mapLens.lookAt(x, 0, z); mapLens.layers.mask = camera.layers.mask; mapLens.updateProjectionMatrix();
+    if (fog) { fog.near = 5000; fog.far = 6000; }
+    for (const c of clouds) { c._mv = c.visible; c.visible = false; }   // (a clear view of the ground, no clouds in the way)
+    r.setScissorTest(true); r.setViewport(0, 0, w, h); r.setScissor(0, 0, w, h); r.render(scene, mapLens);
+    out.getContext('2d').drawImage(r.domElement, 0, r.domElement.height - h * pr, w * pr, h * pr, 0, 0, out.width, out.height);
+    return true;
+  } catch { return false; }
+  finally { for (const c of clouds) if (c._mv != null) { c.visible = c._mv; c._mv = null; } if (fog) { fog.near = fn; fog.far = ff; } r.setScissorTest(false); r.getSize(_lensSize); r.setViewport(0, 0, _lensSize.x, _lensSize.y); if (restore) try { r.render(scene, camera); } catch { } }
+}
+let lensJob = null, lensLive = null;   // (one viewfinder frame to draw; or the camera filming a video, every frame)
+function phoneLensShot({ selfie = false, turn = 0, tilt = 0, zoom = 1 } = {}, out, restore = true) {
+  if (!out) return false;
+  const r = renderer, pr = r.getPixelRatio(), vis = player.visible; r.getSize(_lensSize);
+  const k = Math.min(1, 640 / out.width, _lensSize.x / out.width, _lensSize.y / out.height), w = Math.floor(out.width * k), h = Math.floor(out.height * k);   // (rendered no bigger than the screen)
+  try {
+    if (selfie && !inCar) {
+      const head = at(player.position, swimming ? 0.25 : 1.55), a = player.rotation.y + turn;   // (swimming, you're lying in the water)
+      phoneLens.position.set(head.x + Math.sin(a) * 0.75, head.y + 0.12 + tilt * 0.5, head.z + Math.cos(a) * 0.75);
+      phoneLens.lookAt(head.x, head.y - 0.05, head.z);
+      player.visible = true;
+    } else {
+      const y = yaw + turn, p = clamp((cameraView === 'first' ? pitch : 0) + tilt, -1.3, 1.3);
+      const fwd = new THREE.Vector3(-Math.sin(y) * Math.cos(p), -Math.sin(p), -Math.cos(y) * Math.cos(p));
+      if (inCar) phoneLens.position.copy(camera.position); else phoneLens.position.copy(at(player.position, 1.62)).addScaledVector(fwd, 0.3);
+      phoneLens.lookAt(phoneLens.position.clone().add(fwd));
+      player.visible = false;   // (the lens is at your eyes)
+    }
+    phoneLens.fov = 62 / Math.max(1, zoom); phoneLens.aspect = w / h; phoneLens.layers.mask = camera.layers.mask; phoneLens.updateProjectionMatrix();
+    r.setScissorTest(true); r.setViewport(0, 0, w, h); r.setScissor(0, 0, w, h); r.render(scene, phoneLens);
+    const src = r.domElement; out.getContext('2d').drawImage(src, 0, src.height - h * pr, w * pr, h * pr, 0, 0, out.width, out.height);
+    return true;
+  } catch { return false; }
+  finally { player.visible = vis; r.setScissorTest(false); r.getSize(_lensSize); r.setViewport(0, 0, _lensSize.x, _lensSize.y); if (restore) try { r.render(scene, camera); } catch { } }
+}
 phone=createPhone({contacts:()=>phoneContacts(),sendMessage:(c,text)=>phoneSend(c,text),where:()=>player.position,userId:()=>soloUserId||registryUserId||'guest',stats,toast,pause:()=>pauseForPanel(),resume:()=>requestGameControl(),premium:()=>isAdmin,
   torch:{on:()=>flashlightOn,toggle:()=>toggleFlashlight()},
-  snap:()=>{try{renderer.render(scene,camera);const src=renderer.domElement,c=document.createElement('canvas'),w=640,h=Math.round(640*src.height/src.width);c.width=w;c.height=h;c.getContext('2d').drawImage(src,0,0,w,h);return c.toDataURL('image/jpeg',0.82);}catch{return null;}},
+  // the Security app (phone-security.js): the city's people, your bank account, the police
+  citizens:()=>society?.citizens||[],whereIs:c=>{const e=c&&c.id<peds.length?peds[c.id]:null;return e&&e.alive!==false&&!e.hidden?e.root.position.clone():null;},
+  savings:()=>society?.state?.money?.player?.savings||0,takeSavings:n=>{const M=society?.state?.money?.player;if(!M)return 0;const t=Math.max(0,Math.min(M.savings||0,n));M.savings=(M.savings||0)-t;return Math.round(t);},
+  reportFraud:c=>society?.justice?.charge(c,'fraud',{witnesses:[{reliability:.9,why:'the phone security log'}]}),waypoint:d=>setWaypoint(d),
+  mapView:(view,out,done)=>{lensJob=covered=>{const ok=phoneMapShot(view,out,covered);done?.(ok);};},
+  // the Taxi app books like a ride app (city-services.js): places to go, a price, the driver, cancelling
+  places:()=>townPlaces.destinations.filter(d=>Number.isFinite(d.x)&&Number.isFinite(d.z)&&Math.hypot(d.x-170,d.z-150)<3000).map(d=>({name:d.name,x:d.x,z:d.z,d:Math.hypot(d.x-player.position.x,d.z-player.position.z)})),
+  taxiQuote:d=>cityServices?.quote(player.position.clone(),new THREE.Vector3(d.x,0,d.z)),taxiBook:d=>cityServices?.book(player.position.clone(),new THREE.Vector3(d.x,0,d.z),d.name),taxiCancel:()=>cityServices?.cancel(),taxiRide:()=>cityServices?.ride()||{phase:'none'},
+  taxis:()=>(cityServices?.taxis||[]).map(c=>({x:c.v.group.position.x,z:c.v.group.position.z,yaw:c.v.group.rotation.y,city:c.city?.name||'',mine:!!c.called,arrived:!!c.arrived,free:!c.v.stolen&&!c.v.disabled&&!c.riderNPC&&!c.called,eta:cityServices.eta?.(c)||0})),
+  playerXZ:()=>({x:player.position.x,z:player.position.z,yaw:inCar&&driving?driving.group.rotation.y:player.rotation.y}),
+  lensLive:(o,out,fps=30)=>{if(!o){lensLive=null;return;}let last=0;lensLive=covered=>{const t=performance.now();if(t-last<1000/fps-4)return;last=t;phoneLensShot(o,out,covered);};},gameCanvas:()=>renderer.domElement,openTV:()=>movieTv?.show(),
+  lens:(o,out,now)=>{if(now)return phoneLensShot(o,out);const opts={...o};lensJob=covered=>phoneLensShot(opts,out,covered);return true;},  snap:()=>{try{renderer.render(scene,camera);const src=renderer.domElement,c=document.createElement('canvas'),w=640,h=Math.round(640*src.height/src.width);c.width=w;c.height=h;c.getContext('2d').drawImage(src,0,0,w,h);return c.toDataURL('image/jpeg',0.82);}catch{return null;}},
   openMap:()=>worldMap?.show(),callTaxi:()=>cityServices?.callTaxi(player.position.clone()),openCareer:()=>careers?.openCareer(),openCityHall:()=>society?.openHall(),
-  calendar:()=>seasons?.calendar,calendarOn:d=>calendarFor(d),weather:()=>WEATHER_LABEL[weatherState],
-  notices:()=>notices,seenNotices:()=>{unreadNotices=0;noticeBadge();},gameTime:()=>{const h=(dayTime*24+6)%24;return String(Math.floor(h)).padStart(2,'0')+':'+String(Math.floor(h%1*60)).padStart(2,'0');},
+  calendar:()=>seasons?.calendar,calendarOn:d=>calendarFor(d),weather:()=>WEATHER_LABEL[weatherState],forecast:()=>weatherForecast(),
+  notices:()=>notices,unreadNotices:()=>unreadNotices,seenNotices:()=>{unreadNotices=0;noticeBadge();},gameTime:()=>{const h=(dayTime*24+6)%24;return String(Math.floor(h)).padStart(2,'0')+':'+String(Math.floor(h%1*60)).padStart(2,'0');},
   news:()=>(society?.state?.news||[]).map(n=>n.text),quests:()=>system?.quests?.()||[],
   openBanking:()=>{if(!bankPanel?.phone)return false;bankPanel.openPhone();return true;}});
 // The System's voice (system-voice.js): an OpenAI voice, fetched once per line and kept on this device
@@ -8869,7 +9168,7 @@ frontier=buildFrontierWorld({forest,scene,colliders,planeBlocks,interactables,ci
 // Leisure park, business district and the other real-life places on the outer land.
 venues=buildVenues({forest,scene,colliders,civicBuildings,interactables,sitSpots,makeTex,toast,poolZones,destinations:townPlaces.destinations,makeVehicle,makePerson:makeHumanoid,openShop:(name,kind)=>snackShop.open(name,kind)});
 // Westhaven is always building: crews put up new buildings round the edge of the city over in-game days.
-buildingSites=buildBuildingSites({scene,colliders,civicBuildings,interactables,makeTex,toast,glowMats,walkIns,walkInStorey:WALKIN_STOREY,destinations:townPlaces.destinations,makePerson:makeHumanoid,animatePerson:(h,moving,dt)=>animateHumanoid(h,null,moving,false,true,dt),
+buildingSites=buildBuildingSites({scene,workMachine:registerWorkMachine,colliders,civicBuildings,interactables,makeTex,toast,glowMats,walkIns,walkInStorey:WALKIN_STOREY,destinations:townPlaces.destinations,makePerson:makeHumanoid,animatePerson:(h,moving,dt)=>animateHumanoid(h,null,moving,false,true,dt),
   foreman(site){const d=buildingSites.describe(site);snackShop.open(`${site.p.name}: site foreman`,'visit',[
     {name:'How is it going?',icon:'👷',price:0,desc:d.text,onBuy:()=>{toast(`👷 "${d.text}"`);return false;}},
     {name:'Work a shift on site',icon:'🧱',price:0,desc:'Carry, dig and fix with the crew: +60 gold, +12 XP, −20 energy. One shift a minute.',onBuy:()=>{if(performance.now()<nextConstructionShift){toast('The crew is on a break. Next shift in '+Math.ceil((nextConstructionShift-performance.now())/1000)+' seconds.');return false;}if(stats.energy<20){toast('You are too tired for a shift. Get some rest first.');return false;}nextConstructionShift=performance.now()+60000;stats.gold+=60;stats.energy-=20;gainXp(12);toast(`🧱 Shift done on ${site.p.name}: +60 gold, +12 XP.`);return false;}},
@@ -8922,10 +9221,10 @@ circus=buildCircus({scene,colliders,interactables,sitSpots,planeBlocks,makeTex,t
     gardenTrees:[],
     livingCorner:(()=>{const r=homeRooms.rooms.find(q=>q.name==='living');return r?{x:r.minX+0.7,z:r.maxZ-0.7}:null;})(),
     playerPos:()=>player.position,burst:(at,c)=>burst(at,70,[c,0xffffff],16,0.28,1.5,3,0)});
-  WEATHER_CYCLE=seasons.weatherCycle;weatherIdx=0;
+  WEATHER_CYCLE=seasons.weatherCycle;weatherIdx=0;weatherAhead=[];
   // St Mary's, the port and the naval base, brought up to date
   { const up={...leisureCtx,glowMats,maxHp:()=>maxHp()};
-    hospitalPlus=upgradeHospital(up,{top:24}); HOSPITAL_POS.copy(hospitalPlus.bay);
+    hospitalPlus=upgradeHospital(up,{top:HOSPITAL_TOP}); HOSPITAL_POS.copy(hospitalPlus.bay);
     const hc=civicBuildings.find(b=>b.name==='St. Mary General Hospital'); if(hc)hc.minZ=-224;
     portPlus=upgradePort(up,harbour); navyPlus=upgradeNavy(up,navy); }
   // fences round the stadium, the sports courts and the lido
@@ -8933,7 +9232,7 @@ circus=buildCircus({scene,colliders,interactables,sitSpots,planeBlocks,makeTex,t
   // connector roads so every district joins the network (road-links.js)
   roadLinks = buildRoadLinks({scene,makeTex});
   // Westhaven Highways builds new roads on the real clock (road-crew.js)
-  roadCrew = buildRoadCrew({ scene, interactables, toast, makePerson: o => makeHumanoid(o), animatePerson: (h, moving, dt) => animateHumanoid(h, null, moving, false, true, dt), resurface: roadLinks.links, groundY: (x, z) => groundY(x, z, 0) });
+  roadCrew = buildRoadCrew({ scene, workMachine: registerWorkMachine, interactables, toast, makePerson: o => makeHumanoid(o), animatePerson: (h, moving, dt) => animateHumanoid(h, null, moving, false, true, dt), resurface: roadLinks.links, groundY: (x, z) => groundY(x, z, 0) });
   // everything at the fair, the leisure strip, the beach and the upgraded venues answers E first
   for(let i=priorityFrom;i<interactables.length;i++)if(!interactables[i].door&&!interactables[i].window)interactables[i].priority=true;
   // the outdoor courts: real basketball and tennis against the regulars (or an online player)
@@ -8968,7 +9267,7 @@ function teleportPlayer(pos, msg, ms = 650) {
   setTimeout(() => { if (inCar) exitVehicle(); player.position.copy(pos); vy = 0; pvel.set(0, 0, 0); $('fade').style.opacity = 0; if (msg) toast(msg); }, ms);
 }
 await startupStage(85,'Preparing world boundaries and landmarks...');
-border=buildBorder({scene,groundY,makePerson:makeHumanoid,animatePerson:(h,moving,dt)=>animateHumanoid(h,null,moving,false,true,dt),interactables,toast,makeTex});
+border=buildBorder({scene,groundY,colliders,makePerson:makeHumanoid,animatePerson:(h,moving,dt)=>animateHumanoid(h,null,moving,false,true,dt),interactables,toast,makeTex});
 // The Yabatan Church: a walled compound out on the frozen plain beyond the mountains (outside the dome)
 yabatan=buildYabatanChurch({scene,colliders,interactables,sitSpots,planeBlocks,DOME,makeTex,toast,makePerson:o=>makeHumanoid(o),animatePerson:(h,moving,dt)=>animateHumanoid(h,null,moving,false,true,dt),
   makeFigure:type=>{const m=MONSTERS[type];if(!m)return null;const h=makeHumanoid({...m.look,real:false});h.rig.scale.setScalar(0.9*m.scale);return h;},makeMonster:(t,l,p)=>makeMonster(t,l,p),
@@ -9028,20 +9327,40 @@ forest.flush();
   lampSpots.forEach((p, i) => { if (pushOut(p)) placeLampInstance(i, p); });
   for (const t of trafficLights) { const p = { x: t.root.position.x, z: t.root.position.z }; if (pushOut(p)) { t.root.position.x = t.x = p.x; t.root.position.z = t.z = p.z; } }
 }
+// access roads (access-roads.js): every building joined to the road network; laid before the road scan below
+const accessRoads = buildAccessRoads({ scene, blocked: (x0, x1, z0, z1) => collidersAround((x0 + x1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0) / 2 + 1).some(c => { if (c.baseYAt) { const b = c.baseYAt((c.minX + c.maxX) / 2, (c.minZ + c.maxZ) / 2); if (!(b < 1.5)) return false; } if (c.circleRadius != null) { const cx = clamp(c.circleX, x0, x1), cz = clamp(c.circleZ, z0, z1); return Math.hypot(cx - c.circleX, cz - c.circleZ) < c.circleRadius; } return c.maxX > x0 && c.minX < x1 && c.maxZ > z0 && c.minZ < z1; }) });
 const roadGrid = new Map(), ROAD_CELL = 20;
 { // find every road-like surface once (dark, flat, low strips) so grass never grows on them
-  const tmpC = new THREE.Color(); scene.updateMatrixWorld(true);   // positions of things built this frame aren't in matrixWorld yet
+  const tmpC = new THREE.Color(), mergedSeen = new Set(); scene.updateMatrixWorld(true);   // positions of things built this frame aren't in matrixWorld yet
   scene.traverse(o => {
     if (!o.isMesh || o.isInstancedMesh) return; const m = Array.isArray(o.material) ? o.material[0] : o.material; if (!m?.color) return;
-    const g = o.geometry; if (!['BoxGeometry', 'PlaneGeometry'].includes(g.type)) return;
-    tmpC.copy(m.color); const lum = tmpC.r * 0.3 + tmpC.g * 0.59 + tmpC.b * 0.11; if (lum > 0.08 && !m.map) { if (lum > 0.2) return; }
+    const g = o.geometry;
+    if (g.type === 'BufferGeometry' && g.attributes.position && !m.map) {   // roads merged into one mesh (frontier-world, The Reserve, the road crew...): read their flat tops
+      tmpC.copy(m.color); if (tmpC.r * 0.3 + tmpC.g * 0.59 + tmpC.b * 0.11 > 0.32) return;
+      if (!g.boundingBox) g.computeBoundingBox(); const wb = g.boundingBox.clone().applyMatrix4(o.matrixWorld); if (wb.max.y > 0.35 || wb.min.y < -0.4) return;
+      const P = g.attributes.position, I = g.index, n = I ? I.count : P.count, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+      for (let t = 0; t < n; t += 3) {
+        a.fromBufferAttribute(P, I ? I.getX(t) : t).applyMatrix4(o.matrixWorld); b.fromBufferAttribute(P, I ? I.getX(t + 1) : t + 1).applyMatrix4(o.matrixWorld); c.fromBufferAttribute(P, I ? I.getX(t + 2) : t + 2).applyMatrix4(o.matrixWorld);
+        if (Math.abs(a.y - b.y) > 0.01 || Math.abs(a.y - c.y) > 0.01 || a.y < wb.max.y - 0.02) continue;   // only the flat top faces
+        const minX = Math.min(a.x, b.x, c.x), maxX = Math.max(a.x, b.x, c.x), minZ = Math.min(a.z, b.z, c.z), maxZ = Math.max(a.z, b.z, c.z), area = Math.abs((b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z)) / 2;
+        if (Math.max(maxX - minX, maxZ - minZ) < 6 || (maxX - minX) * (maxZ - minZ) > area * 2.2) continue;   // axis-aligned stretches only (a slanted one's box would cover the land beside it)
+        const key0 = [minX, maxX, minZ, maxZ].map(v => Math.round(v * 10)).join(); if (mergedSeen.has(key0)) continue; mergedSeen.add(key0);   // (a face's two triangles give the same box)
+        const rect = { minX: minX - 0.5, maxX: maxX + 0.5, minZ: minZ - 0.5, maxZ: maxZ + 0.5, top: a.y };
+        for (let i = Math.floor(rect.minX / ROAD_CELL); i <= Math.floor(rect.maxX / ROAD_CELL); i++) for (let k = Math.floor(rect.minZ / ROAD_CELL); k <= Math.floor(rect.maxZ / ROAD_CELL); k++) { const key = i * 100003 + k; let l = roadGrid.get(key); if (!l) roadGrid.set(key, l = []); if (!l.includes(rect)) l.push(rect); }
+      }
+      return;
+    }
+    if (!['BoxGeometry', 'PlaneGeometry'].includes(g.type)) return;
+    tmpC.copy(m.color); const lum = tmpC.r * 0.3 + tmpC.g * 0.59 + tmpC.b * 0.11; if (lum > 0.08 && !m.map) { if (lum > 0.32) return; }   // (up to mid-grey: the Capital's roads are 0x444b50)
     if (!g.boundingBox) g.computeBoundingBox(); const bb = g.boundingBox.clone().applyMatrix4(o.matrixWorld);
     if (bb.max.y > 0.35 || bb.min.y < -0.4 || bb.max.y - bb.min.y > 0.3) return;
     const w = bb.max.x - bb.min.x, d = bb.max.z - bb.min.z; if (Math.max(w, d) < 6 || w * d > 200000 || (m.map && lum > 0.2)) return;
-    const rect = { minX: bb.min.x - 0.5, maxX: bb.max.x + 0.5, minZ: bb.min.z - 0.5, maxZ: bb.max.z + 0.5 };
+    const rect = { minX: bb.min.x - 0.5, maxX: bb.max.x + 0.5, minZ: bb.min.z - 0.5, maxZ: bb.max.z + 0.5, top: bb.max.y };
     for (let i = Math.floor(rect.minX / ROAD_CELL); i <= Math.floor(rect.maxX / ROAD_CELL); i++) for (let k = Math.floor(rect.minZ / ROAD_CELL); k <= Math.floor(rect.maxZ / ROAD_CELL); k++) { const key = i * 100003 + k; let l = roadGrid.get(key); if (!l) roadGrid.set(key, l = []); l.push(rect); }
   });
 }
+// the country link roads (road-links.js) rise over hills on embankments, so the scan above can't see them: add them
+for (const [x0, x1, z0, z1] of ROAD_LINKS) { const rect = { minX: x0, maxX: x1, minZ: z0, maxZ: z1 }; for (let i = Math.floor(x0 / ROAD_CELL); i <= Math.floor(x1 / ROAD_CELL); i++) for (let k = Math.floor(z0 / ROAD_CELL); k <= Math.floor(z1 / ROAD_CELL); k++) { const key = i * 100003 + k; let l = roadGrid.get(key); if (!l) roadGrid.set(key, l = []); l.push(rect); } }
 // Roads wear out (heavy traffic, weather, blasts) and road crews fix them — see road-wear.js.
 const roadRectList = (() => { const set = new Set(); for (const l of roadGrid.values()) for (const r of l) if ((r.maxX - r.minX) * (r.maxZ - r.minZ) < 60000) set.add(r); const out = [...set];
   for (let k = -4; k <= 4; k++) out.push({ minX: k * 40 - 4.5, maxX: k * 40 + 4.5, minZ: -178, maxZ: 178 }, { minX: -178, maxX: 178, minZ: k * 40 - 4.5, maxZ: k * 40 + 4.5 });   // the town's street grid
@@ -9053,14 +9372,86 @@ const roamTraffic = createRoamingTraffic({ rects: roadRectList, makeVehicle, veh
   count: () => ({ low: 18, medium: 32, high: 45, ultra: 60 }[gfxQuality] ?? 32) * optimiser.crowd,
   player: () => (inCar && driving ? driving.group.position : player.position),
   obstacles: () => OBST });
+// ROUTES ON THE ROADS (taxis): the shortest way along real road surface, found with A* on a 5 m grid over the map
+// (a cell is road if isRoadAt says so: the town's streets, every road strip, the hill roads and the country links), so
+// it works for every road in the country however they join. The path is then straightened (long straight runs, kept
+// on the road) and moved into the right-hand lane where the road is wide enough. It finishes at the kerb nearest where
+// you're going. Null if there's no road way at all (the caller falls back to driving straight).
+const roadRouter = (() => {
+  const C = 5, LANE = 2.2;
+  const roadPt = (x, z) => isRoadAt(x, z) || isRoadAt(x + 1.5, z) || isRoadAt(x - 1.5, z) || isRoadAt(x, z + 1.5) || isRoadAt(x, z - 1.5);
+  function snap(p) {   // the nearest road cell, searching outwards up to 150 m
+    const ci = Math.round(p.x / C), ck = Math.round(p.z / C);
+    for (let r = 0; r <= 30; r++) { let best = null, bd = 1e9;
+      for (let i = -r; i <= r; i++) for (let k = -r; k <= r; k++) { if (Math.max(Math.abs(i), Math.abs(k)) !== r) continue; const x = (ci + i) * C, z = (ck + k) * C; if (roadPt(x, z)) { const d = Math.hypot(x - p.x, z - p.z); if (d < bd) { bd = d; best = [ci + i, ck + k]; } } }
+      if (best) return best; }
+    return null;
+  }
+  // a straight line that stays on the road the whole way (checked every 2 m, strictly: no cutting across a corner)
+  const clear = (a, b) => { const L = a.distanceTo(b); if (L < 0.01) return true; for (let t = 0; t <= L; t += 2) if (!isRoadAt(a.x + (b.x - a.x) * t / L, a.z + (b.z - a.z) * t / L)) return false; return isRoadAt(b.x, b.z); };
+  function route(start, target) {
+    try {
+      const a = snap(start), b = snap(target); if (!a || !b) return null;
+      const M = 70, i0 = Math.min(a[0], b[0]) - M, k0 = Math.min(a[1], b[1]) - M, W = Math.max(a[0], b[0]) + M - i0 + 1, H = Math.max(a[1], b[1]) + M - k0 + 1;
+      if (W * H > 1.2e6) return null;
+      const N = W * H, g = new Float32Array(N).fill(Infinity), from = new Int32Array(N).fill(-1), st = new Uint8Array(N);   // st: 0 unknown, 1 road, 2 not road, 3 done
+      const id = (i, k) => (k - k0) * W + (i - i0), edge = new Uint8Array(N), road = n => { if (!st[n]) { const x = (n % W + i0) * C, z = (Math.floor(n / W) + k0) * C; if (isRoadAt(x, z)) st[n] = 1; else if (roadPt(x, z)) { st[n] = 1; edge[n] = 1; } else st[n] = 2; } return st[n] !== 2; };   // (edge: only just on the road; avoided where there's a better way)
+      const s0 = id(a[0], a[1]), goal = id(b[0], b[1]), bi = b[0], bk = b[1];
+      const hq = [], f = new Float32Array(N), push = n => { hq.push(n); let c = hq.length - 1; while (c) { const p = (c - 1) >> 1; if (f[hq[p]] <= f[n]) break; hq[c] = hq[p]; c = p; } hq[c] = n; },
+        pop = () => { const top = hq[0], last = hq.pop(); if (hq.length) { let c = 0; for (;;) { let m = c * 2 + 1; if (m >= hq.length) break; if (m + 1 < hq.length && f[hq[m + 1]] < f[hq[m]]) m++; if (f[hq[m]] >= f[last]) break; hq[c] = hq[m]; c = m; } hq[c] = last; } return top; };
+      const hf = (i, k) => { const dx = Math.abs(i - bi), dz = Math.abs(k - bk); return Math.max(dx, dz) + 0.414 * Math.min(dx, dz); };
+      g[s0] = 0; f[s0] = hf(a[0], a[1]); push(s0); st[s0] = 1;
+      let found = false, guard = 0, closest = s0, ch = Infinity;   // (if there's no road all the way: get as near as the roads go)
+      while (hq.length && guard++ < 400000) {
+        const n = pop(); if (st[n] === 3) continue; if (n === goal) { found = true; break; } st[n] = 3;
+        const ci = n % W + i0, ck = Math.floor(n / W) + k0; { const hh = hf(ci, ck); if (hh < ch) { ch = hh; closest = n; } }
+        for (let di = -1; di <= 1; di++) for (let dk = -1; dk <= 1; dk++) { if (!di && !dk) continue; const ni = ci + di, nk = ck + dk; if (ni < i0 || nk < k0 || ni >= i0 + W || nk >= k0 + H) continue;
+          const m = id(ni, nk); if (st[m] === 3 || !road(m)) continue; if (di && dk && (!road(id(ci + di, ck)) || !road(id(ci, ck + dk)))) continue;   // (no cutting corners off the road)
+          const ng = g[n] + (di && dk ? 1.414 : 1) * (edge[m] ? 4 : 1); if (ng < g[m]) { g[m] = ng; from[m] = n; f[m] = ng + hf(ni, nk); push(m); } }
+      }
+      if (!found && closest === s0) return null;
+      const end = found ? goal : closest;
+      const cells = []; for (let n = end; n >= 0; n = from[n]) { cells.push(new THREE.Vector3((n % W + i0) * C, 0, (Math.floor(n / W) + k0) * C)); if (n === s0) break; }
+      cells.reverse();
+      // straighten: from each corner, go as far as a straight line stays on the road
+      const pts = [cells[0]];
+      for (let s = 0; s < cells.length - 1;) { let e = s + 1; for (let t = Math.min(cells.length - 1, s + 120); t > s + 1; t--) if (clear(cells[s], cells[t])) { e = t; break; } pts.push(cells[e]); s = e; }
+      // the right-hand lane, where the road's wide enough for it
+      const out = [];
+      for (let q = 0; q < pts.length - 1; q++) { const A = pts[q], B = pts[q + 1], L = A.distanceTo(B); if (L < 0.5) continue; const dx = (B.x - A.x) / L, dz = (B.z - A.z) / L, rx = dz * LANE, rz = -dx * LANE;
+        const A2 = new THREE.Vector3(A.x + rx, 0, A.z + rz), B2 = new THREE.Vector3(B.x + rx, 0, B.z + rz), mid = A2.clone().lerp(B2, 0.5);
+        void mid; if (L > 12 && clear(A2, B2)) out.push(A2, B2); else out.push(A.clone(), B.clone()); }
+      if (!out.length) out.push(cells[cells.length - 1].clone());
+      if (!found) out.push(new THREE.Vector3(target.x, 0, target.z));   // (the last bit, where no road goes)
+      return out;   // (the last point is the road nearest where you're going)
+    } catch { return null; }
+  }
+  return route;
+})();
 console.log('[traffic]', roamTraffic.nodes.length, 'junctions,', roamTraffic.edges.length / 2, 'stretches of road');
 function isRoadAt(x, z) {
-  if (groundY(x, z, 0) > 0.12) return false;   // pavements, kerbs, floors
+  if (regionalEnvironment?.isRoad?.(x, z)) return true;   // Riverside's and the Capital's street grids
+  if (Math.abs(x - BRIDGE_X) < BRIDGE_HALF_W - 1 && z > BRIDGE_Z0 - 4 && z < BRIDGE_Z1 + 4) return true;   // the lift bridge to Riverside (its deck)
+  if (harbourBridge && Math.abs(x - harbourBridge.centerX) < 7 && z >= harbourBridge.startZ - 14 && z <= harbourBridge.endZ + 6) return true;   // the harbour bridge to the Capital (and its ramps)
+  if (groundY(x, z, 0) > 0.12) {   // pavements, kerbs, floors; but the roads over the hills are roads however high they are
+    if (onHillRoad(x, z)) return true;
+    // a road laid on raised ground (the Capital's streets sit 0.28 m up): its own surface is the ground here
+    { const gy = groundY(x, z, 0); for (const r of roadGrid.get(Math.floor(x / ROAD_CELL) * 100003 + Math.floor(z / ROAD_CELL)) || []) if (r.top != null && r.top > gy - 0.05 && r.top < gy + 0.15 && x > r.minX + 0.5 && x < r.maxX - 0.5 && z > r.minZ + 0.5 && z < r.maxZ - 0.5) return true; }
+    if (linkGroundAt(x, z) == null) return false;
+    return ROAD_LINKS.some(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
+  }
   if (Math.abs(x) < 180 && Math.abs(z) < 180) { const mx = ((x % 40) + 40) % 40, mz = ((z % 40) + 40) % 40; if (mx < 4.5 || mx > 35.5 || mz < 4.5 || mz > 35.5) return true; }
   for (const r of roadGrid.get(Math.floor(x / ROAD_CELL) * 100003 + Math.floor(z / ROAD_CELL)) || []) if (x > r.minX + 0.5 && x < r.maxX - 0.5 && z > r.minZ + 0.5 && z < r.maxZ - 0.5) return true;
   return false;
 }
 harbourBridge?.addPiers((x, z) => isRoadAt(x, z) || isRoadAt(x - 0.7, z) || isRoadAt(x + 0.7, z));   // the harbour bridge's piers, clear of the roads under it
+// the wilds (wilds.js): built once the road grid exists, so its trees keep off the roads
+{ // (only the colliders in the forests' band are checked: blockedAt's lookup is slow for thousands of calls)
+  const band=colliders.filter(c=>c.maxX>-290&&c.minX<580&&c.maxZ>1225&&c.minZ<1510);
+  const near=(x,z,r)=>band.some(c=>{if(c.circleRadius!=null)return Math.hypot(x-c.circleX,z-c.circleZ)<c.circleRadius+r;const cx=clamp(x,c.minX,c.maxX),cz=clamp(z,c.minZ,c.maxZ);return (x-cx)**2+(z-cz)**2<r*r;});
+  wilds=buildWilds({scene,groundY,interactables,toast,makeTex,colliders,blocked:(x,z,r)=>near(x,z,r)||isRoadAt(x,z)||isSeaWater(x,z,0),plant:(x,y,z,kind,s)=>forest.add(x,y,z,{kind,scale:s,owner:'GOV'})}); }
+townPlaces.destinations.push(...wilds.destinations);
+forest.flush();
 intercityRail?.clearRoads?.((x,z)=>isRoadAt(x,z));   // no viaduct legs standing in a road
 roadWear = createRoadWear({ scene, makeTex, groundY, toast, interactables, isRoad: isRoadAt, roadRects: () => roadRectList, makePerson: makeHumanoid, animatePerson: (h, moving, dt) => animateHumanoid(h, null, moving, false, true, dt),
   bump(v, sev, speed) { v.health = Math.max(5, (v.health ?? 100) - sev * Math.min(4, speed / 8)); applyVehicleCondition(v); v.speed *= 0.85; shake = Math.max(shake, 0.1 * sev); },
@@ -9124,7 +9515,7 @@ const GRASS_TUFTS = true;
 const GRASS_DENSITY = { low: 3000, medium: 10000, high: 15000, ultra: 20000 };
 if (!GRASS_TUFTS) { grass.mesh.visible = false; grass.setCount(0); }
 const visualAssetsReady=upgradeWorldMaterials({scene,grass:grassTex,lawn:lawnTex,ground:groundTex,paving:paveTex,wood:woodTex,roof:roofTex,roadMaterial:roads.material,facades:facades.map(f=>f.color),anisotropy:Math.min(maxAniso,8),detailed:gfxQuality!=='low'});
-worldMap=createWorldMap({buildings:()=>buildings,landmarks:()=>[...civicBuildings.filter(b=>/school|hospital|museum|police|bank/i.test(b.name||'')).map(b=>({x:b.x,z:b.z,w:b.maxX-b.minX,d:b.maxZ-b.minZ,h:b.type==='school'?7:9,color:b.type==='school'?0xd8b880:0xb4bdc8})),...townPlaces.rooms.map(r=>({x:r.x,z:r.z,w:r.w,d:r.d,h:6})),...(capitalServiceBuildings?.services||[]).map(([name,x,z,color])=>({x,z,w:22,d:18,h:6,color})),...cityServices.dealers.map(d=>({x:d.x,z:d.z,w:22,d:20,h:5,color:0x789bb1}))],destinations:()=>[...townPlaces.destinations,...civicBuildings.filter(b=>/school|hospital|museum|police|bank/i.test(b.name||'')).map(b=>({name:b.name,x:b.x,z:b.z})),...(capitalServiceBuildings?.services||[]).map(([name,x,z])=>({name,x,z})),...regionalEnvironment.islands.map(i=>({name:i.name,x:i.x,z:i.z-i.r+3})),...cityServices.dealers.map((d,i)=>({name:d.city+' car dealership '+(i%3+1),x:d.x,z:d.z-12})),...cityServices.offices.map(d=>({name:d.city+' tourist office',x:d.x,z:d.z-12})),...metro.stations.map(s=>({name:s.name+' subway station',x:s.x,z:s.z}))],islands:()=>[...regionalEnvironment.islands,{name:'Driftwood Island',x:ISLAND.x,z:ISLAND.z,r:ISLAND_R}],position:()=>inCivicInterior?civicReturnPos:metro.underground?metro.stations.reduce((a,b)=>Math.abs(player.position.x-a.tx)<Math.abs(player.position.x-b.tx)?a:b):spaceCentre.inSpace?{x:420,z:684}:player.position,layers:()=>{const cops=vehicles.filter(v=>v.kind==='police'&&!v.disabled),me=inCar&&driving?driving.group.position:player.position,P=o=>({x:o.x,z:o.z});   // map filters: green safe, blue police, red pursuit, and the rest
+worldMap=createWorldMap({buildings:()=>buildings,landmarks:()=>[...civicBuildings.filter(b=>/school|hospital|museum|police|bank/i.test(b.name||'')).map(b=>({x:b.x,z:b.z,w:b.maxX-b.minX,d:b.maxZ-b.minZ,h:b.type==='school'?7:9,color:b.type==='school'?0xd8b880:0xb4bdc8})),...townPlaces.rooms.map(r=>({x:r.x,z:r.z,w:r.w,d:r.d,h:6})),...(capitalServiceBuildings?.services||[]).map(([name,x,z,color])=>({x,z,w:22,d:18,h:6,color})),...cityServices.dealers.map(d=>({x:d.x,z:d.z,w:22,d:20,h:5,color:0x789bb1}))],destinations:()=>[...townPlaces.destinations,...(isAdmin?wilds?.hidden||[]:[]),...civicBuildings.filter(b=>/school|hospital|museum|police|bank/i.test(b.name||'')).map(b=>({name:b.name,x:b.x,z:b.z})),...(capitalServiceBuildings?.services||[]).map(([name,x,z])=>({name,x,z})),...regionalEnvironment.islands.map(i=>({name:i.name,x:i.x,z:i.z-i.r+3})),...cityServices.dealers.map((d,i)=>({name:d.city+' car dealership '+(i%3+1),x:d.x,z:d.z-12})),...cityServices.offices.map(d=>({name:d.city+' tourist office',x:d.x,z:d.z-12})),...metro.stations.map(s=>({name:s.name+' subway station',x:s.x,z:s.z}))],islands:()=>[...regionalEnvironment.islands,{name:'Driftwood Island',x:ISLAND.x,z:ISLAND.z,r:ISLAND_R}],position:()=>inCivicInterior?civicReturnPos:metro.underground?metro.stations.reduce((a,b)=>Math.abs(player.position.x-a.tx)<Math.abs(player.position.x-b.tx)?a:b):spaceCentre.inSpace?{x:420,z:684}:player.position,layers:()=>{const cops=vehicles.filter(v=>v.kind==='police'&&!v.disabled),me=inCar&&driving?driving.group.position:player.position,P=o=>({x:o.x,z:o.z});   // map filters: green safe, blue police, red pursuit, and the rest
  return [{key:'safe',label:'Safe places',color:0x2ecc71,points:[{x:HOME.x,z:(HOME.minZ+HOME.maxZ)/2,r:14},...civicBuildings.filter(b=>b.type==='hospital').map(b=>({x:b.x,z:b.z,r:Math.max(b.maxX-b.minX,b.maxZ-b.minZ)/2+8}))]},
   {key:'police',label:'Police cars',color:0x2e86de,points:cops.map(v=>P(v.group.position))},
   {key:'pursuit',label:'Police after you',color:0xe74c3c,points:wanted>0?[{x:me.x,z:me.z,ring:true},...cops.filter(v=>v.ai?.alerted||v.ai?.dispatch).map(v=>P(v.group.position))]:[]},
@@ -9138,6 +9529,24 @@ for(const it of interactables)if(it.label==='Open town travel board')it.action=(
 movieTv=createMovieTv({interactables,position:()=>player.position,volume:()=>Math.max(0,Math.min(1,Number(localStorage.getItem('masterVolume')??80)/100)),pause(){locked=false;mouseHeld=false;document.exitPointerLock();$('start').style.display='none';},resume:requestGameControl});movieTv.register(civicTvScreen,new THREE.Vector3(CIVIC_OFFSET.x,.3,CIVIC_OFFSET.z-7));
 if(basements)movieTv.register(basements.cinemaTv.screen,basements.cinemaTv.at,()=>basements.cinemaTv.canSee(player.position));   // the basement cinema
 if(interiors.layouts.cinema_screen)movieTv.register(interiors.layouts.cinema_screen,new THREE.Vector3(-7000,.3,-1.5),()=>interiors.active===interiors.layouts.cinema);   // Starlight Cinema's big screen
+let homeCharger=null;   // (it has an ID: world-ids.js)
+// A CHARGER at home: a wall socket by the sofa. Plug your phone in and it charges while you stay close (walk off and
+// it comes with you, unplugged).
+{ const at=homeRooms.coffee,lr=homeRooms.rooms.find(q=>q.name==='living'),sx=lr?lr.minX+0.6:at.x-1.2,sz=lr?Math.max(lr.minZ+0.6,Math.min(lr.maxZ-0.6,at.z)):at.z,sy=at.y-0.1;   // (on the living-room wall, level with the coffee table)
+  const plate=new THREE.Mesh(new THREE.BoxGeometry(.12,.08,.02),new THREE.MeshStandardMaterial({color:0xf2f2f2,roughness:.6}));plate.position.set(sx,sy,sz);scene.add(plate);homeCharger=plate;
+  interactables.push({pos:new THREE.Vector3(sx,sy,sz),r:2,get label(){return phone?.charging?'Unplug your phone':'Plug your phone in to charge ('+Math.round(phone?.battery??100)+'%)';},action:()=>phone?.plugIn(new THREE.Vector3(sx,sy,sz))}); }
+// YOUR LAPTOP: the Cryptic Book is a real laptop. Once you've bought it (phone > Cryptic Store) it sits open on the
+// coffee table at home, facing the sofa, and that's where you use it.
+{ const at=homeRooms.coffee,g=new THREE.Group();g.position.set(at.x,at.y,at.z);g.rotation.y=-Math.PI/2;g.visible=false;scene.add(g);   // (screen towards the sofa)
+  const alu=new THREE.MeshStandardMaterial({color:0xb9bec6,metalness:.7,roughness:.35});
+  const base=new THREE.Mesh(new THREE.BoxGeometry(.34,.018,.24),alu);base.position.set(0,.009,.04);g.add(base);
+  const keys=new THREE.Mesh(new THREE.PlaneGeometry(.3,.12),new THREE.MeshStandardMaterial({color:0x2a2d33,roughness:.8}));keys.rotation.x=-Math.PI/2;keys.position.set(0,.0185,.02);g.add(keys);
+  const lid=new THREE.Group();lid.position.set(0,.018,-.08);lid.rotation.x=-.28;g.add(lid);
+  const back=new THREE.Mesh(new THREE.BoxGeometry(.34,.22,.01),alu);back.position.y=.11;lid.add(back);
+  const screenTex=makeTex(256,160,q=>{const gr=q.createLinearGradient(0,0,256,160);gr.addColorStop(0,'#16324f');gr.addColorStop(1,'#1d1135');q.fillStyle=gr;q.fillRect(0,0,256,160);q.fillStyle='#eef3fa';q.font='bold 22px sans-serif';q.textAlign='center';q.fillText('CRYPTIC',128,80);q.font='12px sans-serif';q.fillText('Cryptic Book',128,102);});
+  const scr=new THREE.Mesh(new THREE.PlaneGeometry(.31,.19),new THREE.MeshBasicMaterial({map:screenTex}));scr.position.set(0,.11,.0055);lid.add(scr);
+  const use={pos:new THREE.Vector3(at.x,at.y,at.z),r:1.7,label:'Use your laptop (Cryptic Book)',action:()=>phone?.openLaptop()};
+  setInterval(()=>{const own=!!phone?.ownsLaptop;if(own===g.visible)return;g.visible=own;const i=interactables.indexOf(use);if(own&&i<0)interactables.push(use);else if(!own&&i>=0)interactables.splice(i,1);},1000); }
 const homeTvAt=homeRooms.tv;const homeTv=mesh(new THREE.PlaneGeometry(homeTvAt.w,homeTvAt.h),new THREE.MeshBasicMaterial({map:civicTvTexture}));homeTv.position.set(homeTvAt.x-.03,homeTvAt.y,homeTvAt.z);homeTv.rotation.y=homeTvAt.yaw;movieTv.register(homeTv,new THREE.Vector3(homeTvAt.x-1.4,homeTvAt.y-1.35,homeTvAt.z),()=>houseAt(player.position,-0.05)===houses[0]&&roomAt(player.position)?.name==='living');   // on the living-room wall, facing the sofa
 onlineAccount=createOnlineAccount({client:supabase,active:()=>onlinePlayReady&&!!hosting.room,snapshot:()=>({prog:{...prog},stats:{...stats},inventory,hasBag,adventure:adventureServices.snapshot(),support:supportSkills.snapshot(),supportCounters,monsterQuestKills,heroDungeonKills,villainKills,reputation:reputation.snapshot(),ownedCars:cityServices.snapshot().owned,quests:cityLife.quests.map(q=>({name:q.name,active:q.active,claimed:q.claimed,target:q.target}))})});
 applyLayout();
@@ -9174,7 +9583,7 @@ function frame() {
   const nowFrame=performance.now(),frameMs=nowFrame-lastFrameAt;lastFrameAt=nowFrame;perfWarmup+=frameMs;
   if(locked&&!document.hidden&&!manualGraphics&&perfWarmup>5000){const next=qualityGovernor.frame(optimiser.cpuHeavy?Math.min(frameMs,30):frameMs,gfxQuality);if(next)setGraphicsQuality(next,false);}   // steps down when slow, back up when there's room (never above what this device can handle)
   if(document.hidden&&!(onlinePlayReady&&hosting.room)){clock.getDelta();requestAnimationFrame(frame);return;}
-  const running=(locked||(onlinePlayReady&&!!hosting.room))&&!menuPaused;   // (the action menu pauses the game)
+  const running=(locked||!!phone?.open||(onlinePlayReady&&!!hosting.room))&&!menuPaused;   // (the action menu pauses the game; using your phone doesn't: the world goes on, the taxi keeps coming)
   const rawDt = Math.min(clock.getDelta(), 0.05);
   let dt = rawDt;
   optimiser.beginFrame(); const simStart = performance.now();
@@ -9253,7 +9662,7 @@ function frame() {
   { const dtm = dayTime % 1; buildingSites?.update(running ? rawDt : 0, siteDaysNow(), player.position, dtm > 0.52 || dtm < 0.02); roadCrew?.update(rawDt, player.position); }
   if (running) {
     circus?.update(rawDt, player.position, !!sitting);
-    { const dtm = dayTime % 1, night = dtm > 0.52 || dtm < 0.02; funfair?.update(rawDt, player.position, night); slum?.update(rawDt, player.position); skyCity?.update(rawDt, player.position); bg('shipyard', rawDt, d => shipyard?.update(d)); bg('deepCity', rawDt, d => deepCity?.update(d, player.position)); rent?.tick(); fairExtras?.update(rawDt, player.position, night); ventura?.update(rawDt, player.position, night); recCentre?.update(rawDt, player.position); bg('grandPark', rawDt, d => grandPark?.update(d, player.position, night)); bg('flowerPark', rawDt, d => flowerPark?.update(d, player.position, night)); bg('homePark', rawDt, d => homePark?.update(d, player.position, night)); bg('beachLife', rawDt, d => beachLife?.update(d, player.position)); resortBeach?.update(rawDt, player.position, swimming); bg('hospitalPlus', rawDt, d => hospitalPlus?.update(d, player.position)); bg('portPlus', rawDt, d => portPlus?.update(d, night)); navyPlus?.update(rawDt, player.position); venueFences?.update(rawDt, player.position); }
+    { const dtm = dayTime % 1, night = dtm > 0.52 || dtm < 0.02; funfair?.update(rawDt, player.position, night); slum?.update(rawDt, player.position); skyCity?.update(rawDt, player.position); bg('shipyard', rawDt, d => shipyard?.update(d)); bg('deepCity', rawDt, d => deepCity?.update(d, player.position)); wilds?.update(rawDt, player.position); rent?.tick(); fairExtras?.update(rawDt, player.position, night); ventura?.update(rawDt, player.position, night); recCentre?.update(rawDt, player.position); bg('grandPark', rawDt, d => grandPark?.update(d, player.position, night)); bg('flowerPark', rawDt, d => flowerPark?.update(d, player.position, night)); bg('homePark', rawDt, d => homePark?.update(d, player.position, night)); bg('beachLife', rawDt, d => beachLife?.update(d, player.position)); resortBeach?.update(rawDt, player.position, swimming); bg('hospitalPlus', rawDt, d => hospitalPlus?.update(d, player.position)); bg('portPlus', rawDt, d => portPlus?.update(d, night)); navyPlus?.update(rawDt, player.position); venueFences?.update(rawDt, player.position); }
     if (sitting && activeSitSpot?.follow) { const p = activeSitSpot.follow(); player.position.set(p.x, p.y - 0.98, p.z); if (p.yaw != null) player.rotation.y = p.yaw; }   // carried round on a fairground ride
     superstore?.update(rawDt, player.position);
     const extraWear = []; for (const s of buildingSites?.sites || []) if (s.t < 0.45) { if (s.gateRoad === undefined) { s.gateRoad = null; for (let b = -16; b > -46; b -= 2) { const [x, z] = s.F.at(0, b); if (isRoadAt(x, z)) { s.gateRoad = { x, z, rate: 0.35 }; break; } } } if (s.gateRoad) extraWear.push(s.gateRoad); }   // site lorries chew up the road by the gate
@@ -9278,6 +9687,7 @@ function frame() {
   // whole canvas: drawing the city behind them every frame only burns battery/CPU.
   seatedResidents?.update(rawDt); neighbours?.update(rawDt);
     OBST.length = 0; for (const v of vehicles) if (!v.disabled) OBST.push(v.group.position); OBST.push(player.position); roamTraffic.update(hitStop > 0 ? 0 : rawDt); actionMenu.update(rawDt, { moved: playerMoving }); if (REAL_BODIES) people.update(hitStop > 0 ? 0 : rawDt); syncPlayerHeld(); syncArmour(); updateDroppedBag(rawDt);
+  if(lensJob){const j=lensJob;lensJob=null;j(coveredByOverlay());}if(lensLive)try{lensLive(coveredByOverlay());}catch{lensLive=null;}   // the phone camera's viewfinder: drawn just before the game view, which then covers it
   let drawMs=0;if(!coveredByOverlay()){if(++shadowFrame%optimiser.shadowEvery===0)renderer.shadowMap.needsUpdate=true;const d0=performance.now();renderer.render(scene, camera);drawMs=performance.now()-d0;}
   optimiser.sample(simMs, drawMs, frameMs, rawDt, locked && !document.hidden && perfWarmup > 5000);
   requestAnimationFrame(frame);

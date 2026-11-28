@@ -48,7 +48,7 @@ export function buildMetro(ctx){
   interactables.push({pos:new THREE.Vector3(s.tx,5.6,-22),r:4.5,label:'Exit subway to '+s.name,action:exitToStreet});
   interactables.push({pos:new THREE.Vector3(s.tx+5,.3,-6.6),r:2.2,label:'Exit subway to '+s.name,action:exitToStreet});
  }
- const rideAction={pos:new THREE.Vector3(),r:4,label:'Board subway train',action:()=>{if(!train.doors){toast('Wait for the train to stop and open its doors.');return;}if(rider){rider=false;ctx.move(group.position.x,.3,-4);toast('Left the subway train.');}else{if(!underground||!ctx.canEnter()){toast('Enter a subway station first.');return;}rider=true;ctx.prepareRide();toast('On the subway. Use Interact at a stop to leave.');}}};interactables.push(rideAction);
+ const rideAction={pos:new THREE.Vector3(),r:4,label:'Board subway train'+(ctx.fares?` (${ctx.fares.subway} gold)`:''),action:()=>{if(!train.doors){toast('Wait for the train to stop and open its doors.');return;}if(rider){rider=false;ctx.move(group.position.x,.3,-4);toast('Left the subway train.');}else{if(!underground||!ctx.canEnter()){toast('Enter a subway station first.');return;}if(ctx.fares&&ctx.fare&&!ctx.fare(ctx.fares.subway,'Subway fare'))return;rider=true;ctx.prepareRide();toast('On the subway. Use Interact at a stop to leave.');}}};interactables.push(rideAction);
  const entrances=buildSubwayEntrances({...ctx,sign},stations),passengers=buildSubwayPassengers(ctx,stations,train);
  let timer=0;
  function update(dt,time){
