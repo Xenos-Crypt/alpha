@@ -10,7 +10,7 @@ namespace AnotherWorld.Editor
     {
         const string Key="Hidrok.LandscapeTransportReview";
         static Camera view;static RenderTexture target;static VillaPreviewCamera rig;static GameObject exhibit;
-        static int index=-1,warmup;static float started;static readonly string[] kinds={"car","motorcycle","bicycle","police","ambulance","bus","tram","train","helicopter","plane","ferry","landscape","city"};
+        static int index=-1,warmup;static float started;static readonly string[] kinds={"car","motorcycle","bicycle","police","ambulance","bus","tram","train","helicopter","plane","ferry","landscape","city","yabatan-exterior","yabatan-interior"};
         static LandscapeTransportReview(){if(SessionState.GetBool(Key,false))Hook();}
         static void Hook(){EditorApplication.update-=Tick;EditorApplication.update+=Tick;}
         public static void Run(){ShaderUtil.allowAsyncCompilation=false;ProjectSetup.Setup();EditorSceneManager.OpenScene("Assets/Scenes/Neighbourhood.unity");SessionState.SetBool(Key,true);Hook();EditorApplication.EnterPlaymode();}
@@ -43,6 +43,8 @@ namespace AnotherWorld.Editor
         static void Prepare()
         {
             if(exhibit)UnityEngine.Object.Destroy(exhibit);started=Time.time;warmup=0;string kind=kinds[index];
+            if(kind=="yabatan-exterior"){rig.Position=YabatanCompound.Origin+new Vector3(62,44,-91);rig.LookAt=YabatanCompound.Origin+new Vector3(0,9,1);return;}
+            if(kind=="yabatan-interior"){rig.Position=YabatanCompound.Origin+new Vector3(0,2.2f,-4);rig.LookAt=YabatanCompound.Origin+new Vector3(0,6,35);return;}
             if(kind=="landscape"){rig.Position=new Vector3(22,5,12);rig.LookAt=new Vector3(32,1.5f,32);return;}
             if(kind=="city"){rig.Position=new Vector3(-48,32,5);rig.LookAt=new Vector3(50,28,110);return;}
             exhibit=new GameObject("Transport reference exhibit");exhibit.transform.position=new Vector3(0,80,0);

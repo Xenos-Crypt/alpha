@@ -77,7 +77,7 @@ namespace AnotherWorld.World
             {
                 var d=walker.transform.position-centre;d.y=0;if(d.magnitude>radius||hitIds!=null&&hitIds.Contains(walker))continue;
                 bool blocked=false;foreach(var h in Physics.RaycastAll(centre+Vector3.up*.5f,(walker.transform.position+Vector3.up-centre-Vector3.up*.5f).normalized,Vector3.Distance(centre,walker.transform.position),~0,QueryTriggerInteraction.Ignore))if(!h.transform.IsChildOf(transform)&&!h.transform.IsChildOf(walker.transform)){blocked=true;break;}
-                if(!blocked){walker.ApplyHit(damage,lift?Vector3.zero:force.sqrMagnitude>.01f?force:d.normalized*(pull?-4:7),stun);if(lift&&walker.Health>0)WindSuspension.Capture(walker,this,centre);if(fireAttack&&walker.Health>0)BurningStatus.Ignite(walker,empoweredFire);if(hitIds!=null)hitIds.Add(walker);if(!walker.TrainingTarget)PoliceDispatch.Instance.Report(transform,"elemental attack on a resident");}
+                if(!blocked){walker.ApplyHit(damage,lift?Vector3.zero:force.sqrMagnitude>.01f?force:d.normalized*(pull?-4:7),stun,true);if(lift&&walker.Health>0)WindSuspension.Capture(walker,this,centre);if(fireAttack&&walker.Health>0)BurningStatus.Ignite(walker,empoweredFire,true);if(hitIds!=null)hitIds.Add(walker);if(!walker.TrainingTarget)PoliceDispatch.Instance.Report(transform,"elemental attack on a resident");}
             }
             HostileCreature.HitArea(centre,radius,damage,stun,hitIds);
         }

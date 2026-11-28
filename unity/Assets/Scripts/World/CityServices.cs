@@ -8,13 +8,15 @@ namespace AnotherWorld.World
         public readonly List<WorldFacility> Places=new List<WorldFacility>();
         public NeighbourhoodPlayer Player;
         public bool MenuOpen;
+        ResidentReputation conversation;
+        public void Talk(ResidentReputation resident){conversation=resident;selected=null;MenuOpen=true;}
         WorldFacility selected,waypoint;string message="";float until;
         Vector2 scroll;
         bool regionalMap;
         string search="";
         void Awake(){Instance=this;}
         void OnDestroy(){if(Instance==this)Instance=null;}
-        void Update(){if(Input.GetKeyDown(KeyCode.M)){MenuOpen=!MenuOpen;selected=null;search="";}MilitaryAlert.Update(Time.deltaTime);}
+        void Update(){if(Input.GetKeyDown(KeyCode.M)){MenuOpen=!MenuOpen;selected=null;conversation=null;search="";}MilitaryAlert.Update(Time.deltaTime);}
         public WorldFacility Nearby(Vector3 p){foreach(var place in Places)if(Vector3.Distance(p,place.Door)<3||(place.Kind=="space"||place.Kind=="hangar"||place.Kind=="rail")&&Mathf.Abs(p.x-place.transform.position.x)<10&&Mathf.Abs(p.z-place.transform.position.z)<8)return place;return null;}
         [System.Serializable] sealed class IndustryDiagnostic {public int[] Stock;public int RunningJobs,OwnedVehicles;}
         public void ReportIndustry()
@@ -24,9 +26,11 @@ namespace AnotherWorld.World
             foreach(var vehicle in Traffic.RoadNetwork.Instance.Vehicles)if(vehicle&&vehicle.Owned)owned++;
             Debug.Log("HIDROK_INDUSTRY:"+JsonUtility.ToJson(new IndustryDiagnostic{Stock=industry.Ledger.Stock,RunningJobs=running,OwnedVehicles=owned}));
         }
+        public void ReportReputation(){Debug.Log("ANTHOS_REPUTATION:"+JsonUtility.ToJson(new ReputationDiagnostic{score=Player.Reputation.Rules.Score,title=Player.Reputation.Rules.Title,citizens=Player.Reputation.Rules.Standing(false),yabatan=Player.Reputation.Rules.Standing(true),churchPresent=Places.Exists(p=>p.Name=="Yabatan Church"),churchVisible=YabatanCompound.Root&&YabatanCompound.Root.gameObject.activeInHierarchy,believersVisible=YabatanCompound.Believers&&YabatanCompound.Believers.gameObject.activeInHierarchy}));}
+        [System.Serializable] sealed class ReputationDiagnostic {public int score;public string title,citizens,yabatan;public bool churchPresent,churchVisible,believersVisible;}
         public void ReportRegion(){Debug.Log("HIDROK_REGION:"+(GovernmentTeleport.InUsa(Player.transform.position)?"USA":"HIDROK"));}
         public void OnRegionChanged(){scroll=Vector2.zero;waypoint=null;selected=null;regionalMap=true;}
-        public void Open(WorldFacility place){selected=place;MenuOpen=true;}
+        public void Open(WorldFacility place){conversation=null;selected=place;MenuOpen=true;}
         public void Notify(string text){message=text;until=Time.time+8;}
         public void TravelTo(string name)
         {
@@ -43,7 +47,9 @@ namespace AnotherWorld.World
             GUI.Label(new Rect(14,43,600,25),"Coins "+Player.Coins+" | Health "+Player.Health+" | Knowledge "+Player.Knowledge+" | Groceries "+Player.Groceries+" | M: city map");
             if(Time.time<until)GUI.Label(new Rect(14,72,780,28),message);
             if(waypoint)GUI.Label(new Rect(14,99,650,24),waypoint.Name+" — "+Mathf.RoundToInt(Vector3.Distance(Player.transform.position,waypoint.Door))+" m");
+            GUI.Label(new Rect(14,140,Screen.width-28,24),"Reputation "+Player.Reputation.Rules.Score+" ("+Player.Reputation.Rules.Title+")");
             if(!MenuOpen)return;
+            if(conversation){DrawConversation();return;}
             float width=Mathf.Min(640,Screen.width-20),x=(Screen.width-width)/2;GUI.Box(new Rect(x,85,width,Screen.height-100),selected?selected.Name:GovernmentTeleport.InUsa(Player.transform.position)?"USA - Washington, D.C.":CountryAtlas.Current.name+" - five-city world");
             if(GUI.Button(new Rect(x+width-80,92,70,28),"Close")){MenuOpen=false;return;}
             if(selected)
@@ -80,6 +86,17 @@ namespace AnotherWorld.World
             {
                 TravelTo(waypoint.Name);
             }
+        }
+        void DrawConversation()
+        {
+            if(Vector3.Distance(Player.transform.position,conversation.transform.position)>4){conversation=null;MenuOpen=false;return;}
+            var walker=conversation.GetComponent<Traffic.CrossingWalker>();if(walker)walker.StunnedUntil=Mathf.Max(walker.StunnedUntil,Time.time+.2f);
+            float width=Mathf.Min(580,Screen.width-20),x=(Screen.width-width)/2,y=Mathf.Max(90,Screen.height-250);
+            var rules=Player.Reputation.Rules;GUI.Box(new Rect(x,y,width,230),conversation.DisplayName);
+            GUI.Label(new Rect(x+15,y+30,width-30,55),conversation.Greeting(rules),new GUIStyle(GUI.skin.label){wordWrap=true});
+            GUI.Label(new Rect(x+15,y+88,width-30,44),"Citizens: "+rules.Standing(false)+" | Yabatan: "+rules.Standing(true));
+            if(GUI.Button(new Rect(x+15,y+140,width-30,36),"Buy coffee (5 coins)"))Notify(conversation.BuyCoffee(Player));
+            if(GUI.Button(new Rect(x+15,y+185,width-30,30),"Goodbye")){conversation=null;MenuOpen=false;}
         }
         Vector2 MapPoint(Rect r,Vector3 p)=>GovernmentTeleport.InUsa(Player.transform.position)?new Vector2(r.x+(p.x-GovernmentTeleport.UsaOrigin.x+600)/1200*r.width,r.y+(400-p.z+GovernmentTeleport.UsaOrigin.z)/800*r.height):regionalMap?new Vector2(r.x+(p.x+900)/2200*r.width,r.y+(1000-p.z)/1650*r.height):new Vector2(r.x+(p.x+208)/416*r.width,r.y+(208-p.z)/416*r.height);
         void DrawMap(Rect r)
@@ -141,7 +158,7 @@ namespace AnotherWorld.World
             else if(p.Kind=="school"||p.Kind=="library"){Player.Knowledge++;Notify("Completed a study session.");}
             else if(p.Kind=="police"||p.Kind=="court"){if(Traffic.PoliceDispatch.Instance)Traffic.PoliceDispatch.Instance.Surrender();else Notify("No active traffic report.");}
             else if(p.Kind=="bank"){Player.Savings+=Player.Coins;Player.Coins=0;Notify("Deposited coins. Savings: "+Player.Savings);}
-            else if(p.Kind=="military"){if(p.Looted){Notify("Already stripped. Nothing left to take.");return;}p.Looted=true;Player.Coins+=120;MilitaryAlert.Raise();Notify("You grab weapons and gear from "+p.Name+". +120 coins. The military is now hunting you.");}
+            else if(p.Kind=="military"){if(p.Looted){Notify("Already stripped. Nothing left to take.");return;}p.Looted=true;Player.Reputation.Record(ReputationAction.Theft);Player.Coins+=120;MilitaryAlert.Raise();Notify("You grab weapons and gear from "+p.Name+". +120 coins. The military is now hunting you.");}
             else if(IndustrySystem.Instance&&IndustrySystem.Instance.Orders.ContainsKey(p))IndustrySystem.Instance.StartOrder(p);
             else Notify(p.Description);
             MenuOpen=false;

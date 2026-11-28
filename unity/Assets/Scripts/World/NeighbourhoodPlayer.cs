@@ -15,6 +15,7 @@ namespace AnotherWorld.World
         TramService tram;
         FerryService ferry;
         IntercityMaglev train;
+        public PlayerReputation Reputation {get;private set;}
         public int Coins=100,Savings,Knowledge,Groceries;
         int health=100;
         public int Health {get=>health;set{if(value<health&&Powers&&Powers.Invulnerable)return;health=Mathf.Clamp(value,0,100);}}
@@ -37,7 +38,7 @@ namespace AnotherWorld.World
         public bool SeatbeltOn,PhoneInUse;
         float touchMove,touchTurn,touchLift;
         bool resting;float restTimer;Vector3 restPosition;Vector3 avatarBaseScale=Vector3.one,avatarBaseLocalPos;
-        void Awake(){body=GetComponent<CharacterController>();Powers=gameObject.AddComponent<PlayerPowers>();if(Avatar){avatarBaseScale=Avatar.localScale;avatarBaseLocalPos=Avatar.localPosition;}}
+        void Awake(){Reputation=gameObject.AddComponent<PlayerReputation>();body=GetComponent<CharacterController>();Powers=gameObject.AddComponent<PlayerPowers>();if(Avatar){avatarBaseScale=Avatar.localScale;avatarBaseLocalPos=Avatar.localPosition;}}
         // No skeletal animation exists for sitting/lying — approximated by
         // pinning position and squashing the avatar for a held duration,
         // the same cheap trick non-animated character controllers use.
@@ -176,6 +177,7 @@ namespace AnotherWorld.World
             var place=CityServices.Instance.Nearby(transform.position);if(place){CityServices.Instance.Open(place);return;}
             if(network.Tram&&network.Tram.DoorsOpen&&Mathf.Abs(transform.position.x-network.Tram.transform.position.x)<9&&Mathf.Abs(Mathf.Abs(transform.position.z)-3.25f)<1.4f){tram=network.Tram;body.enabled=false;return;}
             foreach(var vehicle in network.Vehicles)if(vehicle.Kind=="bus"&&vehicle.DoorsOpen&&Vector3.Distance(vehicle.ExitPosition,transform.position)<4){bus=vehicle;body.enabled=false;return;}
+            var resident=ResidentReputation.Nearby(transform.position);if(resident){CityServices.Instance.Talk(resident);return;}
             TryStealNearby(false);
         }
         public bool TakeVehicle(TrafficVehicle car)
@@ -194,6 +196,7 @@ namespace AnotherWorld.World
                 var person=WorldShapes.Person(car.transform.parent,new Color(.18f,.24f,.28f));person.position=p;
                 person.gameObject.AddComponent<CrossingWalker>().Waypoints=new[]{p,p+new Vector3(0,0,local.z>=0?18:-18)};
             }
+            if(!car.Owned&&!car.Stolen)Reputation.Record(ReputationAction.Theft);
             driving=car;car.Stolen=!car.Owned;car.Insured=car.Owned;car.Abandoned=false;car.PlayerControlled=true;car.Speed=0;SeatbeltOn=false;
             body.enabled=false;driveSpeed=0;thirdPerson=true;
             if(car.Kind=="motorcycle"||car.Kind=="bicycle")
@@ -231,6 +234,7 @@ namespace AnotherWorld.World
                 }
                 var place=CityServices.Instance.Nearby(transform.position);if(place)GUI.Label(new Rect(18,Screen.height-40,600,25),"E — Enter "+place.Name);
             }
+            if(!IsDriving&&!IsRidingTransit&&!CityServices.Instance.MenuOpen){var resident=ResidentReputation.Nearby(transform.position);if(resident&&!CityServices.Instance.Nearby(transform.position))GUI.Label(new Rect(18,Screen.height-40,600,25),"E - Talk to "+resident.DisplayName);}
             if(!Application.isMobilePlatform&&Screen.width>900)return;
             if(ScalableQuality.Instance&&ScalableQuality.Instance.MenuOpen)return;
             if(CityServices.Instance&&CityServices.Instance.MenuOpen)return;

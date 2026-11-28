@@ -63,12 +63,12 @@ namespace AnotherWorld.World
             }
         }
 
-        public void ApplyHit(float damage, float stun)
+        public void ApplyHit(float damage, float stun, bool fromPlayer=false)
         {
             if (Health <= 0) return;
             Health = Mathf.Max(0, Health - damage);
             StunnedUntil = Mathf.Max(StunnedUntil, Time.time + stun);
-            if (Health == 0) recoverAt = Time.time + 12;
+            if (Health == 0){recoverAt = Time.time + 12;if(fromPlayer&&PlayerReputation.Instance)PlayerReputation.Instance.Record(ReputationAction.Monster); }
         }
 
         // Mirrors the shape of PlayerPowers' vehicle/walker hit sweeps — called
@@ -80,7 +80,7 @@ namespace AnotherWorld.World
             {
                 if (!c || c.Health <= 0 || (hitIds != null && hitIds.Contains(c))) continue;
                 if (Vector3.Distance(c.transform.position, centre) > radius) continue;
-                c.ApplyHit(damage, stun);
+                c.ApplyHit(damage, stun, true);
                 hitIds?.Add(c);
             }
         }

@@ -8,10 +8,12 @@ namespace AnotherWorld.Traffic
         public float WalkSpeed=1.65f;
         public float Health=100,StunnedUntil;
         public bool TrainingTarget;
+        static int nextReputationSubject;
+        readonly int reputationSubject=System.Threading.Interlocked.Increment(ref nextReputationSubject);
         float recoverAt;
         public bool Stunned=>Time.time<StunnedUntil;
-        public void ApplyHit(float damage,Vector3 force,float stun)
-        {if(Health<=0)return;Health=Mathf.Max(0,Health-damage);StunnedUntil=Mathf.Max(StunnedUntil,Time.time+stun);ApplyImpulse(force);if(Health==0)recoverAt=Time.time+10;}
+        public void ApplyHit(float damage,Vector3 force,float stun,bool fromPlayer=false)
+        {if(Health<=0)return;if(fromPlayer&&!TrainingTarget&&damage>0&&AnotherWorld.World.PlayerReputation.Instance){AnotherWorld.World.PlayerReputation.Instance.Record(AnotherWorld.World.ReputationAction.Assault,reputationSubject);if(damage>=Health)AnotherWorld.World.PlayerReputation.Instance.Record(AnotherWorld.World.ReputationAction.Knockout,reputationSubject);}Health=Mathf.Max(0,Health-damage);StunnedUntil=Mathf.Max(StunnedUntil,Time.time+stun);ApplyImpulse(force);if(Health==0)recoverAt=Time.time+10;}
         int target;
         Vector3 impulse;
         public void ApplyImpulse(Vector3 force){impulse+=force;}

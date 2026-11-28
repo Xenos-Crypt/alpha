@@ -107,6 +107,7 @@ namespace AnotherWorld.World
             WorldGeography.Build(scenery,moving,road,paving,grass);
             FutureDistrict.Build(scenery,moving,road,paving,grass);
             NeighbourhoodLife.Build(scenery,moving);
+            YabatanCompound.Build(scenery,moving);
             var climate=new GameObject("Hidrok Antarctic enclosure").AddComponent<HidrokClimate>();climate.Player=movement;climate.View=camera;climate.Build(scenery,moving);
             var teleport=new GameObject("Government teleport network").AddComponent<GovernmentTeleport>();teleport.Build();
             var industry=new GameObject("Hidrok industry simulation").AddComponent<IndustrySystem>();industry.Build(moving);

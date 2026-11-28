@@ -61,6 +61,7 @@ namespace AnotherWorld.World
         static void Resident(Transform parent,Vector3 position,Vector3[] route,bool child)
         {
             var resident=WorldShapes.Person(parent,new Color(.25f+(Residents%4)*.12f,.35f+(Residents%3)*.12f,.42f));resident.name=child?"Child resident":"Neighbourhood resident";resident.position=position;
+            if(!child){var standing=resident.gameObject.AddComponent<ResidentReputation>();standing.StableId=Residents;standing.Yabatan=Residents%17==0;}
             if(child){resident.localScale=Vector3.one*.68f;Children++;}
             var walker=resident.gameObject.AddComponent<Traffic.CrossingWalker>();walker.Waypoints=route;walker.WalkSpeed=child?1.35f:1.15f+(Residents%3)*.15f;Residents++;
         }

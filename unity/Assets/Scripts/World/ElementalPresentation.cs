@@ -160,7 +160,7 @@ namespace AnotherWorld.World
                 wave.transform.position=centre;wave.transform.localScale=new Vector3(1,Mathf.Min(1,t*3),1);
                 for(int n=0;n<17;n++)foam.SetPosition(n,wave.transform.TransformPoint(new Vector3(n-8,5.95f,3.5f)));
                 foreach(var vehicle in RoadNetwork.Instance.Vehicles)if(!hit.Contains(vehicle)&&Vector3.Distance(vehicle.transform.position,centre+direction*2)<8){hit.Add(vehicle);vehicle.Damage(30);PoliceDispatch.Instance.Report(transform,"tsunami damage to a vehicle");}
-                foreach(var resident in RoadNetwork.Instance.Walkers)if(!pushed.Contains(resident)&&Vector3.Distance(resident.transform.position,centre+direction*2)<8){pushed.Add(resident);resident.ApplyHit(30,direction*12,1.5f);if(!resident.TrainingTarget)PoliceDispatch.Instance.Report(transform,"tsunami attack on a resident");}
+                foreach(var resident in RoadNetwork.Instance.Walkers)if(!pushed.Contains(resident)&&Vector3.Distance(resident.transform.position,centre+direction*2)<8){pushed.Add(resident);resident.ApplyHit(30,direction*12,1.5f,true);if(!resident.TrainingTarget)PoliceDispatch.Instance.Report(transform,"tsunami attack on a resident");}
                 yield return null;
             }
             Destroy(wave);Destroy(foam.gameObject);Active=false;

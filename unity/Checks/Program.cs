@@ -44,6 +44,16 @@ static class Program
         Check(!order.Advance(100,ledger)&&ledger[AnotherWorld.World.IndustrialResource.Components]==10,"Completed job produced duplicate output");
         var empty=new AnotherWorld.World.IndustryLedger{Stock=new int[6]};Check(!order.Start(empty),"Production accepted missing resources");
         Console.WriteLine("PASS: industry resource reservation, duplicate start protection, timed output, insufficient stock");
+        var rep=new AnotherWorld.World.ReputationRules();
+        Check(rep.Score==0&&rep.Title=="Neutral","Reputation must start neutral");
+        rep.Restore(-1);Check(rep.Standing(false)=="Unfavorable"&&rep.Standing(true)=="Friend","Negative faction reactions incorrect");
+        rep.Restore(-999);rep.Record(AnotherWorld.World.ReputationAction.Theft);Check(rep.Score==-1000&&rep.Title=="Demon","Demon threshold or clamp incorrect");
+        rep.Record(AnotherWorld.World.ReputationAction.Kindness);Check(rep.Title=="Unfavorable","Demon title did not reverse");
+        rep.Restore(999);rep.Record(AnotherWorld.World.ReputationAction.Monster);Check(rep.Score==1000&&rep.Title=="Saint","Saint threshold incorrect");
+        rep.Restore(0);rep.Record(AnotherWorld.World.ReputationAction.Assault,10,0);rep.Record(AnotherWorld.World.ReputationAction.Assault,10,1);Check(rep.Score==-10,"Repeated assault counted during cooldown");
+        rep.Record(AnotherWorld.World.ReputationAction.Assault,11,1);rep.Record(AnotherWorld.World.ReputationAction.Assault,10,30);Check(rep.Score==-30,"Independent targets or cooldown expiry failed");
+        var restored=new AnotherWorld.World.ReputationRules();restored.Restore(rep.Score);Check(restored.Score==-30,"Reputation restore changed score");
+        Console.WriteLine("PASS: reputation neutrality, opposing factions, thresholds, reversal, clamping and per-target cooldown");
         string assets=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../Assets"));int count=0;
         foreach(string file in Directory.EnumerateFiles(assets,"*.cs",SearchOption.AllDirectories))
         {

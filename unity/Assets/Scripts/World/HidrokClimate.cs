@@ -60,7 +60,7 @@ namespace AnotherWorld.World
             bool outside=!Inside;
             if(GovernmentTeleport.Instance)GovernmentTeleport.Instance.SetRegionVisible(Player.transform.position);
             if(outside!=cloaked){cloaked=outside;warmScenery.gameObject.SetActive(!outside);warmTraffic.gameObject.SetActive(!outside);}
-            if(outside&&!GovernmentTeleport.InUsa(Player.transform.position)){coldExposure+=Time.deltaTime;if(coldExposure>=1){Player.Health=Mathf.Max(0,Player.Health-2);coldExposure=0;}}else coldExposure=0;
+            if(outside&&!GovernmentTeleport.InUsa(Player.transform.position)&&!YabatanCompound.InsideCathedral(Player.transform.position)){coldExposure+=Time.deltaTime;if(coldExposure>=1){Player.Health=Mathf.Max(0,Player.Health-2);coldExposure=0;}}else coldExposure=0;
             for(int n=0;n<saucers.Count;n++){float a=Time.time*.035f+n*Mathf.PI*.5f;saucers[n].position=new Vector3(100+Mathf.Cos(a)*180,28+n*7+Mathf.Sin(Time.time*.4f+n),80+Mathf.Sin(a)*160);saucers[n].rotation=Quaternion.Euler(0,-a*Mathf.Rad2Deg,0);saucers[n].gameObject.SetActive(!outside);}
         }
         void LateUpdate(){if(!shieldView)return;shieldView.transform.SetPositionAndRotation(View.transform.position,View.transform.rotation);shieldView.fieldOfView=View.fieldOfView;}

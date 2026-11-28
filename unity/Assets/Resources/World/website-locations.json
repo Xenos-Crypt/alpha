@@ -1,0 +1,4976 @@
+{
+  "source": "anotherworld.world / Xenos-Crypt/alpha",
+  "revision": "55e872f7c2416d424e5150ee804dcedaefdf9711",
+  "locations": [
+    {
+      "name": "ASHFORD POLICE HEADQUARTERS",
+      "x": 410,
+      "z": -45,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "ASHFORD CONSTRUCTION",
+      "x": 470,
+      "z": -47,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "ASHFORD SUPERMARKET",
+      "x": 590,
+      "z": -43,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "ASHFORD GALLERIA",
+      "x": 625,
+      "z": 83,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "BASE VISITOR RECEPTION",
+      "x": 430,
+      "z": 79,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "BARRACKS",
+      "x": 449,
+      "z": 126,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "BARRACKS",
+      "x": 477,
+      "z": 126,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "BARRACKS",
+      "x": 500,
+      "z": 126,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Military base",
+      "x": 430,
+      "z": 78,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "ASHFORD REGIONAL AIRPORT",
+      "x": -661,
+      "z": 103,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "ARRIVALS AND BAGGAGE",
+      "x": -718,
+      "z": 103,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "AIRCRAFT MAINTENANCE",
+      "x": -665,
+      "z": -91,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Airport aircraft apron",
+      "x": -645,
+      "z": -25,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ashford Charging Station",
+      "x": 19.5,
+      "z": 9,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Riverside (across the bridge)",
+      "x": 0,
+      "z": 680,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ashford Capital",
+      "x": 280,
+      "z": 690,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "GOVERNMENT OFFICES",
+      "x": 300,
+      "z": 888,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "CAPITAL SUPERMARKET",
+      "x": 340,
+      "z": 728,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "CAPITAL CLINIC",
+      "x": 380,
+      "z": 728,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "CAPITAL SCHOOL",
+      "x": 340,
+      "z": 768,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "POLICE RECEPTION",
+      "x": 380,
+      "z": 768,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "COMMUNITY MARKET",
+      "x": 340,
+      "z": 848,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "COMMUNITY CENTRE",
+      "x": 380,
+      "z": 848,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "The Narrows",
+      "x": -970,
+      "z": -175,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Nine-storey Space Centre",
+      "x": 420,
+      "z": 722,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Rocket launch pad",
+      "x": 420,
+      "z": 684,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ashford Port",
+      "x": -103,
+      "z": 170,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Harbour bridge",
+      "x": 220,
+      "z": 85,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "City centre and market",
+      "x": 310,
+      "z": 114,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Business offices",
+      "x": 310,
+      "z": -62,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Poison Land",
+      "x": -115,
+      "z": 590,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ghost Town",
+      "x": -80,
+      "z": 460,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "The Bone Crypt",
+      "x": -80,
+      "z": 496,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Weapons and equipment shop",
+      "x": 180,
+      "z": -194,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Heroes Academy",
+      "x": 220,
+      "z": -274,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Country Special Force HQ",
+      "x": 300,
+      "z": -274,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Westhaven Naval Base",
+      "x": -395,
+      "z": 490,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Eastern Command (military base)",
+      "x": 1240,
+      "z": 120,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Orbital Forge (spaceships)",
+      "x": 467,
+      "z": 780,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ashford Cycle & Motor (bikes)",
+      "x": 180,
+      "z": -116,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Skyline Aviation (helicopters & planes)",
+      "x": -650,
+      "z": -166,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ashford Driving School",
+      "x": -670,
+      "z": -528,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Sunset Ridge viewpoint",
+      "x": 970,
+      "z": 800,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Sunset Ridge Tunnel",
+      "x": 930.25,
+      "z": 720,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Highcliff Hills (mansions)",
+      "x": -475.90454557049503,
+      "z": 499.095454429505,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Maple Fields (build your own house)",
+      "x": 170,
+      "z": 1188,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "The Reserve (mansion estate)",
+      "x": 980,
+      "z": 300,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ashford Outskirts railway station",
+      "x": 129.9,
+      "z": 119,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Riverside Central railway station",
+      "x": 129.9,
+      "z": 904,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Capital Central railway station",
+      "x": 469.9,
+      "z": 789,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Cinder Row Terminal railway station",
+      "x": 589.9,
+      "z": 419,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Northhaven Central railway station",
+      "x": 890.1,
+      "z": -141,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Riverside POLICE STATION",
+      "x": -60,
+      "z": 687,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Capital POLICE STATION",
+      "x": 380,
+      "z": 887,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Poison Land POLICE STATION",
+      "x": 620,
+      "z": 287,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "PRESIDENTIAL RESIDENCE",
+      "x": 500,
+      "z": 862,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Crystal Hollow mountain cave",
+      "x": -620,
+      "z": 697,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Deepstone Cavern mountain cave",
+      "x": -650,
+      "z": 857,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Forgotten Mine mountain cave",
+      "x": -720,
+      "z": 757,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Northhaven HOSPITAL",
+      "x": 980,
+      "z": -313,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Northhaven POLICE STATION",
+      "x": 1020,
+      "z": -313,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Northhaven FIRE STATION",
+      "x": 1060,
+      "z": -313,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Northhaven SCHOOL",
+      "x": 1100,
+      "z": -313,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Northhaven CITY HALL",
+      "x": 1140,
+      "z": -313,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Northhaven BANK",
+      "x": 1180,
+      "z": -313,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Northhaven SUPERMARKET",
+      "x": 980,
+      "z": -273,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Northhaven POST OFFICE",
+      "x": 1020,
+      "z": -273,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Northhaven LIBRARY",
+      "x": 1060,
+      "z": -273,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Northhaven COMMUNITY CENTRE",
+      "x": 1100,
+      "z": -273,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Northhaven WATER AND POWER OFFICE",
+      "x": 1140,
+      "z": -273,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Northhaven HEALTH CENTRE",
+      "x": 1180,
+      "z": -273,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Northhaven MARKET",
+      "x": 980,
+      "z": -233,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Northhaven city centre",
+      "x": 1080,
+      "z": -200,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Strategic missile facility: 5 km lethal exclusion zone",
+      "x": 9000,
+      "z": 9000,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Highlands cave entrance",
+      "x": -400,
+      "z": 756,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Guild Quarter",
+      "x": -200,
+      "z": -452,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Lumen Heights",
+      "x": 230,
+      "z": -452,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Fort Halberd gate",
+      "x": 608,
+      "z": -400,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Aegis Prime Generator",
+      "x": 260,
+      "z": 684,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Westwatch Spire",
+      "x": -810,
+      "z": -561,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Fort Halberd Spire",
+      "x": 740,
+      "z": -491,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Saltmarsh Spire",
+      "x": -800,
+      "z": 434,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Eastreach Spire",
+      "x": 840,
+      "z": 626,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ashford Raceway",
+      "x": -320,
+      "z": -788,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ashford Stadium",
+      "x": 170,
+      "z": -804,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ashford Sports Courts",
+      "x": 430,
+      "z": -810,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ashford Aquatics",
+      "x": 620,
+      "z": -882,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Pixel Palace Arcade",
+      "x": 330,
+      "z": -744,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Nexus Cyber Systems",
+      "x": -20,
+      "z": 1083,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Helix Robotics",
+      "x": 100,
+      "z": 1083,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Quantum Data Centre",
+      "x": 220,
+      "z": 1083,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ashford Crown Court",
+      "x": 340,
+      "z": 1083,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Northwind Logistics",
+      "x": 460,
+      "z": 1083,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Meridian Bank",
+      "x": 580,
+      "z": 1083,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Pixel Palace Arcade",
+      "x": -20,
+      "z": 1117,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Orbit Media",
+      "x": 100,
+      "z": 1117,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "The Ashford Times",
+      "x": 220,
+      "z": 1117,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Greenleaf Insurance",
+      "x": 340,
+      "z": 1117,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Sterling & Co Solicitors",
+      "x": 460,
+      "z": 1117,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Aquila Aerospace",
+      "x": 580,
+      "z": 1117,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "The Grand Ashford Hotel",
+      "x": 220,
+      "z": 1181,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Skyline Suites",
+      "x": 520,
+      "z": 1182,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "The Boulevard Inn",
+      "x": 820,
+      "z": 1183,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Grand Parade (hotels)",
+      "x": 520,
+      "z": 1168,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ashford Community Hall",
+      "x": -60,
+      "z": -165,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Riverside Community Centre",
+      "x": -140,
+      "z": 805,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Capital Civic Hall",
+      "x": 380,
+      "z": 663,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Golden Palace Casino",
+      "x": -150,
+      "z": 1083,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Lucky Seven Casino",
+      "x": -150,
+      "z": 1117,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Neon Nights Arcade",
+      "x": -270,
+      "z": 1118,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Retro Rumble Arcade",
+      "x": -270,
+      "z": 1082,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "St Mary's Church",
+      "x": -335,
+      "z": 1082,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Entertainment Quarter",
+      "x": -210,
+      "z": 1100,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "The Rusty Anchor",
+      "x": 700,
+      "z": 1082,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Club Neon",
+      "x": 820,
+      "z": 1082,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Bella Vista",
+      "x": 940,
+      "z": 1082,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "The Crown & Lantern",
+      "x": 700,
+      "z": 1118,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Velvet Lounge",
+      "x": 820,
+      "z": 1118,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Golden Dragon",
+      "x": 940,
+      "z": 1118,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Nightlife Strip",
+      "x": 820,
+      "z": 1100,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ashford Business District",
+      "x": 280,
+      "z": 1100,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ashford Leisure Park",
+      "x": 170,
+      "z": -720,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Cirque Aurora (circus)",
+      "x": 242,
+      "z": -738,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Westhaven Funfair",
+      "x": 242,
+      "z": -764,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Thunderbolt rollercoaster",
+      "x": 452,
+      "z": -644,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Starlight Cinema",
+      "x": 523,
+      "z": -680,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ventura (fun centre)",
+      "x": 531,
+      "z": -837,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ventura Fountain Park",
+      "x": 531,
+      "z": -804,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ventura Karting",
+      "x": 616,
+      "z": -905,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Westhaven Recreation Centre",
+      "x": 310,
+      "z": -829,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Westhaven Grand Park",
+      "x": 420,
+      "z": -906,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Grand Park north gate",
+      "x": 420,
+      "z": -1111,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Grand Park east gate",
+      "x": 601,
+      "z": -1097,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Grand Park boating lake",
+      "x": 420,
+      "z": -968,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Westhaven Mini Zoo",
+      "x": 550,
+      "z": -930,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Westhaven Flower Park",
+      "x": 24,
+      "z": -1013,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Flower Park glasshouse",
+      "x": 186,
+      "z": -1009,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Flower Park rose garden",
+      "x": 186,
+      "z": -1017,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ashford Park skate park",
+      "x": -27,
+      "z": 50,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ashford Park bike track",
+      "x": -11,
+      "z": 50,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Cinder Row (slum)",
+      "x": 720,
+      "z": 520,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Mama Ade's corner shop (Cinder Row)",
+      "x": 647.5,
+      "z": 503,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Skyhaven Sky Port (airships to the sky city)",
+      "x": -660,
+      "z": -443,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Skyhaven (sky city)",
+      "x": -660.5352262627063,
+      "z": -417.3098238093352,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Deephaven Lift (to the underwater city)",
+      "x": -312,
+      "z": 445,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Deephaven (underwater city)",
+      "x": -128,
+      "z": 362,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Westhaven Superstore",
+      "x": 30,
+      "z": -220,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Westhaven Local \u00c2\u00b7 Eastside",
+      "x": 367,
+      "z": 5,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Westhaven Local \u00c2\u00b7 Northfield",
+      "x": -194,
+      "z": -450,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Westhaven Local \u00c2\u00b7 Crossroads",
+      "x": 379,
+      "z": 522,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ashford News & Grocer",
+      "x": -14,
+      "z": -366,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Pixel Palace Express",
+      "x": 259,
+      "z": -13,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Pixel Palace Northfield",
+      "x": -326,
+      "z": -450,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Pixel Palace Crossroads",
+      "x": 546,
+      "z": 379,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "St Mary's Church",
+      "x": 142,
+      "z": -430,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Riverside Baptist Church",
+      "x": 426,
+      "z": 379,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Westhaven Central Mosque",
+      "x": 463,
+      "z": 5,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Northfield Masjid",
+      "x": -122,
+      "z": -430,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Meridian Bank \u00c2\u00b7 Eastside branch",
+      "x": 506,
+      "z": -92,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Brew & Bean Caf\u00c3\u00a9",
+      "x": 202,
+      "z": -430,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Westhaven Pharmacy",
+      "x": 607,
+      "z": -13,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Nexus Cyber Systems \u00c2\u00b7 North Office",
+      "x": 674,
+      "z": -72,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Westhaven Job Centre",
+      "x": 319,
+      "z": -13,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ashford Polytechnic",
+      "x": 82,
+      "z": -430,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "University of Westhaven",
+      "x": 725,
+      "z": -114,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Westhaven Recovery (tow trucks)",
+      "x": 640,
+      "z": -93,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Northgate Exchange",
+      "x": 560,
+      "z": -733,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "North Road Apartments",
+      "x": 42,
+      "z": -300,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Westhaven Data Centre",
+      "x": 42,
+      "z": -355,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ridgeway House",
+      "x": 1002,
+      "z": 1060,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Sunset Terrace",
+      "x": 1002,
+      "z": 1010,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Northfield Flats",
+      "x": -280,
+      "z": -408,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Civic Records Office",
+      "x": -225,
+      "z": -408,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Crossroads Court",
+      "x": 427,
+      "z": 440,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Riverside Business Centre",
+      "x": 427,
+      "z": 495,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Bayview Heights",
+      "x": 427,
+      "z": 550,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "St. Mary General Hospital",
+      "x": -200,
+      "z": -200,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ashford Downtown Police Post \u00e2\u20ac\u201d Central",
+      "x": 100,
+      "z": 20,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ashford Downtown Police Post \u00e2\u20ac\u201d West",
+      "x": -140,
+      "z": 60,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ashford Downtown Police Post \u00e2\u20ac\u201d South",
+      "x": 100,
+      "z": -140,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ashford Police Headquarters",
+      "x": -260,
+      "z": -210,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Police HQ Canteen",
+      "x": -241.5,
+      "z": -210,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Police HQ \u00e2\u20ac\u201d Prison Reception",
+      "x": -260,
+      "z": -186,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ashford School",
+      "x": -60,
+      "z": 60,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Capital School",
+      "x": 340,
+      "z": 780,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Police Reception",
+      "x": 380,
+      "z": 780,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Riverside POLICE STATION",
+      "x": -60,
+      "z": 700,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Capital POLICE STATION",
+      "x": 380,
+      "z": 900,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Poison Land POLICE STATION",
+      "x": 620,
+      "z": 300,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Northhaven HOSPITAL",
+      "x": 980,
+      "z": -300,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Northhaven POLICE STATION",
+      "x": 1020,
+      "z": -300,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Northhaven SCHOOL",
+      "x": 1100,
+      "z": -300,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Northhaven BANK",
+      "x": 1180,
+      "z": -300,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Meridian Bank",
+      "x": 580,
+      "z": 1068,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Meridian Bank \u00c2\u00b7 Eastside branch",
+      "x": 506,
+      "z": -101,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "GOVERNMENT OFFICES",
+      "x": 300,
+      "z": 900,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "CAPITAL SUPERMARKET",
+      "x": 340,
+      "z": 740,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "CAPITAL CLINIC",
+      "x": 380,
+      "z": 740,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "CAPITAL SCHOOL",
+      "x": 340,
+      "z": 780,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "POLICE RECEPTION",
+      "x": 380,
+      "z": 780,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "COMMUNITY MARKET",
+      "x": 340,
+      "z": 860,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "COMMUNITY CENTRE",
+      "x": 380,
+      "z": 860,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Palm Cove",
+      "x": -70,
+      "z": 529,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Pine Rock",
+      "x": -165,
+      "z": 797,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Gull Rest",
+      "x": 95,
+      "z": 286,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ember Island",
+      "x": 155,
+      "z": 494,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Boneharrow Island",
+      "x": -80,
+      "z": 457,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ashford car dealership 1",
+      "x": 60,
+      "z": -112,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ashford car dealership 2",
+      "x": 100,
+      "z": -112,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ashford car dealership 3",
+      "x": 140,
+      "z": -112,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Riverside car dealership 1",
+      "x": -60,
+      "z": 728,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Riverside car dealership 2",
+      "x": -20,
+      "z": 728,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Riverside car dealership 3",
+      "x": 60,
+      "z": 728,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Capital car dealership 1",
+      "x": 140,
+      "z": 888,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Capital car dealership 2",
+      "x": 180,
+      "z": 888,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Capital car dealership 3",
+      "x": 220,
+      "z": 888,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Poison Land car dealership 1",
+      "x": 660,
+      "z": 408,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Poison Land car dealership 2",
+      "x": 740,
+      "z": 408,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Poison Land car dealership 3",
+      "x": 780,
+      "z": 408,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Northhaven car dealership 1",
+      "x": 980,
+      "z": -112,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Northhaven car dealership 2",
+      "x": 1020,
+      "z": -112,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Northhaven car dealership 3",
+      "x": 1060,
+      "z": -112,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ashford tourist office",
+      "x": -140,
+      "z": 88,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Riverside tourist office",
+      "x": 60,
+      "z": 648,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Capital tourist office",
+      "x": 420,
+      "z": 808,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Poison Land tourist office",
+      "x": 740,
+      "z": 368,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Northhaven tourist office",
+      "x": 1180,
+      "z": -112,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Old Town subway station",
+      "x": 11,
+      "z": 60,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Riverside subway station",
+      "x": -29,
+      "z": 700,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ashford Capital subway station",
+      "x": 251,
+      "z": 820,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Cinder Row subway station",
+      "x": 850,
+      "z": 260,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Northhaven subway station",
+      "x": 1211,
+      "z": -200,
+      "kind": "destination",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "100 Ashford Apartments",
+      "x": -145.5,
+      "z": -145.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "102 High Street Shop",
+      "x": -134.5,
+      "z": -145.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "106 Ashford Offices",
+      "x": -145.5,
+      "z": -134.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "108 High Street Shop",
+      "x": -134.5,
+      "z": -134.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "110 Ashford Apartments",
+      "x": -145.5,
+      "z": -105.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "114 Ashford Apartments",
+      "x": -134.5,
+      "z": -105.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "116 Ashford Offices",
+      "x": -145.5,
+      "z": -94.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "120 Ashford Apartments",
+      "x": -134.5,
+      "z": -94.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "122 Ashford Apartments",
+      "x": -145.5,
+      "z": -65.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "126 High Street Shop",
+      "x": -145.5,
+      "z": -54.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "128 Ashford Apartments",
+      "x": -134.5,
+      "z": -54.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "130 High Street Shop",
+      "x": -145.5,
+      "z": -25.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "132 Ashford Offices",
+      "x": -134.5,
+      "z": -25.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "136 Ashford Offices",
+      "x": -145.5,
+      "z": -14.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "140 High Street Shop",
+      "x": -145.5,
+      "z": 14.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "144 High Street Shop",
+      "x": -145.5,
+      "z": 25.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "146 Ashford Offices",
+      "x": -134.5,
+      "z": 25.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "148 Ashford Offices",
+      "x": -145.5,
+      "z": 134.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "152 Ashford Offices",
+      "x": -134.5,
+      "z": 134.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "154 Ashford Apartments",
+      "x": -145.5,
+      "z": 145.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "156 Ashford Apartments",
+      "x": -134.5,
+      "z": 145.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "160 Ashford Apartments",
+      "x": -105.5,
+      "z": -145.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "164 Ashford Apartments",
+      "x": -94.5,
+      "z": -145.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "166 High Street Shop",
+      "x": -105.5,
+      "z": -134.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "168 Ashford Offices",
+      "x": -94.5,
+      "z": -134.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "170 High Street Shop",
+      "x": -105.5,
+      "z": -105.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "172 High Street Shop",
+      "x": -94.5,
+      "z": -105.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "174 High Street Shop",
+      "x": -105.5,
+      "z": -94.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "178 Ashford Apartments",
+      "x": -94.5,
+      "z": -94.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "182 Ashford Apartments",
+      "x": -105.5,
+      "z": -65.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "184 High Street Shop",
+      "x": -94.5,
+      "z": -65.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "188 Ashford Offices",
+      "x": -105.5,
+      "z": -54.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "192 Ashford Apartments",
+      "x": -94.5,
+      "z": -54.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "194 Ashford Apartments",
+      "x": -105.5,
+      "z": -25.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "198 Ashford Offices",
+      "x": -94.5,
+      "z": -25.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "200 High Street Shop",
+      "x": -94.5,
+      "z": -14.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "202 High Street Shop",
+      "x": -105.5,
+      "z": 14.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "206 High Street Shop",
+      "x": -94.5,
+      "z": 14.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "210 Ashford Apartments",
+      "x": -105.5,
+      "z": 25.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "214 High Street Shop",
+      "x": -94.5,
+      "z": 25.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "216 Ashford Apartments",
+      "x": -105.5,
+      "z": 54.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "220 Ashford Offices",
+      "x": -105.5,
+      "z": 65.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "222 Ashford Offices",
+      "x": -94.5,
+      "z": 65.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "226 Ashford Offices",
+      "x": -105.5,
+      "z": 94.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "230 Ashford Apartments",
+      "x": -94.5,
+      "z": 94.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "234 Ashford Offices",
+      "x": -105.5,
+      "z": 105.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "238 Ashford Offices",
+      "x": -94.5,
+      "z": 105.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "240 Ashford Apartments",
+      "x": -105.5,
+      "z": 134.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "242 High Street Shop",
+      "x": -94.5,
+      "z": 134.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "246 Ashford Offices",
+      "x": -105.5,
+      "z": 145.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "250 High Street Shop",
+      "x": -94.5,
+      "z": 145.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "254 High Street Shop",
+      "x": -65.5,
+      "z": -145.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "258 High Street Shop",
+      "x": -65.5,
+      "z": -134.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "262 Ashford Apartments",
+      "x": -54.5,
+      "z": -134.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "264 High Street Shop",
+      "x": -65.5,
+      "z": -105.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "266 Ashford Offices",
+      "x": -54.5,
+      "z": -105.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "268 Ashford Offices",
+      "x": -65.5,
+      "z": -94.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "270 High Street Shop",
+      "x": -65.5,
+      "z": -65.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "274 High Street Shop",
+      "x": -54.5,
+      "z": -65.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "276 High Street Shop",
+      "x": -65.5,
+      "z": -54.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "278 Ashford Offices",
+      "x": -54.5,
+      "z": -54.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "282 Ashford Apartments",
+      "x": -65.5,
+      "z": -25.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "286 Ashford Offices",
+      "x": -54.5,
+      "z": -25.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "290 Ashford Offices",
+      "x": -65.5,
+      "z": -14.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "294 Ashford Offices",
+      "x": -54.5,
+      "z": -14.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "296 Ashford Offices",
+      "x": -65.5,
+      "z": 14.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "298 Ashford Apartments",
+      "x": -54.5,
+      "z": 14.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "300 Ashford Offices",
+      "x": -65.5,
+      "z": 25.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "302 High Street Shop",
+      "x": -54.5,
+      "z": 25.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "304 Ashford Apartments",
+      "x": -54.5,
+      "z": 94.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "306 Ashford Offices",
+      "x": -54.5,
+      "z": 105.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "308 Ashford Apartments",
+      "x": -65.5,
+      "z": 134.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "312 Ashford Offices",
+      "x": -54.5,
+      "z": 134.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "314 High Street Shop",
+      "x": -65.5,
+      "z": 145.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "318 Ashford Offices",
+      "x": -54.5,
+      "z": 145.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "322 High Street Shop",
+      "x": -25.5,
+      "z": -145.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "324 High Street Shop",
+      "x": -25.5,
+      "z": -134.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "326 Ashford Offices",
+      "x": -14.5,
+      "z": -134.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "330 Ashford Apartments",
+      "x": -25.5,
+      "z": -105.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "334 High Street Shop",
+      "x": -14.5,
+      "z": -94.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "336 Ashford Apartments",
+      "x": -14.5,
+      "z": -65.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "338 Ashford Offices",
+      "x": -25.5,
+      "z": -54.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "340 High Street Shop",
+      "x": -14.5,
+      "z": -54.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "352 Ashford Offices",
+      "x": -25.5,
+      "z": 94.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "354 Ashford Offices",
+      "x": -25.5,
+      "z": 105.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "358 High Street Shop",
+      "x": -25.5,
+      "z": 134.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "362 Ashford Offices",
+      "x": -14.5,
+      "z": 134.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "366 Ashford Offices",
+      "x": -25.5,
+      "z": 145.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "370 Ashford Offices",
+      "x": 25.5,
+      "z": -145.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "372 Ashford Offices",
+      "x": 14.5,
+      "z": -134.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "376 Ashford Apartments",
+      "x": 25.5,
+      "z": -134.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "380 High Street Shop",
+      "x": 14.5,
+      "z": -105.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "382 High Street Shop",
+      "x": 25.5,
+      "z": -105.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "386 High Street Shop",
+      "x": 14.5,
+      "z": -94.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "388 Ashford Offices",
+      "x": 25.5,
+      "z": -94.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "392 Ashford Apartments",
+      "x": 14.5,
+      "z": -65.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "394 High Street Shop",
+      "x": 25.5,
+      "z": -65.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "396 Ashford Offices",
+      "x": 14.5,
+      "z": -54.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "400 Ashford Offices",
+      "x": 25.5,
+      "z": -54.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "402 Ashford Offices",
+      "x": 14.5,
+      "z": 54.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "404 High Street Shop",
+      "x": 25.5,
+      "z": 54.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "406 Ashford Apartments",
+      "x": 14.5,
+      "z": 65.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "408 High Street Shop",
+      "x": 14.5,
+      "z": 94.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "410 High Street Shop",
+      "x": 25.5,
+      "z": 94.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "414 Ashford Apartments",
+      "x": 14.5,
+      "z": 105.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "416 Ashford Apartments",
+      "x": 25.5,
+      "z": 105.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "420 High Street Shop",
+      "x": 14.5,
+      "z": 134.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "422 High Street Shop",
+      "x": 25.5,
+      "z": 134.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "426 Ashford Apartments",
+      "x": 14.5,
+      "z": 145.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "428 High Street Shop",
+      "x": 25.5,
+      "z": 145.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "430 High Street Shop",
+      "x": 54.5,
+      "z": -145.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "432 Ashford Offices",
+      "x": 65.5,
+      "z": -145.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "434 High Street Shop",
+      "x": 54.5,
+      "z": -134.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "436 Ashford Offices",
+      "x": 65.5,
+      "z": -134.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "440 Ashford Apartments",
+      "x": 54.5,
+      "z": -65.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "442 High Street Shop",
+      "x": 65.5,
+      "z": -65.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "444 Ashford Apartments",
+      "x": 54.5,
+      "z": -54.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "446 Ashford Apartments",
+      "x": 65.5,
+      "z": -54.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "450 High Street Shop",
+      "x": 54.5,
+      "z": -25.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "452 High Street Shop",
+      "x": 65.5,
+      "z": -25.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "454 High Street Shop",
+      "x": 65.5,
+      "z": -14.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "458 Ashford Offices",
+      "x": 54.5,
+      "z": 54.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "460 Ashford Apartments",
+      "x": 54.5,
+      "z": 65.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "462 Ashford Offices",
+      "x": 54.5,
+      "z": 94.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "464 Ashford Offices",
+      "x": 54.5,
+      "z": 105.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "468 Ashford Apartments",
+      "x": 65.5,
+      "z": 105.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "472 Ashford Offices",
+      "x": 54.5,
+      "z": 134.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "474 Ashford Offices",
+      "x": 65.5,
+      "z": 134.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "476 Ashford Offices",
+      "x": 54.5,
+      "z": 145.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "478 Ashford Apartments",
+      "x": 65.5,
+      "z": 145.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "480 Ashford Apartments",
+      "x": 94.5,
+      "z": -65.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "482 High Street Shop",
+      "x": 105.5,
+      "z": -65.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "486 Ashford Apartments",
+      "x": 94.5,
+      "z": -54.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "488 High Street Shop",
+      "x": 105.5,
+      "z": -54.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "492 High Street Shop",
+      "x": 94.5,
+      "z": -25.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "494 Ashford Apartments",
+      "x": 94.5,
+      "z": -14.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "496 Ashford Apartments",
+      "x": 105.5,
+      "z": -14.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "498 High Street Shop",
+      "x": 94.5,
+      "z": 54.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "500 High Street Shop",
+      "x": 105.5,
+      "z": 54.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "504 Ashford Offices",
+      "x": 105.5,
+      "z": 65.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "508 Ashford Offices",
+      "x": 94.5,
+      "z": 94.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "510 Ashford Apartments",
+      "x": 105.5,
+      "z": 94.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "512 Ashford Apartments",
+      "x": 94.5,
+      "z": 105.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "514 High Street Shop",
+      "x": 105.5,
+      "z": 105.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "516 Ashford Apartments",
+      "x": 94.5,
+      "z": 134.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "518 Ashford Apartments",
+      "x": 94.5,
+      "z": 145.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "522 Ashford Offices",
+      "x": 105.5,
+      "z": 145.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "524 High Street Shop",
+      "x": 134.5,
+      "z": -145.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "528 Ashford Apartments",
+      "x": 145.5,
+      "z": -145.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "532 High Street Shop",
+      "x": 134.5,
+      "z": -134.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "536 Ashford Apartments",
+      "x": 145.5,
+      "z": -134.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "538 Ashford Apartments",
+      "x": 134.5,
+      "z": -65.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "540 High Street Shop",
+      "x": 134.5,
+      "z": -54.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "544 Ashford Offices",
+      "x": 145.5,
+      "z": -54.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "546 Ashford Apartments",
+      "x": 134.5,
+      "z": -25.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "548 Ashford Offices",
+      "x": 145.5,
+      "z": -25.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "552 Ashford Apartments",
+      "x": 134.5,
+      "z": -14.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "556 Ashford Offices",
+      "x": 145.5,
+      "z": -14.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "560 Ashford Apartments",
+      "x": 134.5,
+      "z": 14.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "562 Ashford Offices",
+      "x": 145.5,
+      "z": 14.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "566 High Street Shop",
+      "x": 134.5,
+      "z": 25.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "570 High Street Shop",
+      "x": 145.5,
+      "z": 25.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "574 Ashford Apartments",
+      "x": 134.5,
+      "z": 54.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "578 Ashford Apartments",
+      "x": 145.5,
+      "z": 54.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "580 High Street Shop",
+      "x": 134.5,
+      "z": 65.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "582 Ashford Offices",
+      "x": 145.5,
+      "z": 65.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "584 Ashford Offices",
+      "x": 134.5,
+      "z": 105.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "588 High Street Shop",
+      "x": 145.5,
+      "z": 105.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "592 Ashford Apartments",
+      "x": 134.5,
+      "z": 134.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "596 Ashford Apartments",
+      "x": 145.5,
+      "z": 134.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "600 High Street Shop",
+      "x": 134.5,
+      "z": 145.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "604 Ashford Offices",
+      "x": -65.5,
+      "z": 654.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "606 Ashford Offices",
+      "x": -54.5,
+      "z": 654.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "608 Ashford Apartments",
+      "x": -54.5,
+      "z": 665.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "610 Ashford Offices",
+      "x": -65.5,
+      "z": 694.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "612 Ashford Apartments",
+      "x": -54.5,
+      "z": 694.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "616 Ashford Apartments",
+      "x": -65.5,
+      "z": 705.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "618 Ashford Apartments",
+      "x": -54.5,
+      "z": 705.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "622 Ashford Offices",
+      "x": -25.5,
+      "z": 654.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "626 High Street Shop",
+      "x": -25.5,
+      "z": 665.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "628 Ashford Apartments",
+      "x": -14.5,
+      "z": 665.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "632 High Street Shop",
+      "x": -25.5,
+      "z": 694.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "636 Ashford Apartments",
+      "x": -14.5,
+      "z": 694.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "638 Ashford Apartments",
+      "x": 14.5,
+      "z": 654.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "642 High Street Shop",
+      "x": 14.5,
+      "z": 665.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "646 High Street Shop",
+      "x": 25.5,
+      "z": 694.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "650 Ashford Offices",
+      "x": 25.5,
+      "z": 705.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "654 High Street Shop",
+      "x": 14.5,
+      "z": 734.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "656 Ashford Offices",
+      "x": 25.5,
+      "z": 734.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "660 High Street Shop",
+      "x": 14.5,
+      "z": 745.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "662 Ashford Offices",
+      "x": 25.5,
+      "z": 745.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "666 Ashford Apartments",
+      "x": 54.5,
+      "z": 694.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "670 High Street Shop",
+      "x": 65.5,
+      "z": 694.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "672 Ashford Offices",
+      "x": 54.5,
+      "z": 705.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "676 High Street Shop",
+      "x": 134.5,
+      "z": 694.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "680 High Street Shop",
+      "x": 145.5,
+      "z": 694.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "684 Ashford Offices",
+      "x": 134.5,
+      "z": 705.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "686 Ashford Offices",
+      "x": 145.5,
+      "z": 705.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "690 High Street Shop",
+      "x": 134.5,
+      "z": 734.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "692 Ashford Apartments",
+      "x": 145.5,
+      "z": 734.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "696 Ashford Offices",
+      "x": 145.5,
+      "z": 745.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "698 Ashford Offices",
+      "x": 134.5,
+      "z": 774.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "700 High Street Shop",
+      "x": 145.5,
+      "z": 774.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "702 Ashford Offices",
+      "x": 134.5,
+      "z": 785.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "706 Ashford Offices",
+      "x": 145.5,
+      "z": 785.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "710 Ashford Apartments",
+      "x": 134.5,
+      "z": 814.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "712 High Street Shop",
+      "x": 145.5,
+      "z": 814.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "714 Ashford Offices",
+      "x": 134.5,
+      "z": 825.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "716 High Street Shop",
+      "x": 145.5,
+      "z": 825.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "718 Ashford Offices",
+      "x": 134.5,
+      "z": 854.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "720 Ashford Apartments",
+      "x": 145.5,
+      "z": 854.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "724 Ashford Apartments",
+      "x": 134.5,
+      "z": 865.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "726 High Street Shop",
+      "x": 145.5,
+      "z": 865.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "730 High Street Shop",
+      "x": 174.5,
+      "z": 734.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "732 Ashford Offices",
+      "x": 185.5,
+      "z": 734.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "736 Ashford Offices",
+      "x": 174.5,
+      "z": 745.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "740 High Street Shop",
+      "x": 185.5,
+      "z": 745.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "744 High Street Shop",
+      "x": 174.5,
+      "z": 774.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "748 Ashford Apartments",
+      "x": 185.5,
+      "z": 774.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "752 Ashford Apartments",
+      "x": 174.5,
+      "z": 785.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "754 Ashford Apartments",
+      "x": 185.5,
+      "z": 785.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "756 Ashford Apartments",
+      "x": 174.5,
+      "z": 814.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "760 Ashford Offices",
+      "x": 185.5,
+      "z": 814.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "762 Ashford Apartments",
+      "x": 174.5,
+      "z": 825.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "764 Ashford Offices",
+      "x": 185.5,
+      "z": 825.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "768 Ashford Apartments",
+      "x": 174.5,
+      "z": 854.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "772 High Street Shop",
+      "x": 185.5,
+      "z": 854.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "774 High Street Shop",
+      "x": 174.5,
+      "z": 865.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "776 High Street Shop",
+      "x": 185.5,
+      "z": 865.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "778 Ashford Apartments",
+      "x": 214.5,
+      "z": 774.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "782 Ashford Apartments",
+      "x": 214.5,
+      "z": 785.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "784 High Street Shop",
+      "x": 214.5,
+      "z": 814.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "786 High Street Shop",
+      "x": 225.5,
+      "z": 814.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "790 Ashford Apartments",
+      "x": 214.5,
+      "z": 825.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "792 Ashford Offices",
+      "x": 225.5,
+      "z": 825.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "796 Ashford Offices",
+      "x": 214.5,
+      "z": 854.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "798 Ashford Apartments",
+      "x": 225.5,
+      "z": 854.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "802 High Street Shop",
+      "x": 214.5,
+      "z": 865.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "804 High Street Shop",
+      "x": 225.5,
+      "z": 865.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "806 Ashford Offices",
+      "x": 254.5,
+      "z": 734.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "808 High Street Shop",
+      "x": 265.5,
+      "z": 734.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "810 High Street Shop",
+      "x": 254.5,
+      "z": 745.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "812 High Street Shop",
+      "x": 265.5,
+      "z": 745.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "816 High Street Shop",
+      "x": 254.5,
+      "z": 854.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "818 Ashford Apartments",
+      "x": 265.5,
+      "z": 854.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "822 Ashford Offices",
+      "x": 254.5,
+      "z": 865.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "824 High Street Shop",
+      "x": 265.5,
+      "z": 865.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "828 High Street Shop",
+      "x": 254.5,
+      "z": 894.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "832 Ashford Offices",
+      "x": 265.5,
+      "z": 894.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "836 Ashford Offices",
+      "x": 254.5,
+      "z": 905.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "840 Ashford Offices",
+      "x": 265.5,
+      "z": 905.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "844 Ashford Apartments",
+      "x": 294.5,
+      "z": 694.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "846 Ashford Offices",
+      "x": 305.5,
+      "z": 694.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "850 Ashford Apartments",
+      "x": 294.5,
+      "z": 705.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "854 High Street Shop",
+      "x": 305.5,
+      "z": 705.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "856 High Street Shop",
+      "x": 294.5,
+      "z": 734.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "860 Ashford Apartments",
+      "x": 305.5,
+      "z": 734.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "864 Ashford Apartments",
+      "x": 294.5,
+      "z": 745.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "866 Ashford Offices",
+      "x": 305.5,
+      "z": 745.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "868 Ashford Offices",
+      "x": 294.5,
+      "z": 854.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "870 Ashford Offices",
+      "x": 305.5,
+      "z": 854.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "874 Ashford Apartments",
+      "x": 294.5,
+      "z": 865.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "876 Ashford Apartments",
+      "x": 305.5,
+      "z": 865.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "880 Ashford Apartments",
+      "x": 345.5,
+      "z": 694.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "884 High Street Shop",
+      "x": 334.5,
+      "z": 705.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "888 Ashford Offices",
+      "x": 345.5,
+      "z": 705.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "892 Ashford Apartments",
+      "x": 334.5,
+      "z": 814.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "894 Ashford Offices",
+      "x": 345.5,
+      "z": 814.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "896 High Street Shop",
+      "x": 334.5,
+      "z": 825.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "898 Ashford Offices",
+      "x": 334.5,
+      "z": 894.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "902 Ashford Apartments",
+      "x": 345.5,
+      "z": 894.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "904 Ashford Offices",
+      "x": 334.5,
+      "z": 905.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "908 Ashford Apartments",
+      "x": 345.5,
+      "z": 905.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "912 Ashford Offices",
+      "x": 374.5,
+      "z": 694.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "916 Ashford Offices",
+      "x": 385.5,
+      "z": 694.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "920 Ashford Apartments",
+      "x": 374.5,
+      "z": 705.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "924 High Street Shop",
+      "x": 385.5,
+      "z": 705.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "926 Ashford Offices",
+      "x": 374.5,
+      "z": 814.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "930 Ashford Offices",
+      "x": 374.5,
+      "z": 825.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "932 Ashford Offices",
+      "x": 385.5,
+      "z": 825.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "934 High Street Shop",
+      "x": 374.5,
+      "z": 894.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "936 High Street Shop",
+      "x": 385.5,
+      "z": 894.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "940 High Street Shop",
+      "x": 374.5,
+      "z": 905.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "942 Ashford Apartments",
+      "x": 385.5,
+      "z": 905.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "944 High Street Shop",
+      "x": 414.5,
+      "z": 774.5,
+      "kind": "shop",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "948 Ashford Offices",
+      "x": 425.5,
+      "z": 774.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "952 Ashford Offices",
+      "x": 414.5,
+      "z": 785.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "956 Ashford Apartments",
+      "x": 425.5,
+      "z": 785.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "960 Ashford Offices",
+      "x": 414.5,
+      "z": 854.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "964 Ashford Offices",
+      "x": 414.5,
+      "z": 865.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "966 Ashford Offices",
+      "x": 425.5,
+      "z": 865.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "968 Ashford Apartments",
+      "x": 414.5,
+      "z": 894.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "972 Ashford Apartments",
+      "x": 425.5,
+      "z": 894.5,
+      "kind": "apartment",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "976 Ashford Offices",
+      "x": 414.5,
+      "z": 905.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "978 Ashford Offices",
+      "x": 425.5,
+      "z": 905.5,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ashford Fire Station",
+      "x": -160,
+      "z": -200,
+      "kind": "fire_station",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Government Offices",
+      "x": 300,
+      "z": 900,
+      "kind": "government",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Capital Supermarket",
+      "x": 340,
+      "z": 740,
+      "kind": "supermarket",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Capital Clinic",
+      "x": 380,
+      "z": 740,
+      "kind": "clinic",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Community Market",
+      "x": 340,
+      "z": 860,
+      "kind": "market",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Community Centre",
+      "x": 380,
+      "z": 860,
+      "kind": "community_centre",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Command HQ",
+      "x": 1300,
+      "z": 72,
+      "kind": "base",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Barracks",
+      "x": 1360,
+      "z": 72,
+      "kind": "dormitory",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Mess hall",
+      "x": 1415,
+      "z": 72,
+      "kind": "restaurant",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Highcliff Manor",
+      "x": -590,
+      "z": 443,
+      "kind": "mansion",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Villa Serena",
+      "x": -623,
+      "z": 410,
+      "kind": "mansion",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "The Glass House",
+      "x": -590,
+      "z": 377,
+      "kind": "mansion",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Oakridge Estate",
+      "x": -557,
+      "z": 410,
+      "kind": "mansion",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "The Reserve No. 1 \u00c2\u00b7 Bel Vista",
+      "x": 1118,
+      "z": 226,
+      "kind": "mansion",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "The Reserve No. 2 \u00c2\u00b7 Villa Aurelia",
+      "x": 1118,
+      "z": 386,
+      "kind": "mansion",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "The Reserve No. 3 \u00c2\u00b7 The Glass Pavilion",
+      "x": 1118,
+      "z": 546,
+      "kind": "mansion",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "The Reserve No. 4 \u00c2\u00b7 Kingsmere House",
+      "x": 1118,
+      "z": 706,
+      "kind": "mansion",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "PRESIDENTIAL RESIDENCE",
+      "x": 500,
+      "z": 880,
+      "kind": "government",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Northhaven FIRE STATION",
+      "x": 1060,
+      "z": -300,
+      "kind": "fire",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Northhaven CITY HALL",
+      "x": 1140,
+      "z": -300,
+      "kind": "government",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Northhaven SUPERMARKET",
+      "x": 980,
+      "z": -260,
+      "kind": "market",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Northhaven POST OFFICE",
+      "x": 1020,
+      "z": -260,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Northhaven LIBRARY",
+      "x": 1060,
+      "z": -260,
+      "kind": "library",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Northhaven COMMUNITY CENTRE",
+      "x": 1100,
+      "z": -260,
+      "kind": "community",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Northhaven WATER AND POWER OFFICE",
+      "x": 1140,
+      "z": -260,
+      "kind": "utility",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Northhaven HEALTH CENTRE",
+      "x": 1180,
+      "z": -260,
+      "kind": "clinic",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Northhaven MARKET",
+      "x": 980,
+      "z": -220,
+      "kind": "market",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Frontier Building 1",
+      "x": -200,
+      "z": -567,
+      "kind": "frontier-office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Frontier Building 2",
+      "x": -295,
+      "z": -472,
+      "kind": "frontier-office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Frontier Building 3",
+      "x": -105,
+      "z": -472,
+      "kind": "frontier-office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Frontier Building 4",
+      "x": -295,
+      "z": -560,
+      "kind": "frontier-office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Frontier Building 5",
+      "x": -105,
+      "z": -555,
+      "kind": "frontier-office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Frontier Building 6",
+      "x": -37,
+      "z": -478,
+      "kind": "frontier-office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "7 Frontier Lane",
+      "x": 75,
+      "z": -458,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "8 Frontier Lane",
+      "x": 88,
+      "z": -458,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "9 Frontier Lane",
+      "x": 101,
+      "z": -458,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "10 Frontier Lane",
+      "x": 140,
+      "z": -458,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "11 Frontier Lane",
+      "x": 153,
+      "z": -458,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "12 Frontier Lane",
+      "x": 166,
+      "z": -458,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "13 Frontier Lane",
+      "x": 179,
+      "z": -458,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "14 Frontier Lane",
+      "x": 192,
+      "z": -458,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "15 Frontier Lane",
+      "x": 205,
+      "z": -458,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "16 Frontier Lane",
+      "x": 218,
+      "z": -458,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "17 Frontier Lane",
+      "x": 244,
+      "z": -458,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "18 Frontier Lane",
+      "x": 257,
+      "z": -458,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "19 Frontier Lane",
+      "x": 270,
+      "z": -458,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "20 Frontier Lane",
+      "x": 283,
+      "z": -458,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "21 Frontier Lane",
+      "x": 296,
+      "z": -458,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "22 Frontier Lane",
+      "x": 309,
+      "z": -458,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "23 Frontier Lane",
+      "x": 322,
+      "z": -458,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "24 Frontier Lane",
+      "x": 361,
+      "z": -458,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "25 Frontier Lane",
+      "x": 374,
+      "z": -458,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "26 Frontier Lane",
+      "x": 387,
+      "z": -458,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "27 Frontier Lane",
+      "x": 75,
+      "z": -505,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "28 Frontier Lane",
+      "x": 88,
+      "z": -505,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "29 Frontier Lane",
+      "x": 101,
+      "z": -505,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "30 Frontier Lane",
+      "x": 140,
+      "z": -505,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "31 Frontier Lane",
+      "x": 153,
+      "z": -505,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "32 Frontier Lane",
+      "x": 166,
+      "z": -505,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "33 Frontier Lane",
+      "x": 179,
+      "z": -505,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "34 Frontier Lane",
+      "x": 192,
+      "z": -505,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "35 Frontier Lane",
+      "x": 205,
+      "z": -505,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "36 Frontier Lane",
+      "x": 218,
+      "z": -505,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "37 Frontier Lane",
+      "x": 244,
+      "z": -505,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "38 Frontier Lane",
+      "x": 257,
+      "z": -505,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "39 Frontier Lane",
+      "x": 270,
+      "z": -505,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "40 Frontier Lane",
+      "x": 283,
+      "z": -505,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "41 Frontier Lane",
+      "x": 296,
+      "z": -505,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "42 Frontier Lane",
+      "x": 309,
+      "z": -505,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "43 Frontier Lane",
+      "x": 322,
+      "z": -505,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "44 Frontier Lane",
+      "x": 361,
+      "z": -505,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "45 Frontier Lane",
+      "x": 374,
+      "z": -505,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "46 Frontier Lane",
+      "x": 387,
+      "z": -505,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "47 Frontier Lane",
+      "x": 75,
+      "z": -535,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "48 Frontier Lane",
+      "x": 88,
+      "z": -535,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "49 Frontier Lane",
+      "x": 101,
+      "z": -535,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "50 Frontier Lane",
+      "x": 140,
+      "z": -535,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "51 Frontier Lane",
+      "x": 153,
+      "z": -535,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "52 Frontier Lane",
+      "x": 166,
+      "z": -535,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "53 Frontier Lane",
+      "x": 179,
+      "z": -535,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "54 Frontier Lane",
+      "x": 192,
+      "z": -535,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "55 Frontier Lane",
+      "x": 205,
+      "z": -535,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "56 Frontier Lane",
+      "x": 218,
+      "z": -535,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "57 Frontier Lane",
+      "x": 244,
+      "z": -535,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "58 Frontier Lane",
+      "x": 257,
+      "z": -535,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "59 Frontier Lane",
+      "x": 270,
+      "z": -535,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "60 Frontier Lane",
+      "x": 283,
+      "z": -535,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "61 Frontier Lane",
+      "x": 296,
+      "z": -535,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "62 Frontier Lane",
+      "x": 309,
+      "z": -535,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "63 Frontier Lane",
+      "x": 322,
+      "z": -535,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "64 Frontier Lane",
+      "x": 361,
+      "z": -535,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "65 Frontier Lane",
+      "x": 374,
+      "z": -535,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "66 Frontier Lane",
+      "x": 387,
+      "z": -535,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "67 Frontier Lane",
+      "x": 75,
+      "z": -585,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "68 Frontier Lane",
+      "x": 88,
+      "z": -585,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "69 Frontier Lane",
+      "x": 101,
+      "z": -585,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "70 Frontier Lane",
+      "x": 140,
+      "z": -585,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "71 Frontier Lane",
+      "x": 153,
+      "z": -585,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "72 Frontier Lane",
+      "x": 166,
+      "z": -585,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "73 Frontier Lane",
+      "x": 179,
+      "z": -585,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "74 Frontier Lane",
+      "x": 192,
+      "z": -585,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "75 Frontier Lane",
+      "x": 205,
+      "z": -585,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "76 Frontier Lane",
+      "x": 218,
+      "z": -585,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "77 Frontier Lane",
+      "x": 244,
+      "z": -585,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "78 Frontier Lane",
+      "x": 257,
+      "z": -585,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "79 Frontier Lane",
+      "x": 270,
+      "z": -585,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "80 Frontier Lane",
+      "x": 283,
+      "z": -585,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "81 Frontier Lane",
+      "x": 296,
+      "z": -585,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "82 Frontier Lane",
+      "x": 75,
+      "z": -615,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "83 Frontier Lane",
+      "x": 88,
+      "z": -615,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "84 Frontier Lane",
+      "x": 101,
+      "z": -615,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "85 Frontier Lane",
+      "x": 140,
+      "z": -615,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "86 Frontier Lane",
+      "x": 153,
+      "z": -615,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "87 Frontier Lane",
+      "x": 166,
+      "z": -615,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "88 Frontier Lane",
+      "x": 179,
+      "z": -615,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "89 Frontier Lane",
+      "x": 192,
+      "z": -615,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "90 Frontier Lane",
+      "x": 205,
+      "z": -615,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "91 Frontier Lane",
+      "x": 218,
+      "z": -615,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "92 Frontier Lane",
+      "x": 244,
+      "z": -615,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "93 Frontier Lane",
+      "x": 257,
+      "z": -615,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "94 Frontier Lane",
+      "x": 270,
+      "z": -615,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "95 Frontier Lane",
+      "x": 283,
+      "z": -615,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "96 Frontier Lane",
+      "x": 296,
+      "z": -615,
+      "kind": "house",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Frontier Building 97",
+      "x": 40,
+      "z": -470,
+      "kind": "frontier-office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Frontier Building 98",
+      "x": 75,
+      "z": -470,
+      "kind": "frontier-office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Frontier Building 99",
+      "x": 285,
+      "z": -470,
+      "kind": "frontier-office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Frontier Building 100",
+      "x": 608,
+      "z": -495,
+      "kind": "frontier-office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Frontier Building 101",
+      "x": 505,
+      "z": -530,
+      "kind": "frontier-office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Frontier Building 102",
+      "x": 533,
+      "z": -530,
+      "kind": "frontier-office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Frontier Building 103",
+      "x": 561,
+      "z": -530,
+      "kind": "frontier-office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Frontier Building 104",
+      "x": 589,
+      "z": -530,
+      "kind": "frontier-office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Frontier Building 105",
+      "x": -860,
+      "z": -520,
+      "kind": "frontier-office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ashford Aquatics Changing Rooms",
+      "x": 620,
+      "z": -814,
+      "kind": "community_centre",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Pixel Palace Arcade",
+      "x": 330,
+      "z": -730,
+      "kind": "arcade",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Nexus Cyber Systems",
+      "x": -20,
+      "z": 1068,
+      "kind": "cyber",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Helix Robotics",
+      "x": 100,
+      "z": 1068,
+      "kind": "cyber",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Quantum Data Centre",
+      "x": 220,
+      "z": 1068,
+      "kind": "cyber",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ashford Crown Court",
+      "x": 340,
+      "z": 1068,
+      "kind": "court",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Northwind Logistics",
+      "x": 460,
+      "z": 1068,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Pixel Palace Arcade",
+      "x": -20,
+      "z": 1132,
+      "kind": "arcade",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Orbit Media",
+      "x": 100,
+      "z": 1132,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "The Ashford Times",
+      "x": 220,
+      "z": 1132,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Greenleaf Insurance",
+      "x": 340,
+      "z": 1132,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Sterling & Co Solicitors",
+      "x": 460,
+      "z": 1132,
+      "kind": "office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Aquila Aerospace",
+      "x": 580,
+      "z": 1132,
+      "kind": "cyber",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "The Grand Ashford Hotel",
+      "x": 220,
+      "z": 1200,
+      "kind": "hotel",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Skyline Suites",
+      "x": 520,
+      "z": 1200,
+      "kind": "hotel",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "The Boulevard Inn",
+      "x": 820,
+      "z": 1200,
+      "kind": "hotel",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ashford Community Hall",
+      "x": -60,
+      "z": -180,
+      "kind": "community_hall",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Riverside Community Centre",
+      "x": -140,
+      "z": 820,
+      "kind": "community_hall",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Capital Civic Hall",
+      "x": 380,
+      "z": 648,
+      "kind": "community_hall",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Golden Palace Casino",
+      "x": -150,
+      "z": 1068,
+      "kind": "casino",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Lucky Seven Casino",
+      "x": -150,
+      "z": 1132,
+      "kind": "casino",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Neon Nights Arcade",
+      "x": -270,
+      "z": 1132,
+      "kind": "arcade",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Retro Rumble Arcade",
+      "x": -270,
+      "z": 1068,
+      "kind": "arcade",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "St Mary's Church",
+      "x": -335,
+      "z": 1062,
+      "kind": "church",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "The Rusty Anchor",
+      "x": 700,
+      "z": 1068,
+      "kind": "pub",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Club Neon",
+      "x": 820,
+      "z": 1068,
+      "kind": "nightclub",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Bella Vista",
+      "x": 940,
+      "z": 1068,
+      "kind": "restaurant",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "The Crown & Lantern",
+      "x": 700,
+      "z": 1132,
+      "kind": "pub",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Velvet Lounge",
+      "x": 820,
+      "z": 1132,
+      "kind": "bar",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Golden Dragon",
+      "x": 940,
+      "z": 1132,
+      "kind": "restaurant",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Starlight Cinema",
+      "x": 543,
+      "z": -680,
+      "kind": "cinema",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Westhaven Local \u00c2\u00b7 Eastside",
+      "x": 367,
+      "z": 14,
+      "kind": "supermarket",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Westhaven Local \u00c2\u00b7 Northfield",
+      "x": -194,
+      "z": -459,
+      "kind": "supermarket",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Westhaven Local \u00c2\u00b7 Crossroads",
+      "x": 370,
+      "z": 522,
+      "kind": "supermarket",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ashford News & Grocer",
+      "x": -23,
+      "z": -366,
+      "kind": "convenience",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Pixel Palace Express",
+      "x": 259,
+      "z": -22,
+      "kind": "arcade",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Pixel Palace Northfield",
+      "x": -326,
+      "z": -459,
+      "kind": "arcade",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Pixel Palace Crossroads",
+      "x": 546,
+      "z": 370,
+      "kind": "arcade",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "St Mary's Church",
+      "x": 142,
+      "z": -421,
+      "kind": "church",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Riverside Baptist Church",
+      "x": 426,
+      "z": 370,
+      "kind": "church",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Westhaven Central Mosque",
+      "x": 463,
+      "z": 14,
+      "kind": "mosque",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Northfield Masjid",
+      "x": -122,
+      "z": -421,
+      "kind": "mosque",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Brew & Bean Caf\u00c3\u00a9",
+      "x": 202,
+      "z": -421,
+      "kind": "cafe",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Westhaven Pharmacy",
+      "x": 607,
+      "z": -22,
+      "kind": "pharmacy",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Nexus Cyber Systems \u00c2\u00b7 North Office",
+      "x": 674,
+      "z": -63,
+      "kind": "cyber_office",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Westhaven Job Centre",
+      "x": 319,
+      "z": -22,
+      "kind": "job_centre",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Ashford Polytechnic",
+      "x": 82,
+      "z": -421,
+      "kind": "university",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "University of Westhaven",
+      "x": 725,
+      "z": -246,
+      "kind": "university",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "University Library",
+      "x": 682,
+      "z": -190,
+      "kind": "library",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Faculty of Science and Engineering",
+      "x": 768,
+      "z": -190,
+      "kind": "university",
+      "status": "Pending Unity review"
+    },
+    {
+      "name": "Yabatan Church",
+      "x": -1508.0,
+      "z": -1349.0,
+      "kind": "church",
+      "status": "Pending Unity review"
+    }
+  ]
+}
