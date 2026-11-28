@@ -1,3 +1,4 @@
+import { SPACE_CENTRE } from './space-centre.js';
 // THE SKY'S BODIES: the sun with its glow, the moon with its craters and its real phase, the stars and the Milky Way
 // at night, the planets you can see with the naked eye, and in space the Moon, Mars, Jupiter and Saturn as worlds.
 // - The moon's phase is tonight's real one (worked out from the date, like the seasons): its place in the sky lags
@@ -82,7 +83,7 @@ export function createSkyBodies({ THREE, scene, makeTex }) {
   const space = new THREE.Group(); space.visible = false; root.add(space);
   const bandsTex = (cols, n, spot) => makeTex(512, 256, g => { for (let y = 0; y < 256; y++) { const t = y / 256, k = Math.floor((Math.sin(t * n * 3.1 + Math.sin(t * 9) * 1.5) * 0.5 + 0.5) * (cols.length - 1)); g.fillStyle = cols[k]; g.fillRect(0, y, 512, 1); } if (spot) { g.fillStyle = 'rgba(190,90,60,.7)'; g.beginPath(); g.ellipse(330, 165, 28, 14, 0, 0, 7); g.fill(); } });   // (only Jupiter has the Great Red Spot)
   const marsTex = makeTex(512, 256, g => { g.fillStyle = '#b5563a'; g.fillRect(0, 0, 512, 256); for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(${90 + rng() * 60},${30 + rng() * 25},20,${0.15 + rng() * 0.25})`; g.beginPath(); g.ellipse(rng() * 512, 30 + rng() * 196, 6 + rng() * 40, 4 + rng() * 18, rng() * 3, 0, 7); g.fill(); } g.fillStyle = '#f2ebe4'; g.fillRect(0, 0, 512, 12); g.fillRect(0, 246, 512, 10); });
-  const C = new THREE.Vector3(595, 1200, 710); space.position.copy(C);   // (the middle of the mission platforms)
+  const C = new THREE.Vector3(595 + SPACE_CENTRE.x - 420, 1200, 710 + SPACE_CENTRE.z - 720); space.position.copy(C);   // (the middle of the mission platforms, which move with the space centre)
   const world = (r, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 48, 32), mat); m.position.set(x - C.x, y - C.y, z - C.z); space.add(m); return m; };
   const lit = map => new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 0, fog: false });
   // (around the mission platforms at x 420-770, y 1200, z 710, and all within the camera's reach out there)
