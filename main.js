@@ -8803,7 +8803,7 @@ controlTarget:()=>enemies.find(e=>e.alive&&e.kind==='monster'&&!e.superArmor&&di
 controlUpdate(e,dt){const target=enemies.filter(t=>t!==e&&t.alive&&t.kind==='monster').sort((a,b)=>distXZ(a.root.position,e.root.position)-distXZ(b.root.position,e.root.position))[0];if(!target)return;walkTowards(e,target.root.position,3,dt);animateHumanoid(e.h,null,true,false,true,dt);e.controlAttackCd=Math.max(0,(e.controlAttackCd||0)-dt);if(distXZ(e.root.position,target.root.position)<3&&!e.controlAttackCd){applyHit(target,{dmg:25,from:e.root.position.clone(),kb:2,up:0,stun:.3});e.controlAttackCd=1;}}
 });
 specialUnlocked=false;buildHotbar();
-cityServices=buildCityServices({openVehicleShop:(title,place)=>openVehicleShop(title,CAR_CATS,place),colliders,destinations:townPlaces.destinations,upgradeCar:v=>detailVehicle(v,'luxury'),firstPerson:()=>cameraView==='first',scene,box,makeTex,makePerson:makeHumanoid,makeVehicle,groundY,interactables,toast,
+cityServices=buildCityServices({roadRoute:(a,b)=>roadRouter(a,b),openVehicleShop:(title,place)=>openVehicleShop(title,CAR_CATS,place),colliders,destinations:townPlaces.destinations,upgradeCar:v=>detailVehicle(v,'luxury'),firstPerson:()=>cameraView==='first',scene,box,makeTex,makePerson:makeHumanoid,makeVehicle,groundY,interactables,toast,
 canBoard:()=>!navy?.rider&&!intercityRail?.rider&&!adventureServices?.parachuting&&!cityServices?.rider&&!inCar&&!sitting&&!riding&&!dungeon&&!action&&!transport?.rider&&!metro?.rider&&!spaceCentre?.rider,
 pay(price,what){return payFare(price,what||'Payment',true);},
 board(){action=null;vy=0;pvel.set(0,0,0);},carry:p=>player.position.copy(p),leave(p){player.position.copy(p);player.position.y=groundY(p.x,p.z,p.y);collide(player.position,.4);vy=0;},
@@ -9055,7 +9055,7 @@ phone=createPhone({contacts:()=>phoneContacts(),sendMessage:(c,text)=>phoneSend(
   savings:()=>society?.state?.money?.player?.savings||0,takeSavings:n=>{const M=society?.state?.money?.player;if(!M)return 0;const t=Math.max(0,Math.min(M.savings||0,n));M.savings=(M.savings||0)-t;return Math.round(t);},
   reportFraud:c=>society?.justice?.charge(c,'fraud',{witnesses:[{reliability:.9,why:'the phone security log'}]}),waypoint:d=>setWaypoint(d),
   mapView:(view,out,done)=>{lensJob=covered=>{const ok=phoneMapShot(view,out,covered);done?.(ok);};},
-  taxis:()=>(cityServices?.taxis||[]).map(c=>({x:c.v.group.position.x,z:c.v.group.position.z,yaw:c.v.group.rotation.y,city:c.city?.name||'',mine:!!c.called,arrived:!!c.arrived,free:!c.v.stolen&&!c.v.disabled&&!c.riderNPC&&!c.called,eta:c.route?Math.round(c.route.slice(c.index||0).reduce((d,p,i,a)=>d+(i?p.distanceTo(a[i-1]):p.distanceTo(c.v.group.position)),0)/9):0})),
+  taxis:()=>(cityServices?.taxis||[]).map(c=>({x:c.v.group.position.x,z:c.v.group.position.z,yaw:c.v.group.rotation.y,city:c.city?.name||'',mine:!!c.called,arrived:!!c.arrived,free:!c.v.stolen&&!c.v.disabled&&!c.riderNPC&&!c.called,eta:cityServices.eta?.(c)||0})),
   playerXZ:()=>({x:player.position.x,z:player.position.z,yaw:inCar&&driving?driving.group.rotation.y:player.rotation.y}),
   lensLive:(o,out,fps=30)=>{if(!o){lensLive=null;return;}let last=0;lensLive=covered=>{const t=performance.now();if(t-last<1000/fps-4)return;last=t;phoneLensShot(o,out,covered);};},gameCanvas:()=>renderer.domElement,openTV:()=>movieTv?.show(),
   lens:(o,out,now)=>{if(now)return phoneLensShot(o,out);const opts={...o};lensJob=covered=>phoneLensShot(opts,out,covered);return true;},  snap:()=>{try{renderer.render(scene,camera);const src=renderer.domElement,c=document.createElement('canvas'),w=640,h=Math.round(640*src.height/src.width);c.width=w;c.height=h;c.getContext('2d').drawImage(src,0,0,w,h);return c.toDataURL('image/jpeg',0.82);}catch{return null;}},
@@ -9307,7 +9307,7 @@ const roadGrid = new Map(), ROAD_CELL = 20;
         const minX = Math.min(a.x, b.x, c.x), maxX = Math.max(a.x, b.x, c.x), minZ = Math.min(a.z, b.z, c.z), maxZ = Math.max(a.z, b.z, c.z), area = Math.abs((b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z)) / 2;
         if (Math.max(maxX - minX, maxZ - minZ) < 6 || (maxX - minX) * (maxZ - minZ) > area * 2.2) continue;   // axis-aligned stretches only (a slanted one's box would cover the land beside it)
         const key0 = [minX, maxX, minZ, maxZ].map(v => Math.round(v * 10)).join(); if (mergedSeen.has(key0)) continue; mergedSeen.add(key0);   // (a face's two triangles give the same box)
-        const rect = { minX: minX - 0.5, maxX: maxX + 0.5, minZ: minZ - 0.5, maxZ: maxZ + 0.5 };
+        const rect = { minX: minX - 0.5, maxX: maxX + 0.5, minZ: minZ - 0.5, maxZ: maxZ + 0.5, top: a.y };
         for (let i = Math.floor(rect.minX / ROAD_CELL); i <= Math.floor(rect.maxX / ROAD_CELL); i++) for (let k = Math.floor(rect.minZ / ROAD_CELL); k <= Math.floor(rect.maxZ / ROAD_CELL); k++) { const key = i * 100003 + k; let l = roadGrid.get(key); if (!l) roadGrid.set(key, l = []); if (!l.includes(rect)) l.push(rect); }
       }
       return;
@@ -9317,7 +9317,7 @@ const roadGrid = new Map(), ROAD_CELL = 20;
     if (!g.boundingBox) g.computeBoundingBox(); const bb = g.boundingBox.clone().applyMatrix4(o.matrixWorld);
     if (bb.max.y > 0.35 || bb.min.y < -0.4 || bb.max.y - bb.min.y > 0.3) return;
     const w = bb.max.x - bb.min.x, d = bb.max.z - bb.min.z; if (Math.max(w, d) < 6 || w * d > 200000 || (m.map && lum > 0.2)) return;
-    const rect = { minX: bb.min.x - 0.5, maxX: bb.max.x + 0.5, minZ: bb.min.z - 0.5, maxZ: bb.max.z + 0.5 };
+    const rect = { minX: bb.min.x - 0.5, maxX: bb.max.x + 0.5, minZ: bb.min.z - 0.5, maxZ: bb.max.z + 0.5, top: bb.max.y };
     for (let i = Math.floor(rect.minX / ROAD_CELL); i <= Math.floor(rect.maxX / ROAD_CELL); i++) for (let k = Math.floor(rect.minZ / ROAD_CELL); k <= Math.floor(rect.maxZ / ROAD_CELL); k++) { const key = i * 100003 + k; let l = roadGrid.get(key); if (!l) roadGrid.set(key, l = []); l.push(rect); }
   });
 }
@@ -9334,10 +9334,71 @@ const roamTraffic = createRoamingTraffic({ rects: roadRectList, makeVehicle, veh
   count: () => ({ low: 18, medium: 32, high: 45, ultra: 60 }[gfxQuality] ?? 32) * optimiser.crowd,
   player: () => (inCar && driving ? driving.group.position : player.position),
   obstacles: () => OBST });
+// ROUTES ON THE ROADS (taxis): the shortest way along real road surface, found with A* on a 5 m grid over the map
+// (a cell is road if isRoadAt says so: the town's streets, every road strip, the hill roads and the country links), so
+// it works for every road in the country however they join. The path is then straightened (long straight runs, kept
+// on the road) and moved into the right-hand lane where the road is wide enough. It finishes at the kerb nearest where
+// you're going. Null if there's no road way at all (the caller falls back to driving straight).
+const roadRouter = (() => {
+  const C = 5, LANE = 2.2;
+  const roadPt = (x, z) => isRoadAt(x, z) || isRoadAt(x + 1.5, z) || isRoadAt(x - 1.5, z) || isRoadAt(x, z + 1.5) || isRoadAt(x, z - 1.5);
+  function snap(p) {   // the nearest road cell, searching outwards up to 150 m
+    const ci = Math.round(p.x / C), ck = Math.round(p.z / C);
+    for (let r = 0; r <= 30; r++) { let best = null, bd = 1e9;
+      for (let i = -r; i <= r; i++) for (let k = -r; k <= r; k++) { if (Math.max(Math.abs(i), Math.abs(k)) !== r) continue; const x = (ci + i) * C, z = (ck + k) * C; if (roadPt(x, z)) { const d = Math.hypot(x - p.x, z - p.z); if (d < bd) { bd = d; best = [ci + i, ck + k]; } } }
+      if (best) return best; }
+    return null;
+  }
+  // a straight line that stays on the road the whole way (checked every 2 m, strictly: no cutting across a corner)
+  const clear = (a, b) => { const L = a.distanceTo(b); if (L < 0.01) return true; for (let t = 0; t <= L; t += 2) if (!isRoadAt(a.x + (b.x - a.x) * t / L, a.z + (b.z - a.z) * t / L)) return false; return isRoadAt(b.x, b.z); };
+  function route(start, target) {
+    try {
+      const a = snap(start), b = snap(target); if (!a || !b) return null;
+      const M = 70, i0 = Math.min(a[0], b[0]) - M, k0 = Math.min(a[1], b[1]) - M, W = Math.max(a[0], b[0]) + M - i0 + 1, H = Math.max(a[1], b[1]) + M - k0 + 1;
+      if (W * H > 1.2e6) return null;
+      const N = W * H, g = new Float32Array(N).fill(Infinity), from = new Int32Array(N).fill(-1), st = new Uint8Array(N);   // st: 0 unknown, 1 road, 2 not road, 3 done
+      const id = (i, k) => (k - k0) * W + (i - i0), edge = new Uint8Array(N), road = n => { if (!st[n]) { const x = (n % W + i0) * C, z = (Math.floor(n / W) + k0) * C; if (isRoadAt(x, z)) st[n] = 1; else if (roadPt(x, z)) { st[n] = 1; edge[n] = 1; } else st[n] = 2; } return st[n] !== 2; };   // (edge: only just on the road; avoided where there's a better way)
+      const s0 = id(a[0], a[1]), goal = id(b[0], b[1]), bi = b[0], bk = b[1];
+      const hq = [], f = new Float32Array(N), push = n => { hq.push(n); let c = hq.length - 1; while (c) { const p = (c - 1) >> 1; if (f[hq[p]] <= f[n]) break; hq[c] = hq[p]; c = p; } hq[c] = n; },
+        pop = () => { const top = hq[0], last = hq.pop(); if (hq.length) { let c = 0; for (;;) { let m = c * 2 + 1; if (m >= hq.length) break; if (m + 1 < hq.length && f[hq[m + 1]] < f[hq[m]]) m++; if (f[hq[m]] >= f[last]) break; hq[c] = hq[m]; c = m; } hq[c] = last; } return top; };
+      const hf = (i, k) => { const dx = Math.abs(i - bi), dz = Math.abs(k - bk); return Math.max(dx, dz) + 0.414 * Math.min(dx, dz); };
+      g[s0] = 0; f[s0] = hf(a[0], a[1]); push(s0); st[s0] = 1;
+      let found = false, guard = 0, closest = s0, ch = Infinity;   // (if there's no road all the way: get as near as the roads go)
+      while (hq.length && guard++ < 400000) {
+        const n = pop(); if (st[n] === 3) continue; if (n === goal) { found = true; break; } st[n] = 3;
+        const ci = n % W + i0, ck = Math.floor(n / W) + k0; { const hh = hf(ci, ck); if (hh < ch) { ch = hh; closest = n; } }
+        for (let di = -1; di <= 1; di++) for (let dk = -1; dk <= 1; dk++) { if (!di && !dk) continue; const ni = ci + di, nk = ck + dk; if (ni < i0 || nk < k0 || ni >= i0 + W || nk >= k0 + H) continue;
+          const m = id(ni, nk); if (st[m] === 3 || !road(m)) continue; if (di && dk && (!road(id(ci + di, ck)) || !road(id(ci, ck + dk)))) continue;   // (no cutting corners off the road)
+          const ng = g[n] + (di && dk ? 1.414 : 1) * (edge[m] ? 4 : 1); if (ng < g[m]) { g[m] = ng; from[m] = n; f[m] = ng + hf(ni, nk); push(m); } }
+      }
+      if (!found && closest === s0) return null;
+      const end = found ? goal : closest;
+      const cells = []; for (let n = end; n >= 0; n = from[n]) { cells.push(new THREE.Vector3((n % W + i0) * C, 0, (Math.floor(n / W) + k0) * C)); if (n === s0) break; }
+      cells.reverse();
+      // straighten: from each corner, go as far as a straight line stays on the road
+      const pts = [cells[0]];
+      for (let s = 0; s < cells.length - 1;) { let e = s + 1; for (let t = Math.min(cells.length - 1, s + 120); t > s + 1; t--) if (clear(cells[s], cells[t])) { e = t; break; } pts.push(cells[e]); s = e; }
+      // the right-hand lane, where the road's wide enough for it
+      const out = [];
+      for (let q = 0; q < pts.length - 1; q++) { const A = pts[q], B = pts[q + 1], L = A.distanceTo(B); if (L < 0.5) continue; const dx = (B.x - A.x) / L, dz = (B.z - A.z) / L, rx = dz * LANE, rz = -dx * LANE;
+        const A2 = new THREE.Vector3(A.x + rx, 0, A.z + rz), B2 = new THREE.Vector3(B.x + rx, 0, B.z + rz), mid = A2.clone().lerp(B2, 0.5);
+        void mid; if (L > 12 && clear(A2, B2)) out.push(A2, B2); else out.push(A.clone(), B.clone()); }
+      if (!out.length) out.push(cells[cells.length - 1].clone());
+      if (!found) out.push(new THREE.Vector3(target.x, 0, target.z));   // (the last bit, where no road goes)
+      return out;   // (the last point is the road nearest where you're going)
+    } catch { return null; }
+  }
+  return route;
+})();
 console.log('[traffic]', roamTraffic.nodes.length, 'junctions,', roamTraffic.edges.length / 2, 'stretches of road');
 function isRoadAt(x, z) {
+  if (regionalEnvironment?.isRoad?.(x, z)) return true;   // Riverside's and the Capital's street grids
+  if (Math.abs(x - BRIDGE_X) < BRIDGE_HALF_W - 1 && z > BRIDGE_Z0 - 4 && z < BRIDGE_Z1 + 4) return true;   // the lift bridge to Riverside (its deck)
+  if (harbourBridge && Math.abs(x - harbourBridge.centerX) < 7 && z >= harbourBridge.startZ - 14 && z <= harbourBridge.endZ + 6) return true;   // the harbour bridge to the Capital (and its ramps)
   if (groundY(x, z, 0) > 0.12) {   // pavements, kerbs, floors; but the roads over the hills are roads however high they are
     if (onHillRoad(x, z)) return true;
+    // a road laid on raised ground (the Capital's streets sit 0.28 m up): its own surface is the ground here
+    { const gy = groundY(x, z, 0); for (const r of roadGrid.get(Math.floor(x / ROAD_CELL) * 100003 + Math.floor(z / ROAD_CELL)) || []) if (r.top != null && r.top > gy - 0.05 && r.top < gy + 0.15 && x > r.minX + 0.5 && x < r.maxX - 0.5 && z > r.minZ + 0.5 && z < r.maxZ - 0.5) return true; }
     if (linkGroundAt(x, z) == null) return false;
     return ROAD_LINKS.some(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
   }
