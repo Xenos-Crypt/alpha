@@ -1,3 +1,4 @@
+import { createSkyBodies } from './sky-bodies.js';
 import {createReputation} from './reputation.js';
 import { startupStage } from './startup-scheduler.js';
 import { enforcementResponse } from './enforcement-response.js';
@@ -372,6 +373,7 @@ function makeTex(w, h, draw) {
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
+const skyBodies = createSkyBodies({ THREE, scene, makeTex });   // the sun's glow, the moon and its phase, the stars, the planets (sky-bodies.js)
 function speckle(g, w, h, count, colors, size = 2) {
   for (let i = 0; i < count; i++) {
     g.fillStyle = colors[Math.floor(rand() * colors.length)];
@@ -8451,7 +8453,7 @@ const hemiDay = new THREE.Color(0xcfe6ff), hemiNight = new THREE.Color(0x8a9ad0)
 const moonColor = new THREE.Color(0xb8c8ff);
 function updateWorldLight(dt) {
   const focus = inCar ? driving.group.position : player.position;
-  const inSpace=!!spaceCentre?.inSpace;spaceStars.visible=inSpace;spaceStars.position.copy(camera.position);for(const cloud of clouds)cloud.visible=!inSpace&&!(navy?.rider?.depth>2)&&!metro?.underground&&!sewers?.underground&&!dungeon;
+  const inSpace=!!spaceCentre?.inSpace;spaceStars.visible=false;spaceStars.position.copy(camera.position);for(const cloud of clouds)cloud.visible=!inSpace&&!(navy?.rider?.depth>2)&&!metro?.underground&&!sewers?.underground&&!dungeon;
   const a = dayTime * Math.PI * 2;
   const elev = Math.sin(a);
   tintClouds(elev, weatherState === 'rain' || weatherState === 'storm');
@@ -8463,7 +8465,7 @@ function updateWorldLight(dt) {
   const moon = elev < 0;
   sun.position.copy(focus).addScaledVector(moon ? new THREE.Vector3(-sunDir.x, Math.max(0.35, -sunDir.y), -sunDir.z).normalize() : sunDir, 120);
   sun.target.position.copy(focus);
-  sun.intensity = moon ? 0.55 * clamp(-elev * 4, 0, 1) : 2.4 * day;
+  sun.intensity = moon ? 0.55 * clamp(-elev * 4, 0, 1) * skyBodies.moonLight : 2.4 * day;   // (a full moon lights the streets; a new moon hardly)
   if (moon) sun.color.copy(moonColor); else sun.color.copy(sunColorLow).lerp(sunColorHigh, day);
   hemi.intensity = 0.62 + 0.38 * clamp(elev * 2 + 0.2, 0, 1);
   renderer.toneMappingExposure = 1.1 + 0.25 * clamp(-elev * 3, 0, 1);
@@ -8487,7 +8489,8 @@ function updateWorldLight(dt) {
   sunDisc.position.copy(camera.position).addScaledVector(sunDir, perfBudget.celestialDistance());
   moonDisc.position.copy(camera.position).addScaledVector(sunDir, -perfBudget.celestialDistance());
   sunDisc.visible = elev > -0.1 && weatherState !== 'rain';
-  moonDisc.visible = elev < 0.1 && weatherState !== 'rain';
+  moonDisc.visible = false;   // (the moon is sky-bodies.js's now: craters, its real phase, its own place in the sky)
+  skyBodies.update({ camera, dayTime, sunDir, weather: weatherState, inSpace, distance: perfBudget.celestialDistance(), oldSun: sunDisc, oldMoon: moonDisc, dt });
 
   // Drift with the wind and wrap around the camera so clouds cover the whole world.
   const half = CLOUD_SPAN / 2;
