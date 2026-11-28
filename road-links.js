@@ -13,7 +13,7 @@ export const LINKS = [
   [-366, -354, -804, -767],                              // raceway <-> boulevard
   [535, 546, 25, 240],                                   // east industrial grid <-> town's east road
   [600, 610, -464, -446],                                // Lumen Heights / frontier yard <-> north road
-  [940, 952, -85, 125],                                  // far-east grid <-> airfield road
+  [940, 952, -95, 125],                                  // far-east grid <-> airfield road (from the East Road at z -98..-87)
   [1260, 1273, 114, 127],                                // the gap in the airfield road
   [954, 966, 120, 565],                                  // airfield road <-> south-east road <-> business district
   [-667, -657, 125, 262], [-667, -324, 252, 262], [-334, -324, 115, 505], [-334, -176, 115, 125],   // airport and the west road <-> town
@@ -27,7 +27,7 @@ export const HILLY = [
   { r: [954, 966, 120, 565], flats: [300] },          // the airfield road (level where The Reserve turns off)
   { r: [116, 344, -634, -626], flats: [170.5] },      // north housing grid <-> the fair road
   { r: [535, 546, 25, 240], flats: [] },              // east industrial grid <-> the town's east road
-  { r: [940, 952, -85, 125], flats: [60] },           // far-east grid <-> airfield road (level where Eastfield Lane joins)
+  { r: [940, 952, -95, 125], flats: [60] },           // far-east grid <-> airfield road (level where Eastfield Lane joins)
   { r: [-667, -324, 252, 262], flats: [] },           // airport road
   { r: [-334, -324, 115, 505], flats: [257] },        // the west road
   { r: [-466, -288, -449, -439], flats: [] },         // driving-test track <-> north road

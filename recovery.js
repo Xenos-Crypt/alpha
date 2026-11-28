@@ -7,8 +7,8 @@
 //     wreck), or get hired as a recovery driver (careers.js) and take call-outs to broken-down cars.
 import * as THREE from 'three';
 
-export const DEPOT = { x: 640, z: -112, w: 40, d: 30 };      // the yard, with its gate on the south side (the East Road)
-export const DROP = { x: 640, z: -105, r: 8 };               // the drop-off bay inside the yard
+export const DEPOT = { x: 640, z: -116, w: 40, d: 30 };      // the yard, with its gate on the south side (the East Road)
+export const DROP = { x: 640, z: -109, r: 8 };               // the drop-off bay inside the yard
 
 export const isWreck = v => !!v && !v.isTow && !v.carriedBy && !['plane', 'boat', 'bus', 'tank', 'tram', 'helicopter', 'bicycle'].includes(v.kind) && (v.crashed || v.disabled || v.exploded || (v.health ?? 100) < 35);
 
@@ -107,7 +107,7 @@ export function createRecovery(ctx) {
     for (const [fx, fz, fw, fd] of [[x, z - d / 2, w, 0.15], [x - w / 2, z, 0.15, d], [x + w / 2, z, 0.15, d], [x - w / 4 - 4, z + d / 2, w / 2 - 8, 0.15], [x + w / 4 + 4, z + d / 2, w / 2 - 8, 0.15]]) { B(yard, fw, 2.4, fd, fx, 1.2, fz, fenceMat); ctx.colliders.push({ minX: fx - fw / 2, maxX: fx + fw / 2, minZ: fz - fd / 2, maxZ: fz + fd / 2 }); }
     B(yard, 6, 3.2, 10, x - 16, 1.6, z - 6, 0xf2b707); B(yard, 6.4, 0.3, 10.4, x - 16, 3.3, z - 6, 0x333333); B(yard, 0.06, 1.2, 3, x - 12.97, 2.0, z - 6, mat(0x5a7f99, { rough: 0.2 }));
     ctx.colliders.push({ minX: x - 19, maxX: x - 13, minZ: z - 11, maxZ: z - 1 });
-    B(yard, 10, 0.06, 16, x, 0.045, z + d / 2 + 7, 0x2e3135, { rough: 0.95 });   // driveway to the East Road
+    B(yard, 10, 0.06, 4, x, 0.045, z + d / 2 + 2, 0x2e3135, { rough: 0.95 });   // driveway to the East Road
     const sg = new THREE.Mesh(new THREE.PlaneGeometry(8, 2), new THREE.MeshStandardMaterial({ map: livery })); sg.position.set(x, 3.4, z + d / 2 + 0.1); yard.add(sg); for (const s of [-1, 1]) B(yard, 0.2, 3.4, 0.2, x + s * 4, 1.7, z + d / 2 + 0.1, 0x333333);
     // drop-off bay, and a stack of crushed wrecks
     B(yard, 10, 0.02, 8, DROP.x, 0.08, DROP.z, 0xf2c14e); B(yard, 9.4, 0.025, 7.4, DROP.x, 0.085, DROP.z, 0x55595e);

@@ -127,12 +127,12 @@ export function buildPlaces(ctx) {
   const office = room('ASHFORD CONSTRUCTION', 470, -66, 30, 26, 0xc9bfa8);
   desk(470, -71, 'Take construction shift', ctx.constructionShift);
   for (let x = 461; x <= 479; x += 9) { box(3, .8, 1.8, x, .4, -61, 0x6c6458); sign('PROJECT PLANS', x, 1.7, -62, 3); }
-  slab(30, 25, 470, -101, 0x918773);
-  for (let x = 460; x <= 480; x += 5) box(3, 1.2, 2, x, .6, -103, 0xa66c49);
+  slab(30, 25, 470, -117, 0x918773);
+  for (let x = 460; x <= 480; x += 5) box(3, 1.2, 2, x, .6, -119, 0xa66c49);
   // Crane mast, jib and hook; a visible work yard rather than a generic office block.
-  wall(.7, 19, .7, 486, 9.5, -102, 0xd1a12c);
-  box(27, .65, .65, 478, 19, -102, 0xd1a12c, false);
-  box(.08, 7, .08, 466, 15.4, -102, 0x34383b, false); box(.5, .5, .5, 466, 11.7, -102, 0x333333, false);
+  wall(.7, 19, .7, 486, 9.5, -118, 0xd1a12c);
+  box(27, .65, .65, 478, 19, -118, 0xd1a12c, false);
+  box(.08, 7, .08, 466, 15.4, -118, 0x34383b, false); box(.5, .5, .5, 466, 11.7, -118, 0x333333, false);
 
   const market = room('ASHFORD SUPERMARKET', 590, -66, 42, 34, 0xe0daca);
   for (const x of [577, 585, 595, 603]) {
@@ -231,9 +231,9 @@ export function buildPlaces(ctx) {
   destinations.push({ name: 'Airport aircraft apron', x: ax - 95, z: -25 });
 
   // Keep public entrances open; fence hazardous yards and secure perimeters.
-  fencedYard('CONSTRUCTION YARD',450,490,-118,-85,470,10,2.4);
-  fencedYard('POLICE STAFF COURTYARD',389,431,-100,-83,410,8,2.8);
-  fencedYard('SUPERMARKET DELIVERIES',568,612,-105,-87,590,10,2.2);
+  fencedYard('CONSTRUCTION YARD',450,490,-134,-101,470,10,2.4);   // (the yards are across the East Road from their buildings: the road used to run through the buildings)
+  fencedYard('POLICE STAFF COURTYARD',389,431,-118,-101,410,8,2.8);
+  fencedYard('SUPERMARKET DELIVERIES',568,612,-119,-101,590,10,2.2);
   fencedYard('MALL LOADING AREA',589,661,6,29,625,12,2.2);
   fencedYard('AIRPORT PUBLIC ENTRANCE',-740,-510,-250,250,-660,16,3);
   // Landside terminal and car park are separate from the aircraft apron.
