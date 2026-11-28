@@ -6,12 +6,17 @@
 // The buttons that used to sit on the screen (map, torch, taxi, career, city hall) are apps here now.
 // Press H or tap 📱 to open the phone. Photos, installed apps, notes and posts are saved on this device.
 import { ADVERTISING_CONFIG } from './advertising-config.js';
+import { createVideoRecorder, videoStore } from './phone-video.js';
+import { createPhoneSecurity } from './phone-security.js';
 
 // every app: built in (pre) or from the store, with a price in gold (0 = free)
 export const APPS = {
   torch:    { name: 'Torch', icon: '🔦', pre: true },
   camera:   { name: 'Camera', icon: '📷', pre: true },
   gallery:  { name: 'Photos', icon: '🖼️', pre: true },
+  recorder: { name: 'Screen Recorder', icon: '⏺️', pre: true },
+  tv:       { name: 'TV', icon: '📺', pre: true },
+  laptopapp:{ name: 'Laptop', icon: '💻', pre: true },
   maps:     { name: 'Maps', icon: '🗺️', pre: true },
   messages: { name: 'Messages', icon: '💬', pre: true },
   taxi:     { name: 'Taxi', icon: '🚕', pre: true },
@@ -28,8 +33,9 @@ export const APPS = {
   notes:    { name: 'Notes', icon: '📝', price: 0, about: 'Write things down.' },
   calc:     { name: 'Calculator', icon: '🧮', price: 0, about: 'Add up your gold.' },
   clock:    { name: 'Clock', icon: '⏰', price: 0, about: 'The time in Anthos and a stopwatch.' },
-  bank:     { name: 'Bank', icon: '🏦', price: 5, about: 'Check your money without going to a branch.' },
+  bank:     { name: 'Bank', icon: '🏦', pre: true, about: 'Your money: the cash on you and what\'s in the bank.' },
   quests:   { name: 'Quest Log', icon: '📜', price: 10, about: 'Your System quests, on your phone.' },
+  security: { name: 'Security', icon: '🛡️', price: 40, about: 'Stops hackers getting into your phone and your bank, shows who tried, and lets you scout them and report them to the police.' },
   fitness:  { name: 'Fit Tracker', icon: '🏃', price: 15, about: 'Steps, distance and training today.' },
   laptop:   { name: 'Cryptic Book (laptop)', icon: '💻', price: 300, device: true, about: 'A laptop: the same apps, full-size. Delivered to you straight away.' },
 };
@@ -53,7 +59,7 @@ export function createPhone(ctx) {
   const uid = () => ctx.userId?.() || 'guest';
   const load = () => { try { return JSON.parse(localStorage.getItem('cryptic:' + uid()) || 'null'); } catch { return null; } };
   let S = null;
-  const fresh = () => ({ installed: [], photos: [], posts: [], notes: '', events: [], laptop: false, steps: 0, msgs: {}, unread: {} });
+  const fresh = () => ({ installed: [], photos: [], videos: [], posts: [], notes: '', events: [], laptop: false, steps: 0, msgs: {}, unread: {} });
   const st = () => (S ||= { ...fresh(), ...(load() || {}) });
   const save = () => { try { localStorage.setItem('cryptic:' + uid(), JSON.stringify(S)); } catch { if (S.photos.length > 5) { S.photos.splice(0, 5); save(); } } };
   const has = id => APPS[id]?.pre || st().installed.includes(id);
@@ -71,7 +77,7 @@ export function createPhone(ctx) {
 #crypticPhone .app i{font-style:normal;font-size:24px;width:52px;height:52px;border-radius:14px;display:grid;place-items:center;background:#ffffff1c}
 #crypticPhone h3{margin:2px 0 10px;font:700 18px system-ui}#crypticPhone .row{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid #ffffff14}
 #crypticPhone button.b{font:600 13px system-ui;padding:8px 12px;min-height:36px;border-radius:10px;border:0;background:#2f6fdf;color:#fff;cursor:pointer}#crypticPhone button.g{background:#ffffff22}
-#crypticPhone .pbtns{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:8px}#crypticPhone .home{height:5px;width:110px;border:0;padding:0;border-radius:3px;background:#fff9;cursor:pointer}#crypticPhone .pback{background:none;border:0;color:#8ec5ff;font:600 14px system-ui;padding:4px 2px;min-height:32px;cursor:pointer}#crypticPhone .apphead{display:flex;align-items:center;gap:6px;margin:2px 0 4px}#crypticPhone .apphead h3{margin:0}#crypticPhone .chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}#crypticPhone .chip{font:600 12px system-ui;padding:5px 10px;min-height:30px;border-radius:999px;border:1px solid #ffffff33;background:#ffffff12;color:#fff;cursor:pointer}#crypticPhone .chip.on{background:#2f6fdf;border-color:#2f6fdf}#crypticPhone .app{position:relative}#crypticPhone .app b.n{position:absolute;top:-4px;right:2px;background:#e74c3c;color:#fff;border-radius:9px;padding:0 6px;font:700 11px/18px system-ui;min-width:18px}#crypticPhone .pclose{background:#ffffff1a;color:#fff;border:1px solid #ffffff33;border-radius:999px;padding:3px 10px;font:12px system-ui;cursor:pointer}
+#crypticPhone .pbtns{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:8px}#crypticPhone .home{height:5px;width:110px;border:0;padding:0;border-radius:3px;background:#fff9;cursor:pointer}#crypticPhone .pback{background:none;border:0;color:#8ec5ff;font:600 14px system-ui;padding:4px 2px;min-height:32px;cursor:pointer}#crypticPhone .apphead{display:flex;align-items:center;gap:6px;margin:2px 0 4px}#crypticPhone .apphead h3{margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#crypticPhone .apphead .pback{flex:none}#crypticPhone .body>button.b{margin:6px 8px 4px 0}#crypticPhone .body>input+button.b,#crypticPhone .body>textarea+button.b{margin-top:8px}#crypticPhone .chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}#crypticPhone .chip{font:600 12px system-ui;padding:5px 10px;min-height:30px;border-radius:999px;border:1px solid #ffffff33;background:#ffffff12;color:#fff;cursor:pointer}#crypticPhone .chip.on{background:#2f6fdf;border-color:#2f6fdf}#crypticPhone .app{position:relative}#crypticPhone .app b.n{position:absolute;top:-4px;right:2px;background:#e74c3c;color:#fff;border-radius:9px;padding:0 6px;font:700 11px/18px system-ui;min-width:18px}#crypticPhone .vf{display:block;width:100%;aspect-ratio:3/4;border-radius:14px;background:#000;touch-action:none;cursor:grab}#crypticPhone .vf.flash{animation:camflash .35s}@keyframes camflash{0%{filter:brightness(3)}100%{filter:none}}#crypticPhone .camtools{display:flex;align-items:center;justify-content:space-between;margin:10px 4px 4px}#crypticPhone .shutter{width:62px;height:62px;border-radius:50%;border:4px solid #fff;background:#ffffffd0;cursor:pointer;box-shadow:0 0 0 3px #0006 inset}#crypticPhone .shutter.rec{background:#ff3b30;border-color:#fff}#crypticPhone .cammodes{display:flex;justify-content:center;gap:18px;margin-top:8px}#crypticPhone .cammodes button{background:none;border:0;color:#fff9;font:700 12px system-ui;letter-spacing:.08em;padding:4px 2px;cursor:pointer}#crypticPhone .cammodes button.on{color:#ffd23f}#crypticPhone .vids{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}#crypticPhone .vids button{position:relative;aspect-ratio:3/4;border:0;border-radius:8px;background:#222 center/cover;cursor:pointer;color:#fff;padding:0}#crypticPhone .vids button span{position:absolute;left:4px;bottom:4px;font:600 11px system-ui;background:#0009;border-radius:6px;padding:1px 5px}#crypticPhone .vids button::after{content:'▶';position:absolute;inset:0;display:grid;place-items:center;font-size:22px;text-shadow:0 1px 4px #000}#crypticPhone .recbar{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#ff3b3033;border:1px solid #ff3b30;border-radius:12px;padding:8px 10px;margin-bottom:10px}#crypticPhone .walls{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#crypticPhone .walls button{position:relative;aspect-ratio:9/16;border-radius:8px;border:2px solid transparent;cursor:pointer;padding:0}#crypticPhone .walls button.on{border-color:#ffd23f}#crypticPhone .walls button span{position:absolute;left:0;right:0;bottom:3px;font:600 9px system-ui;color:#fff;text-shadow:0 1px 2px #000}#crypticPhone .lastpic{width:44px;height:44px;border-radius:10px;border:2px solid #fff8;background:#222 center/cover;cursor:pointer}#crypticPhone .camzoom{display:flex;justify-content:center;gap:6px;margin-top:8px}#crypticPhone .camzoom button.b{margin:0;padding:4px 10px;min-height:30px}#crypticPhone .camhint{opacity:.65;font-size:12px;text-align:center;margin:4px 0 0}#crypticPhone .pclose{background:#ffffff1a;color:#fff;border:1px solid #ffffff33;border-radius:999px;padding:3px 10px;font:12px system-ui;cursor:pointer}
 #crypticPhone .crack{position:absolute;inset:0;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 200'%3E%3Cg stroke='white' stroke-opacity='.35' fill='none' stroke-width='.4'%3E%3Cpath d='M0 8 L14 18 L22 15 L35 30 M14 18 L10 34 L18 52 M22 15 L30 4 M35 30 L48 33 M35 30 L37 47'/%3E%3C/g%3E%3C/svg%3E") top left/100% 100% no-repeat}
 #crypticPhone img.ph{width:100%;border-radius:10px;display:block}#crypticPhone .pics{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}#crypticPhone .pics img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:4px;cursor:pointer}
 #crypticPhone textarea,#crypticPhone input{width:100%;box-sizing:border-box;background:#ffffff14;color:#fff;border:1px solid #ffffff2a;border-radius:10px;padding:8px;font:14px system-ui}
@@ -84,15 +90,50 @@ body.cinema #phoneBtn{visibility:hidden}`;
   { const st2 = document.createElement('style'); st2.textContent = '#phoneBtn[data-unread]:not([data-unread=""])::after{content:attr(data-unread);margin-left:6px;background:#d63031;color:#fff;border-radius:9px;padding:0 6px;font-size:11px;font-weight:700}'; document.head.append(st2); }   // (how many messages wait in the Info Hub)
   const btn = document.createElement('button'); btn.id = 'phoneBtn'; btn.type = 'button'; btn.textContent = '📱 Phone (H)'; btn.onclick = () => toggle(); document.body.append(btn);
   let open = false, app = 'home', laptop = false;
+  const cam = { selfie: false, turn: 0, tilt: 0, zoom: 1, video: false }; let camTimer = 0;   // the Camera app's lens
+  const sec = createPhoneSecurity({ citizens: () => ctx.citizens?.() || [], where: c => ctx.whereIs?.(c), savings: () => ctx.savings?.() || 0, takeSavings: n => ctx.takeSavings?.(n) || 0,
+    report: c => ctx.reportFraud?.(c), notice: t => ctx.toast(t), mapTo: (p, name) => ctx.waypoint?.({ x: p.x, z: p.z, name }) });
+  // VIDEO (phone-video.js): keep up to 12 videos; the oldest goes when there's no room
+  const rec = createVideoRecorder({ toast: m => ctx.toast(m), onSaved: meta => { const v = (st().videos ||= []); v.push(meta); while (v.length > 12) videoStore.del(v.shift().id).catch(() => { }); save(); if (open && app === 'gallery') go('gallery'); } });
+  const small = (src, w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; try { c.getContext('2d').drawImage(src, 0, 0, w, h); return c.toDataURL('image/jpeg', 0.7); } catch { return ''; } };
+  function filmWithCamera() {   // record from the phone's camera, then put the phone away so you can move while it films
+    const out = document.createElement('canvas'); out.width = 360; out.height = 480;
+    ctx.lens?.(cam, out, true); const meta = { thumb: small(out, 120, 160) };
+    ctx.lensLive?.(cam, out, 20);   // (20 a second: smooth, and light enough to film while the game runs)
+    if (!rec.start({ kind: cam.selfie ? 'selfie' : 'video', canvas: out, thumb: meta.thumb, onStop: () => ctx.lensLive?.(null) })) { ctx.lensLive?.(null); return; }
+    toggle(false); ctx.toast(`🎥 Recording${cam.selfie ? ' a selfie video' : ''}. The phone keeps filming in your hand: move about, then tap REC at the top (or open the phone) to stop.`);
+  }
+  function recordScreen() {   // the screen recorder: the game view as you play
+    const shot = ctx.snap?.(); let thumb = '';
+    if (shot) { const im = new Image(); im.onload = () => { thumb = small(im, 160, 90); if (curThumb) curThumb.thumb = thumb; }; im.src = shot; }
+    const curThumb = { thumb };
+    if (!rec.start({ kind: 'screen', canvas: ctx.gameCanvas?.(), get thumb() { return curThumb.thumb; } })) return;
+    toggle(false); ctx.toast('⏺️ Screen recording. Tap REC at the top (or open the phone) to stop.');
+  }
   // Esc is Back, even while typing a message (the game's own key handler ignores keys typed into a box)
   el.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); back(); } });
+
+  // WALLPAPER: a colour of your choice, or one of your own photos (Settings > Wallpaper)
+  const WALLS = [
+    ['Midnight', 'linear-gradient(160deg,#16324f,#0b1726 60%,#1d1135)'], ['Sunset', 'linear-gradient(160deg,#ff7e5f,#a13b6b 55%,#2b1a4a)'],
+    ['Forest', 'linear-gradient(160deg,#1f5f3a,#0f2a1d 60%,#0a1410)'], ['Ocean', 'linear-gradient(160deg,#1fa2c9,#125d8a 55%,#0b2440)'],
+    ['Rose', 'linear-gradient(160deg,#f2a7c3,#b05b8c 55%,#3a1838)'], ['Graphite', 'linear-gradient(160deg,#4b4f57,#202328 60%,#0c0d10)'],
+    ['Gold', 'linear-gradient(160deg,#e6b54a,#8a5a14 55%,#2a1a06)'], ['Aurora', 'linear-gradient(160deg,#2ee6a6,#1a6f8a 50%,#3b1f6e)'],
+  ];
+  function paintWallpaper(scr) {
+    const w = st().wallpaper;
+    if (w?.photo) scr.style.background = `linear-gradient(#0007,#0009), url(${w.photo}) center/cover`;   // (darkened, so the writing stays readable)
+    else if (w?.preset != null && WALLS[w.preset]) scr.style.background = WALLS[w.preset][1];
+  }
+  // the clock on the phone ticks while it's open (the time in Anthos)
+  setInterval(() => { if (!open) return; const t = ctx.gameTime?.(); if (!t) return; el.querySelectorAll('.ptime,.hometime').forEach(n => { n.textContent = t; }); const w = el.querySelector('.homeweather'); if (w) w.textContent = ctx.weather?.() || ''; }, 1000);
 
   function frame(title, inner, opts = {}) {
     const d = new Date(), time = d.toTimeString().slice(0, 5);
     const model = ctx.premium?.() ? 'Cryptic Prime' : 'Cryptic C1';
     el.className = laptop ? 'laptop' : '';
-    el.innerHTML = `<div class="scr"><div class="bar"><span>${time}</span><span>${laptop ? 'Cryptic Book' : model} · 5G · ${Math.floor(ctx.stats.gold)}g</span></div><div class="body"></div>${!laptop && !ctx.premium?.() ? '<div class="crack"></div>' : ''}</div><div class="pbtns"><button type="button" class="home" title="Home"></button><button type="button" class="pclose" title="Put the phone away (H or Esc)">✕ Close</button></div>`;
-    const body = el.querySelector('.body');
+    el.innerHTML = `<div class="scr"><div class="bar"><span class="ptime">${ctx.gameTime?.() || time}</span><span>${laptop ? 'Cryptic Book' : model} · 5G · ${Math.floor(ctx.stats.gold)}g</span></div><div class="body"></div>${!laptop && !ctx.premium?.() ? '<div class="crack"></div>' : ''}</div><div class="pbtns"><button type="button" class="home" title="Home"></button><button type="button" class="pclose" title="Put the phone away (H or Esc)">✕ Close</button></div>`;
+    const body = el.querySelector('.body'); paintWallpaper(el.querySelector('.scr'));
     if (app !== 'home') {   // every app has a way back
       const head = document.createElement('div'); head.className = 'apphead';
       const bk = document.createElement('button'); bk.type = 'button'; bk.className = 'pback'; bk.textContent = '‹ Back'; bk.onclick = back; head.append(bk);
@@ -111,8 +152,9 @@ body.cinema #phoneBtn{visibility:hidden}`;
   const screens = {
     home() {
       const body = frame('', '');
-      const hello = document.createElement('div'); hello.style.cssText = 'text-align:center;margin:8px 0 14px'; hello.innerHTML = `<div style="font:200 44px system-ui">${new Date().toTimeString().slice(0, 5)}</div><div style="opacity:.75">${new Date().toDateString()}</div><div style="opacity:.5;font-size:11px;margin-top:4px">CRYPTIC · made in Anthos by the Government of Anthos</div>`;
+      const hello = document.createElement('div'); hello.style.cssText = 'text-align:center;margin:8px 0 14px'; hello.innerHTML = `<div class="hometime" style="font:200 44px system-ui">${esc(ctx.gameTime?.() || new Date().toTimeString().slice(0, 5))}</div><div style="opacity:.75">${new Date().toDateString()}</div><div class="homeweather" style="margin-top:2px">${esc(ctx.weather?.() || '')}</div><div style="opacity:.5;font-size:11px;margin-top:4px">CRYPTIC · made in Anthos by the Government of Anthos</div>`;
       body.append(hello);
+      if (rec.recording) { const bar = document.createElement('div'); bar.className = 'recbar'; bar.innerHTML = `<b>● Recording ${rec.fmt(rec.secs)}</b>`; bar.append(button('■ Stop', () => { rec.stop(); setTimeout(() => go('home'), 300); })); body.append(bar); }
       const grid = document.createElement('div'); grid.className = 'grid';
       for (const [id, a] of Object.entries(APPS)) { if (a.device || !has(id)) continue; const b = document.createElement('button'); b.className = 'app'; b.type = 'button'; const n = unreadFor(id); b.innerHTML = `<i>${a.icon}</i>${esc(a.name)}${n ? `<b class="n">${n > 99 ? '99+' : n}</b>` : ''}`; if (n) b.title = `${a.name}: ${n} new`; b.onclick = () => go(id); grid.append(b); }
       body.append(grid);
@@ -122,20 +164,67 @@ body.cinema #phoneBtn{visibility:hidden}`;
       const body = frame('Torch', `<div style="text-align:center;font-size:90px;margin:30px 0;filter:${on ? 'drop-shadow(0 0 30px #fff7c2)' : 'grayscale(1)'}">🔦</div>`);
       body.append(button(on ? 'Turn the torch off' : 'Turn the torch on', () => { ctx.torch.toggle(); go('torch'); }));
     },
+    // The camera shows what it's pointing at before you take the picture: a live viewfinder, rear or selfie.
     camera() {
-      const body = frame('Camera', '<p style="opacity:.75">Point the game camera where you want, then take the picture. The phone hides while it snaps.</p>');
-      body.append(button('📸 Take a picture', () => {
-        el.style.visibility = 'hidden';
-        requestAnimationFrame(() => { const shot = ctx.snap(); el.style.visibility = ''; if (shot) { st().photos.push({ src: shot, at: Date.now() }); if (S.photos.length > 30) S.photos.shift(); save(); ctx.toast('📸 Saved to Photos.'); go('gallery'); } });
-      }));
+      const body = frame('Camera', '');
+      const vf = document.createElement('canvas'); vf.width = 240; vf.height = 320; vf.className = 'vf';
+      vf.title = cam.selfie ? 'Drag to swing the camera round you, or up and down' : 'Drag to aim';
+      const tools = document.createElement('div'); tools.className = 'camtools';
+      const flip = button(cam.selfie ? '🔄 Rear' : '🤳 Selfie', () => { cam.selfie = !cam.selfie; cam.turn = 0; cam.tilt = 0; cam.zoom = 1; go('camera'); }, 'g');
+      const shutter = document.createElement('button'); shutter.type = 'button'; shutter.className = 'shutter'; shutter.title = 'Take the picture';
+      const last = document.createElement('button'); last.type = 'button'; last.className = 'lastpic'; last.title = 'Photos';
+      const lp = st().photos[st().photos.length - 1]; if (lp) last.style.backgroundImage = `url(${lp.src})`; last.onclick = () => go('gallery');
+      if (cam.video) { shutter.classList.add('rec'); shutter.title = 'Start recording'; }
+      tools.append(last, shutter, flip);
+      const modes = document.createElement('div'); modes.className = 'cammodes';
+      for (const [v, label] of [[false, 'PHOTO'], [true, 'VIDEO']]) { const m = document.createElement('button'); m.type = 'button'; m.textContent = label; m.className = cam.video === v ? 'on' : ''; m.onclick = () => { cam.video = v; go('camera'); }; modes.append(m); }
+      const zoom = document.createElement('div'); zoom.className = 'camzoom';
+      if (!cam.selfie) for (const z of [1, 2, 4]) { const b = button(z + '×', () => { cam.zoom = z; go('camera'); }, cam.zoom === z ? 'b' : 'g'); zoom.append(b); }
+      const hint = document.createElement('p'); hint.className = 'camhint'; hint.textContent = cam.selfie ? 'Drag the picture to move the camera round you.' : 'Drag the picture to aim.';
+      body.append(vf, modes, zoom, tools, hint);
+      // aim by dragging the viewfinder (mouse or finger)
+      let drag = null;
+      vf.onpointerdown = e => { drag = { x: e.clientX, y: e.clientY }; vf.setPointerCapture(e.pointerId); };
+      vf.onpointermove = e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag = { x: e.clientX, y: e.clientY };
+        cam.turn -= dx * 0.008 / cam.zoom; cam.tilt = Math.max(-1.2, Math.min(1.2, cam.tilt + dy * (cam.selfie ? -0.006 : 0.006) / cam.zoom)); };
+      vf.onpointerup = vf.onpointercancel = () => { drag = null; };
+      const live = () => { if (!open || app !== 'camera' || !vf.isConnected) return; ctx.lens?.(cam, vf); camTimer = setTimeout(live, 150); };   // about 7 times a second
+      clearTimeout(camTimer); live();
+      shutter.onclick = () => {
+        if (cam.video) return rec.recording ? rec.stop() : filmWithCamera();
+        const c = document.createElement('canvas'); c.width = 480; c.height = 640;
+        if (!ctx.lens?.(cam, c, true)) return ctx.toast('The camera could not take the picture.');
+        const src = c.toDataURL('image/jpeg', 0.85);
+        st().photos.push({ src, at: Date.now(), selfie: cam.selfie }); if (S.photos.length > 30) S.photos.shift(); save();
+        vf.classList.remove('flash'); void vf.offsetWidth; vf.classList.add('flash');   // the flash
+        last.style.backgroundImage = `url(${src})`; ctx.toast(cam.selfie ? '🤳 Selfie saved to Photos.' : '📸 Saved to Photos.');
+      };
     },
     gallery() {
-      const body = frame('Photos', st().photos.length ? '' : '<p style="opacity:.7">No photos yet. Use the Camera app.</p>');
+      const vids = st().videos || [];
+      const body = frame('Photos', st().photos.length || vids.length ? '' : '<p style="opacity:.7">No photos or videos yet. Use the Camera or the Screen Recorder.</p>');
+      if (vids.length) {
+        body.append(Object.assign(document.createElement('h3'), { textContent: 'Videos' }));
+        const vg = document.createElement('div'); vg.className = 'vids';
+        [...vids].reverse().forEach(v => { const b = document.createElement('button'); b.type = 'button'; if (v.thumb) b.style.backgroundImage = `url(${v.thumb})`; b.title = (v.kind === 'screen' ? 'Screen recording' : v.kind === 'selfie' ? 'Selfie video' : 'Video') + ', ' + new Date(v.at).toLocaleString();
+          b.innerHTML = `<span>${v.kind === 'screen' ? '⏺️ ' : v.kind === 'selfie' ? '🤳 ' : ''}${rec.fmt(v.secs || 0)}</span>`; b.onclick = () => viewVideo(v.id); vg.append(b); });
+        body.append(vg);
+        if (st().photos.length) body.append(Object.assign(document.createElement('h3'), { textContent: 'Photos' }));
+      }
       const g = document.createElement('div'); g.className = 'pics';
       [...S.photos].reverse().forEach((p, i) => { const im = document.createElement('img'); im.src = p.src; im.onclick = () => viewPhoto(S.photos.length - 1 - i); g.append(im); });
       body.append(g);
     },
+    recorder() {
+      const body = frame('Screen Recorder', '<p style="opacity:.8">Records the game as you play: the view on your screen, for as long as you like (up to 3 minutes). The phone goes away while it records.</p>');
+      if (rec.recording) body.append(button(`■ Stop recording (${rec.fmt(rec.secs)})`, () => { rec.stop(); go('recorder'); }));
+      else body.append(button('⏺️ Start recording', recordScreen));
+      body.append(button('Your videos', () => go('gallery'), 'g'));
+    },
     maps() { close(); ctx.openMap(); },
+    tv() { close(); ctx.openTV?.(); },
+    laptopapp() { if (st().laptop) return setLaptop(true); ctx.toast('💻 You don\'t have a laptop yet. The Cryptic Book is in the Cryptic Store.'); app = 'store'; screens.store(); },
+    security() { sec.render({ frame, row, button, esc, save, go, buy: n => { if (ctx.stats.gold < n) { ctx.toast(`Not enough cash: that's ${n} gold.`); return false; } ctx.stats.gold -= n; return true; } }, st()); },
     // Messages: text the people you know (and players in your room). People answer in their own time.
     messages() {
       const s = st(); s.msgs ||= {}; s.unread ||= {};
@@ -201,6 +290,17 @@ body.cinema #phoneBtn{visibility:hidden}`;
       body.append(row('<b>Maker</b>', Object.assign(document.createElement('span'), { textContent: 'Cryptic, Government of Anthos' })));
       body.append(row('<b>Apps installed</b>', Object.assign(document.createElement('span'), { textContent: String(Object.keys(APPS).filter(has).length) })));
       if (st().laptop) body.append(button(laptop ? 'Switch to phone' : 'Switch to laptop', () => setLaptop(!laptop)));
+      body.append(Object.assign(document.createElement('h3'), { textContent: 'Wallpaper' }));
+      const cur = S.wallpaper || { preset: 0 }, grid = document.createElement('div'); grid.className = 'walls';
+      WALLS.forEach(([name, bg], i) => { const b = document.createElement('button'); b.type = 'button'; b.title = name; b.style.background = bg; if (!cur.photo && (cur.preset ?? 0) === i) b.className = 'on';
+        b.innerHTML = `<span>${esc(name)}</span>`; b.onclick = () => { S.wallpaper = { preset: i }; save(); go('settings'); }; grid.append(b); });
+      body.append(grid);
+      if (S.photos.length) {
+        body.append(Object.assign(document.createElement('p'), { textContent: 'Or one of your photos:', style: 'opacity:.75;margin:8px 0 4px' }));
+        const pg = document.createElement('div'); pg.className = 'walls';
+        [...S.photos].reverse().slice(0, 12).forEach(p => { const b = document.createElement('button'); b.type = 'button'; b.style.background = `url(${p.src}) center/cover`; if (cur.photo === p.src) b.className = 'on'; b.onclick = () => { S.wallpaper = { photo: p.src }; save(); go('settings'); }; pg.append(b); });
+        body.append(pg);
+      } else body.append(Object.assign(document.createElement('p'), { textContent: 'Take a photo with the Camera to use it as your wallpaper.', style: 'opacity:.6;font-size:12px' }));
     },
     news() {
       const body = frame('Anthos News', '');
@@ -258,7 +358,7 @@ body.cinema #phoneBtn{visibility:hidden}`;
       body.append(g);
     },
     clock() { const body = frame('Clock', `<div style="text-align:center;font:200 48px system-ui;margin:10px 0">${new Date().toTimeString().slice(0, 8)}</div><p style="text-align:center;opacity:.75">Time in Anthos: ${esc(ctx.gameTime?.() || '')}</p>`); body.append(button('Refresh', () => go('clock'), 'g')); },
-    bank() { if (ctx.openBanking?.()) { close(); return; } const body = frame('Bank', ''); body.append(row('<b>Gold in your pocket</b>', Object.assign(document.createElement('span'), { textContent: Math.floor(ctx.stats.gold) + ' gold' }))); const extra = ctx.bankInfo?.(); if (extra) body.append(row('<b>Bank</b>', Object.assign(document.createElement('span'), { textContent: extra }))); },
+    bank() { if (ctx.openBanking?.()) { close(); return; } const body = frame('Bank', ''); body.append(row('<b>Cash on you</b>', Object.assign(document.createElement('span'), { textContent: Math.floor(ctx.stats.gold) + ' gold' }))); const extra = ctx.bankInfo?.(); if (extra) body.append(row('<b>Bank</b>', Object.assign(document.createElement('span'), { textContent: extra }))); },
     quests() { const body = frame('Quest Log', ''); const qs = ctx.quests?.() || []; if (!qs.length) body.insertAdjacentHTML('beforeend', '<p style="opacity:.7">No quests right now.</p>'); for (const q of qs) body.append(row(`${q.done ? '✓ ' : ''}<b>${esc(q.title)}</b><br><small style="opacity:.7">${esc(q.detail || '')}</small>`, Object.assign(document.createElement('span'), { textContent: q.kind === 'open' || q.kind === 'visit' ? '' : `${Math.floor(q.progress)}/${q.target}` }))); },
     fitness() { frame('Fit Tracker', `<p>Distance on foot today: <b>${Math.round(st().steps)} m</b></p><p>About <b>${Math.round(S.steps / 0.75)}</b> steps.</p>`); },
   };
@@ -277,7 +377,21 @@ body.cinema #phoneBtn{visibility:hidden}`;
     const p = S.photos[i]; if (!p) return go('gallery'); remember('photo:' + i); app = 'photo:' + i;
     const body = frame('Photo', `<img class="ph" src="${p.src}"><p style="opacity:.7">${new Date(p.at).toLocaleString()}</p>`);
     const a = document.createElement('a'); a.href = p.src; a.download = 'anthos-photo.jpg'; a.textContent = 'Save to your device'; a.style.color = '#8ec5ff';
-    body.append(a, document.createElement('br'), button('Delete', () => { S.photos.splice(i, 1); save(); go('gallery'); }, 'g'), button('Back', () => go('gallery'), 'g'));
+    body.append(a, document.createElement('br'), button('Set as wallpaper', () => { S.wallpaper = { photo: p.src }; save(); ctx.toast('🖼️ Wallpaper set.'); show(app); }, 'g'), button('Delete', () => { S.photos.splice(i, 1); save(); back(); }, 'g'));
+  }
+  async function viewVideo(id) {
+    const v = (st().videos || []).find(x => x.id === id); if (!v) return go('gallery');
+    remember('video:' + id); app = 'video:' + id;
+    const body = frame(v.kind === 'screen' ? 'Screen recording' : v.kind === 'selfie' ? 'Selfie video' : 'Video', `<p style="opacity:.7;margin:0 0 6px">${new Date(v.at).toLocaleString()} · ${rec.fmt(v.secs || 0)}</p>`);
+    let blob = null; try { blob = await videoStore.get(id); } catch { }
+    if (app !== 'video:' + id) return;   // (you went somewhere else while it loaded)
+    if (!blob) { body.insertAdjacentHTML('beforeend', '<p>This video isn\'t on this device any more.</p>'); body.append(button('Remove it from the list', () => { S.videos = S.videos.filter(x => x.id !== id); save(); back(); }, 'g')); return; }
+    const url = URL.createObjectURL(blob), vid = document.createElement('video'); vid.src = url; vid.controls = true; vid.playsInline = true; vid.autoplay = true; vid.style.cssText = 'width:100%;border-radius:10px;background:#000;max-height:360px';
+    if (v.thumb) vid.poster = v.thumb;
+    // recorded WebM files don't say how long they are: seek to the end once so the player can show the length and scrub
+    vid.addEventListener('loadedmetadata', () => { if (vid.duration === Infinity) { vid.currentTime = 1e9; vid.addEventListener('timeupdate', () => { vid.currentTime = 0; }, { once: true }); } }, { once: true });
+    const a = document.createElement('a'); a.href = url; a.download = `anthos-${v.kind}-${v.id}.${/mp4/.test(v.type) ? 'mp4' : 'webm'}`; a.textContent = 'Save to your device'; a.style.cssText = 'color:#8ec5ff;display:inline-block;margin:8px 0';
+    body.append(vid, document.createElement('br'), a, document.createElement('br'), button('Delete', () => { videoStore.del(id).catch(() => { }); S.videos = S.videos.filter(x => x.id !== id); save(); back(); }, 'g'));
   }
   function install(id, a) {
     if (a.price && ctx.stats.gold < a.price) return ctx.toast('Not enough gold for ' + a.name + '.');
@@ -297,7 +411,7 @@ body.cinema #phoneBtn{visibility:hidden}`;
     const input = document.createElement('input'); input.placeholder = 'Type a message'; input.maxLength = 300; body.append(input);
     const sendIt = () => { const text = input.value.trim(); if (!text) return; input.value = ''; add(c.id, { me: true, text }); ctx.sendMessage?.(c, text); thread(c); };
     input.addEventListener('keydown', e => { if (e.key === 'Escape') return; e.stopPropagation(); if (e.key === 'Enter') sendIt(); });   // (Esc bubbles up to the phone: Back)
-    body.append(button('Send', sendIt), button('Back', () => go('messages')));
+    body.append(button('Send', sendIt));
     setTimeout(() => input.focus(), 30);
   }
   function add(id, m) { const s = st(); s.msgs ||= {}; (s.msgs[id] ||= []).push({ ...m, at: Date.now() }); if (s.msgs[id].length > 80) s.msgs[id].splice(0, s.msgs[id].length - 80); save(); }
@@ -322,7 +436,7 @@ body.cinema #phoneBtn{visibility:hidden}`;
   // Where you've been, so Back (on screen, the bottom button, or Esc) returns to it, the way a real phone does.
   let hist = []; const threads = {};
   function remember(next) { if (app === next) return; if (hist[hist.length - 1] === next) hist.pop(); else hist.push(app); if (hist.length > 30) hist.shift(); }
-  function show(id) { if (id.startsWith('thread:') && threads[id]) return thread(threads[id]); if (id.startsWith('photo:')) return viewPhoto(+id.slice(6)); (screens[id] || screens.home)(); }
+  function show(id) { if (id.startsWith('thread:') && threads[id]) return thread(threads[id]); if (id.startsWith('photo:')) return viewPhoto(+id.slice(6)); if (id.startsWith('video:')) return viewVideo(id.slice(6)); (screens[id] || screens.home)(); }
   function go(id) { remember(id); app = id; if (!has(id) && APPS[id]) { ctx.toast('Download it from the Cryptic Store first.'); id = 'store'; app = id; } if (id === 'home') hist = []; show(id); }
   function back() {   // back one screen; from the home screen it puts the phone away
     if (!open) return;
@@ -337,7 +451,7 @@ body.cinema #phoneBtn{visibility:hidden}`;
   }
   function close() { if (open) toggle(false); }
   // count distance on foot for the Fit Tracker
-  let last = null;
+  let last = null, lastTick = 0;
   // ---------------- IDs (world-ids.js): your phone, your laptop and every app on it ----------------
   // They go where you go, so their position is yours. The objects are kept so the registry sees each one once.
   const things = new Map();
@@ -353,9 +467,10 @@ body.cinema #phoneBtn{visibility:hidden}`;
   return {
     devices,
     get open() { return open; },
+    securityTick: dt => sec.tick(dt, st(), save),   // (tests)
     toggle, close, back, badge, openLaptop: () => setLaptop(true), receive,
     reset() { S = null; things.clear(); },   // a different player signed in
-    update(p, onFoot) { if (onFoot && last) { const d = Math.hypot(p.x - last.x, p.z - last.z); if (d < 3) { st().steps += d; } } last = onFoot ? { x: p.x, z: p.z } : null; },
+    update(p, onFoot) { const t = performance.now(), dt = Math.min(1, (t - (lastTick || t)) / 1000); lastTick = t; if (S || uid()) sec.tick(dt, st(), save); if (onFoot && last) { const d = Math.hypot(p.x - last.x, p.z - last.z); if (d < 3) { st().steps += d; } } last = onFoot ? { x: p.x, z: p.z } : null; },
     save,
   };
 }
