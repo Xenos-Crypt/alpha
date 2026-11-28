@@ -174,6 +174,7 @@ export function buildIntercityRail(ctx){
   if(!ctx.canBoard())return;
   const i=stops.indexOf(s);
   if(wait<=0||index!==i){ctx.toast(`The train isn't here yet. Next train: ${etaText(i)}.`);return;}
+  if(ctx.fares&&ctx.fare&&!ctx.fare(ctx.fares.intercity,'Intercity ticket'))return;   // a ticket, paid as you board
   rider=true;ctx.prepare();announced=index;
   ctx.toast('You board the intercity train. It stops at every station — press E (or the action button) when it stops to get off.');
  }
