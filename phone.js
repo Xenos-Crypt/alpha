@@ -605,6 +605,7 @@ body.cinema #phoneBtn{visibility:hidden}`;
   function devices() {
     const who = ctx.premium?.() ? 'ADM' : 'PLR', u = uid(), out = [];
     out.push(thing('phone:' + who, { cls: 'PRD', kind: 'PHN', mat: 'GLS.ALU', owner: who, seed: 'cryptic-phone:' + u, maker: 'Cryptic', name: ctx.premium?.() ? 'Cryptic Prime (your phone)' : 'Cryptic C1, cracked screen (your phone)' }));
+    for (let i = 0; i < (st().powerbanks || 0); i++) out.push(thing('powerbank:' + i, { cls: 'PRD', kind: 'PWB', mat: 'LIT.PLS', owner: who, seed: 'power-bank:' + u + ':' + i, maker: 'Cryptic', name: 'Power bank (yours)' }));
     if (st().laptop) out.push(thing('laptop', { cls: 'PRD', kind: 'LPT', mat: 'ALU.GLS', owner: who, seed: 'cryptic-book:' + u, maker: 'Cryptic', name: 'Cryptic Book (your laptop)' }));
     for (const [id, a] of Object.entries(APPS)) if (!a.device && has(id)) out.push(thing('app:' + id, { cls: 'PRD', kind: 'APP', mat: 'NON', owner: who, seed: 'app:' + id + ':' + u, maker: 'Cryptic', name: `${a.name} app${a.pre ? ' (built in)' : ''}` }));
     return out;
