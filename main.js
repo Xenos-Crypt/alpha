@@ -8045,6 +8045,47 @@ function roadTravelLimit(p,dir,distance,v){
  return Math.max(0,allowed);
 }
 
+// Drive a vehicle along a road route (points from roadRouter): steer for the next point, slow for corners and at
+// the end, and keep a gap behind whatever's ahead. With obeyLights it also stops at red lights (a tow truck);
+// without (a police car on blue lights) it only keeps clear of other vehicles. Returns true once it's there.
+function followRoute(v, R, dt, top, obeyLights) {
+  const p = v.group.position;
+  while (R.i < R.pts.length && distXZ(p, R.pts[R.i]) < 3.5) R.i++;
+  if (R.i >= R.pts.length) { v.speed = lerp(v.speed || 0, 0, 1 - Math.exp(-4 * dt)); return true; }
+  const q = R.pts[R.i], want = Math.atan2(q.x - p.x, q.z - p.z), turnRate = 1.4 + 6 / Math.max(4, Math.abs(v.speed || 0));
+  v.group.rotation.y += clamp(angleDiff(v.group.rotation.y, want), -turnRate * dt, turnRate * dt);
+  let left = distXZ(p, q); for (let k = R.i + 1; k < R.pts.length; k++) left += R.pts[k].distanceTo(R.pts[k - 1]);
+  let desired = top;
+  if (R.i + 1 < R.pts.length) { const r = R.pts[R.i + 1], bend = Math.abs(angleDiff(want, Math.atan2(r.x - q.x, r.z - q.z))); if (bend > 0.5) desired = Math.min(desired, Math.sqrt(3 * distXZ(p, q)) + 6); }   // a corner coming up
+  if (Math.abs(angleDiff(v.group.rotation.y, want)) > 0.5) desired = Math.min(desired, 5);   // still turning into the new road
+  desired = Math.min(desired, Math.sqrt(6 * left + 1));
+  const f = fwdOf(v.group);
+  if (obeyLights) desired = Math.min(desired, Math.sqrt(8 * junctionControl.limitTravel(p, f, 40, { kind: 'car', length: v.length })));
+  // keep a gap behind whatever's ahead in this lane (oncoming traffic only matters if it's dead ahead); if it's been
+  // held up for a while, it edges past (a parked or stalled car, or two vehicles each waiting for the other)
+  if (R.bypass > 0) R.bypass -= dt; else { R.held = (v.speed || 0) < 0.5 ? (R.held || 0) + dt : 0; if (R.held > 5) { R.held = 0; R.bypass = 3; } }
+  if (!(R.bypass > 0)) { const lf = { x: f.z, z: -f.x }; for (const o of vehicles) { if (o === v || o.disabled || o.displayCar || o.carriedBy || Math.abs(o.group.position.y - p.y) > 2) continue; const dx = o.group.position.x - p.x, dz = o.group.position.z - p.z, ahead = dx * f.x + dz * f.z; if (ahead <= 0 || ahead > 40) continue; const same = Math.sin(o.group.rotation.y) * f.x + Math.cos(o.group.rotation.y) * f.z > 0.3 || (o.speed || 0) < 0.5, lat = Math.abs(dx * lf.x + dz * lf.z); if (lat < (same ? ((v.width || 2) + (o.width || 2)) / 2 + 0.3 : 1.0)) desired = Math.min(desired, Math.sqrt(8 * Math.max(0, ahead - ((v.length || 4.5) + (o.length || 4.5)) / 2 - 1.5))); } }
+  v.speed = lerp(v.speed || 0, desired, 1 - Math.exp(-(desired < (v.speed || 0) ? 4 : 1.5) * dt));
+  p.addScaledVector(f, v.speed * dt); p.y = groundY(p.x, p.z, p.y);
+  for (const w of v.wheels || []) w.rotation.x += v.speed * dt / 0.4;
+  return false;
+}
+// A police car sent after you drives there along the roads (lights and siren on), re-planning as you move.
+function policeRespond(v, dt) {
+  const ai = v.ai, goal = ai.dispatch?.station === 'patrol' ? policeLastSeen : policeTarget();
+  ai.routeAge = (ai.routeAge || 0) + dt;
+  const end = ai.route?.pts[ai.route.pts.length - 1], done = ai.route && ai.route.i >= ai.route.pts.length;
+  if (!ai.route || (ai.routeAge > 6 && end && distXZ(end, goal) > 50) || (done && ai.routeAge > 3)) { const pts = roadRouter(v.group.position, goal); ai.route = { pts: pts || [goal.clone()], i: 0 }; ai.routeAge = 0; }
+  followRoute(v, ai.route, dt, 17, false);
+}
+// After a chase, a patrol car drives back to its beat on the town grid (it used to jump straight there).
+function policeRejoin(v, dt) {
+  const ai = v.ai, node = nearestNode(v.group.position), np = nodePos(...node);
+  if (!ai.rejoinRoute) { const pts = distXZ(v.group.position, np) > 6 ? roadRouter(v.group.position, np) : null; ai.rejoinRoute = { pts: pts ? [...pts, np] : [np], i: 0 }; }
+  if (!followRoute(v, ai.rejoinRoute, dt, 11, true)) return false;
+  ai.rejoinRoute = null; ai.rejoin = false; ai.from = node; ai.prev = null; ai.to = nextNode(node, null); ai.s = 0;
+  return true;
+}
 function trafficDrive(v, dt) {
   const ai = v.ai;
   let f = laneFrame(ai);
@@ -8100,7 +8141,7 @@ function policeCanSee(v, target) {
 // station and has driven there along the streets. Nobody appears out of nowhere.
 function policeEngaged(v) {
   const t = policeTarget(), d = distXZ(v.group.position, t);
-  if (v.ai.alerted) { if (d > 170 && !policeCanSee(v, t)) { v.ai.alerted = false; v.ai.dispatch = { station: 'patrol' }; v.ai.from = null; return false; } return true; }   // lost you: back to the streets to find you again
+  if (v.ai.alerted) { if (d > 170 && !policeCanSee(v, t)) { v.ai.alerted = false; v.ai.dispatch = { station: 'patrol' }; v.ai.route = null; return false; } return true; }   // lost you: back to the streets to find you again
   if (d < 55 || (d < 140 && policeCanSee(v, t))) { v.ai.alerted = true; v.ai.dispatch = null; return true; }
   return false;
 }
@@ -8113,18 +8154,21 @@ function requestPoliceBackup() {
   const st = civicBuildings.filter(b => b.type === 'police' && b.alive !== false).sort((a, b) => distXZ(a, target) - distXZ(b, target))[0];
   if (!st) return;
   let unit = vehicles.find(v => v.kind === 'police' && v.ai?.parked && !v.disabled && distXZ(v.group.position, st) < 45);   // the station's own car
+  const fromGarage = !unit;
   if (!unit) { if (vehicles.filter(v => v.kind === 'police' && !v.ai?.parked).length >= 8) return; unit = spawnTraffic('police', 0xf5f6fa); }
-  const node = nearestNode(st), goal = nearestNode(target);
-  Object.assign(unit.ai, { parked: false, chasing: false, alerted: false, from: node, prev: null, to: towardNode(node, null, goal), s: 0, dispatch: { station: st.name } });
-  if (!unit.stationHome) { const f = laneFrame(unit.ai); unit.group.position.copy(f.pos); unit.group.rotation.y = Math.atan2(f.dir.x, f.dir.z); }   // it pulls out of the station onto the street
-  const eta = Math.max(10, Math.round((Math.abs(node[0] - goal[0]) + Math.abs(node[1] - goal[1])) * 40 / 15 + distXZ(nodePos(...goal), target) / 15));
+  // it drives over along the roads: out of the station's garage (or from its parking space) onto the street outside
+  const path = roadRouter(fromGarage ? new THREE.Vector3(st.x, 0, st.z) : unit.group.position, target);
+  if (fromGarage) { const s0 = path?.[0] || new THREE.Vector3(st.x, 0, st.z); unit.group.position.set(s0.x, groundY(s0.x, s0.z), s0.z); if (path?.[1]) unit.group.rotation.y = Math.atan2(path[1].x - s0.x, path[1].z - s0.z); unit.speed = 0; }
+  Object.assign(unit.ai, { parked: false, chasing: false, alerted: false, rejoin: false, rejoinRoute: null, homeRoute: null, dispatch: { station: st.name }, route: path ? { pts: path, i: 0 } : null, routeAge: 0 });
+  let len = 0; if (path) for (let i = 1; i < path.length; i++) len += path[i].distanceTo(path[i - 1]); else len = distXZ(st, target) * 1.3;
+  const eta = Math.max(10, Math.round(len / 15));
   toast(`🚓 ${st.name} has sent a car after you. It's driving over (about ${eta} s).`);
   pursuitBackupCooldown = 25;
 }
 function updatePursuit(dt) {
   if(wanted>0&&transitArrestTarget(transport))wanted=Math.max(wanted,30);
   pursuitBackupCooldown = Math.max(0, pursuitBackupCooldown - dt);
-  if (wanted <= 0) { for (const v of vehicles) if (v.kind === 'police' && v.ai && (v.ai.alerted || v.ai.dispatch)) { v.ai.alerted = false; v.ai.dispatch = null; } return; }
+  if (wanted <= 0) { for (const v of vehicles) if (v.kind === 'police' && v.ai && (v.ai.alerted || v.ai.dispatch)) { v.ai.alerted = false; v.ai.dispatch = null; v.ai.route = null; if (!v.stationHome) v.ai.rejoin = true; } return; }
   const target = inCar && driving ? driving.group.position : player.position;
   const seen = !dungeon && !inCivicInterior && !sewers?.underground && !metro?.underground && vehicles.some(v => v.kind === 'police' && v.ai && !v.disabled && policeCanSee(v, target));
   if (seen) { policeLastSeen.copy(target); wanted = Math.max(wanted, 30); }
@@ -8329,19 +8373,13 @@ function updateVehicles(dt) {
     if (v.ai?.officer?.out && !(v.kind === 'police' && wanted > 0)) { const o = v.ai.officer; o.out = false; o.h.root.visible = false; if (o.e) { o.e.hidden = true; if (!o.e.alive) { o.e.alive = true; o.e.hp = o.e.maxHp; o.e.respawn = 0; o.h.rig.rotation.set(0, 0, 0); o.h.rig.position.y = 0; } o.e.copAngry = 0; } o.downNoted = false; }   // chase over: the officer is back in the car
     if (v === driving || !v.ai) driveVehicle(v, dt);
     else if (v.kind === 'police' && wanted > 0 && !dungeon && policeEngaged(v)) policeChase(v, dt);
-    else if (v.kind === 'police' && v.ai.dispatch) { if (!v.ai.from) { v.ai.from = nearestNode(v.group.position); v.ai.to = towardNode(v.ai.from, null, nearestNode(policeTarget())); v.ai.s = 0; } v.ai.parked = false; trafficDrive(v, dt); }   // on the way from the station
-    else if (!v.ai.from && !v.ai.chasing && v.kind !== 'tank' && !(v.kind === 'police' && v.stationHome)) { v.speed = 0; continue; }   // no lane route: just wait (never crash the traffic code)
+    else if (v.kind === 'police' && v.ai.dispatch) { v.ai.parked = false; v.ai.homeRoute = null; policeRespond(v, dt); }   // on the way from the station, along the roads
+    else if (!v.ai.from && !v.ai.chasing && !v.ai.rejoin && v.kind !== 'tank' && !(v.kind === 'police' && v.stationHome)) { v.speed = 0; continue; }   // no lane route: just wait (never crash the traffic code)
     else if (v.kind === 'tank' && militaryAlert > 0 && !dungeon) tankChase(v, dt);
-    else if(v.kind==='police'&&v.stationHome){const delta=v.stationHome.clone().sub(v.group.position).setY(0),distance=delta.length();if(distance<3){v.ai.parked=true;v.ai.chasing=false;v.speed=0;}else{v.group.rotation.y=Math.atan2(delta.x,delta.z);v.speed=Math.min(10,distance);v.group.position.addScaledVector(delta.normalize(),v.speed*dt);v.group.position.y=groundY(v.group.position.x,v.group.position.z);}}
+    else if(v.kind==='police'&&v.stationHome){const h=v.stationHome;if(distXZ(v.group.position,h)<3&&!v.ai.homeRoute){v.ai.parked=true;v.ai.chasing=false;v.speed=0;}else{if(!v.ai.homeRoute){const pts=roadRouter(v.group.position,h);v.ai.homeRoute={pts:[...(pts||[]),h.clone()],i:0};}if(followRoute(v,v.ai.homeRoute,dt,11,true)){v.ai.homeRoute=null;v.ai.parked=true;v.ai.chasing=false;v.speed=0;}}}   // back to the station along the roads, then into its space
     else {
-      if (v.ai.chasing) {   // chase over: head back onto the roads
-        v.ai.chasing = false;
-        v.ai.from = nearestNode(v.group.position);
-        v.ai.to = nextNode(v.ai.from, null);
-        v.ai.prev = null;
-        v.ai.s = 0;
-      }
-      trafficDrive(v, dt);
+      if (v.ai.chasing) { v.ai.chasing = false; v.ai.rejoin = true; }   // chase over: drive back to the beat along the roads
+      if (!v.ai.rejoin || policeRejoin(v, dt)) trafficDrive(v, dt);
     }
     resolveRoadMovement(v, roadStart, dt);
     resolveRailCollision(v,roadStart);
@@ -9461,8 +9499,8 @@ roadWear = createRoadWear({ scene, makeTex, groundY, toast, interactables, isRoa
     { name: 'Help resurface this road', icon: '🛠️', price: 0, desc: 'Grab a shovel: +40 gold, +8 XP, −15 energy, and this job finishes quickly.', onBuy: () => { if (stats.energy < 15) { toast('You are too tired to help right now.'); return false; } if (!roadWear.help(crew)) { toast('They are packing up.'); return false; } stats.gold += 40; stats.energy -= 15; gainXp(8); toast('🛠️ You help lay fresh tarmac: +40 gold, +8 XP.'); snackShop.close(); return false; } }]); } });
 roadWear.neglect?.(slum?.neglected||[]);   // Cinder Row's lanes stay broken: the council never comes
 // Westhaven Recovery: flatbed tow trucks that winch wrecks on and carry them away (see recovery.js).
-recovery = createRecovery({ scene, vehicles, makeVehicle, toast, groundY, makeTex, colliders, raiseWanted, blocked: (x, z, r) => blockedAt(x, z, r), isRoad: isRoadAt, roadRects: () => roadRectList, waypoint: d => setWaypoint(d), destinations: townPlaces.destinations,
-  onUnloaded(truck, w, scrap) { if (!scrap) return toast('The wreck is off the truck.');
+recovery = createRecovery({ scene, vehicles, makeVehicle, toast, groundY, makeTex, colliders, raiseWanted, roadRoute: (a, b) => roadRouter(a, b), followRoute, blocked: (x, z, r) => blockedAt(x, z, r), isRoad: isRoadAt, roadRects: () => roadRectList, waypoint: d => setWaypoint(d), destinations: townPlaces.destinations,
+  onUnloaded(truck, w, scrap) { if (truck.taskDriven) return; if (!scrap) return toast('The wreck is off the truck.');   // (the company's own trucks drop wrecks off without anyone paying you)
     const call = recovery.breakdown?.v === w; if (call) recovery.clearBreakdown();
     if (careers?.job?.tow && !truck.stolenFlag) { const fee = call ? 60 : 35; careers.finishTow(fee); }
     else { const cash = 55 + Math.floor(Math.random() * 45); stats.gold += cash; toast(`💷 The yard pays ${cash} gold cash for the wreck. No questions asked... mostly.`); } } });

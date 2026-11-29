@@ -2,7 +2,9 @@
 // The truck has a tilting flatbed, a winch with a cable that hooks onto the wreck, wheel straps
 // that hold it down, and amber beacons. Loading is animated: the bed tilts back, the winch drags the
 // wreck up onto the bed, the bed levels and the straps go on.
-//   * When a car is wrecked, a recovery truck comes out, loads it and drives it away.
+//   * When a car is wrecked, a recovery truck comes out of the depot (one of the trucks parked in the yard, or one
+//     from the road if they're all out), drives there along the roads, loads it, brings it back to the yard, drops it
+//     in the bay for scrap and parks again.
 //   * The depot keeps trucks in the yard. Steal one and freelance (the scrapyard pays cash for any
 //     wreck), or get hired as a recovery driver (careers.js) and take call-outs to broken-down cars.
 import * as THREE from 'three';
@@ -122,15 +124,31 @@ export function createRecovery(ctx) {
   // Nothing gets dragged or driven through a wall: the straight line between two points must be clear.
   const clear = (ax, az, bx, bz, skip = 2) => { if (!ctx.blocked) return true; const L = Math.hypot(bx - ax, bz - az); for (let d = skip; d < L - skip; d += 0.5) { const t = d / L; if (ctx.blocked(ax + (bx - ax) * t, az + (bz - az) * t, 0.45)) return false; } return true; };
   const clearSpot = (from, minR, maxR) => { for (let k = 0; k < 48; k++) { const a = k * 2.399, r = minR + (k % 4) * (maxR - minR) / 3, x = from.x + Math.cos(a) * r, z = from.z + Math.sin(a) * r; if (!ctx.blocked?.(x, z, 2) && clear(x, z, from.x, from.z, 4)) return new THREE.Vector3(x, 0.15, z); } return null; };
-  // ---------- AI recovery: clear wrecks (replaces the old generic tow car) ----------
+  // ---------- AI recovery: clear wrecks ----------
+  // Out of the yard, along the roads to the wreck, load it, back along the roads, drop it in the bay, park.
   const jobs = [];
+  const SLOTS = [-7, 0, 7].map(dx => new THREE.Vector3(DEPOT.x + dx, 0.15, DEPOT.z - 8));   // the parking spaces (facing the gate)
+  const GATE = new THREE.Vector3(DEPOT.x, 0.15, DEPOT.z + DEPOT.d / 2 + 1), OUTSIDE = new THREE.Vector3(DEPOT.x, 0.15, DEPOT.z + DEPOT.d / 2 + 6);
+  const BAY = new THREE.Vector3(DROP.x, 0.15, DROP.z);
+  const routeTo = (from, to) => { const pts = ctx.roadRoute?.(from, to); return pts?.length ? pts : [to.clone()]; };
+  const go = (j, pts) => { j.route = { pts, i: 0 }; };
   function dispatch(wreck) {
     if (!wreck || wreck.towDispatched || wreck.carriedBy) return;
     wreck.towDispatched = true;
-    const dest = wreck.group.position.clone(), a = Math.random() * Math.PI * 2, start = clearSpot(dest, 35, 80) || dest.clone().add(new THREE.Vector3(Math.cos(a) * 70, 0, Math.sin(a) * 70));
-    const t = makeTowTruck(0xf2b707, true); t.ai = null; t.noSteal = true; t.group.position.copy(start); t.group.position.y = 0.15;
-    jobs.push({ t, wreck, phase: 'drive', dest, exit: null, timer: 0 });
-    toast('🚛 A recovery truck is on its way to clear the wreck.');
+    const dest = wreck.group.position.clone();
+    let t = parked.find(p => !p.towState && !p.carrying && !p.stolenFlag && vehicles.includes(p) && SLOTS.some(s => s.distanceTo(p.group.position) < 2));
+    if (t) { parked.splice(parked.indexOf(t), 1); t.slot = SLOTS.find(s => s.distanceTo(t.group.position) < 2); }
+    else { t = makeTowTruck(0xf2b707, true); t.group.position.copy(GATE); t.slot = null; }   // all the yard's trucks are out: one comes in off the road
+    t.ai = null; t.noSteal = true; t.taskDriven = true; t.speed = 0;
+    const j = { t, wreck, phase: 'out', dest, timer: 0 };
+    go(j, [GATE.clone(), OUTSIDE.clone(), ...routeTo(OUTSIDE, dest)]);
+    jobs.push(j);
+    toast('🚛 Westhaven Recovery has sent a truck for the wreck.');
+  }
+  function finish(j, i) {   // parked again in the yard (or gone back out on the road, if it came in from outside)
+    const t = j.t; t.taskDriven = false; t.noSteal = false; t.speed = 0; jobs.splice(i, 1);
+    if (t.slot) { t.group.position.copy(t.slot); parked.push(t); }   // (nose in, like it drove in)
+    else { scene.remove(t.group); const k = vehicles.indexOf(t); if (k >= 0) vehicles.splice(k, 1); }
   }
 
   // ---------- player-driven recovery ----------
@@ -183,13 +201,29 @@ export function createRecovery(ctx) {
     // AI trucks
     for (let i = jobs.length - 1; i >= 0; i--) {
       const j = jobs[i], t = j.t, p = t.group.position;
-      if (j.phase === 'drive' || j.phase === 'leave') {
-        const target = j.phase === 'drive' ? j.dest : j.exit, dir = tmp.set(target.x - p.x, 0, target.z - p.z), dist = dir.length();
-        const stop = j.phase === 'drive' ? 7.5 : 2;
-        if (dist > stop) { dir.normalize(); p.addScaledVector(dir, Math.min(11, dist) * dt); t.speed = 9; t.group.rotation.y += Math.atan2(Math.sin(Math.atan2(dir.x, dir.z) - t.group.rotation.y), Math.cos(Math.atan2(dir.x, dir.z) - t.group.rotation.y)) * Math.min(1, dt * 4); }
-        else if (j.phase === 'drive') { t.speed = 0; if (!vehicles.includes(j.wreck) && !j.wreck.carriedBy) { j.phase = 'leave'; j.exit = clearSpot(p, 60, 110) || p.clone().add(new THREE.Vector3(110, 0, 0)); } else { j.phase = 'load'; t.group.rotation.y = Math.atan2(p.x - j.dest.x, p.z - j.dest.z); startLoad(t, j.wreck); } }
-        else { scene.remove(t.group); const k = vehicles.indexOf(t); if (k >= 0) vehicles.splice(k, 1); if (t.carrying) scene.remove(t.carrying.group); jobs.splice(i, 1); }
-      } else if (j.phase === 'load' && !t.towState && t.carrying) { j.phase = 'leave'; const a = Math.random() * Math.PI * 2; j.exit = clearSpot(j.t.group.position, 60, 110) || j.dest.clone().add(new THREE.Vector3(Math.cos(a) * 110, 0, Math.sin(a) * 110)); toast('🚛 Wreck winched on and strapped down. The recovery truck heads back to the yard.'); }
+      if (j.phase === 'out') {
+        const lost = !vehicles.includes(j.wreck) && !j.wreck.carriedBy;   // it's gone (someone else took it)
+        if (lost) { j.phase = 'home'; go(j, [...routeTo(p, OUTSIDE), GATE.clone(), BAY.clone()]); j.empty = true; continue; }
+        const near = p.distanceTo(j.dest) < 9;
+        if (!near && !ctx.followRoute(t, j.route, dt, 11, true)) continue;
+        if (!near) { go(j, [j.dest.clone()]); if (p.distanceTo(j.dest) > 9) continue; }   // the last bit, off the road to where it lies
+        t.speed = 0; j.phase = 'load'; t.group.rotation.y = Math.atan2(p.x - j.dest.x, p.z - j.dest.z); startLoad(t, j.wreck);
+      } else if (j.phase === 'load') {
+        if (t.towState || !t.carrying) continue;
+        j.phase = 'home'; go(j, [...routeTo(p, OUTSIDE), GATE.clone(), BAY.clone()]);
+        toast('🚛 Wreck winched on and strapped down. The recovery truck is taking it back to the yard.');
+      } else if (j.phase === 'home') {
+        if (!ctx.followRoute(t, j.route, dt, 11, true)) continue;
+        t.speed = 0;
+        if (t.carrying) { j.phase = 'unload'; startUnload(t, true); }
+        else j.phase = 'park';
+        if (j.phase === 'park') go(j, t.slot ? [t.slot.clone().setZ(t.slot.z + 6), t.slot.clone()] : [OUTSIDE.clone(), ...routeTo(OUTSIDE, OUTSIDE.clone().add(new THREE.Vector3(120, 0, 0)))]);
+      } else if (j.phase === 'unload') {
+        if (t.towState || t.carrying) continue;
+        j.phase = 'park'; go(j, t.slot ? [t.slot.clone().setZ(t.slot.z + 6), t.slot.clone()] : [GATE.clone(), OUTSIDE.clone(), ...routeTo(OUTSIDE, OUTSIDE.clone().add(new THREE.Vector3(120, 0, 0)))]);
+      } else if (j.phase === 'park') {
+        if (ctx.followRoute(t, j.route, dt, 6, false)) finish(j, i);
+      }
     }
   }
   return { update, makeTowTruck, dispatch, action, startLoad, startUnload, spawnBreakdown, parked, get breakdown() { return breakdown; }, clearBreakdown() { breakdown = null; }, atDepot };
