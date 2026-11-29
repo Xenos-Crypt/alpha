@@ -3,7 +3,7 @@
 //   the north housing grid to the fair road and the boulevard, the driving-test track to the
 //   north road, the raceway to the boulevard, the east industrial grid to the town's east road,
 //   the far-east grid, the military-airfield road (with its gap filled) and the south-east road down
-//   to the business district, and the airport and the west road round to the town.
+//   to the business district, the airport and the west road round to the town, and the hospital's driveway.
 import * as THREE from 'three';
 
 // [x0, x1, z0, z1]: axis-aligned stretches of road (each overlaps the roads it joins)
@@ -17,6 +17,7 @@ export const LINKS = [
   [1260, 1273, 114, 127],                                // the gap in the airfield road
   [954, 966, 120, 565],                                  // airfield road <-> south-east road <-> business district
   [-667, -657, 125, 262], [-667, -324, 252, 262], [-334, -324, 115, 505], [-334, -176, 115, 125],   // airport and the west road <-> town
+  [-176.5, -169.5, -234, -185],                          // the hospital's driveway <-> the road beside it (ambulances had no way out)
 ];
 
 // The long country stretches aren't flat: they rise and fall over gentle hills (never steeper than
