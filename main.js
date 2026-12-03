@@ -8266,6 +8266,19 @@ function policeChase(v, dt) {
   v.speed=lerp(v.speed,captureSpeed,1-Math.exp(-3*dt));
   ai.warningTimer=(ai.warningTimer||0)-dt;if(ai.warningTimer<=0&&d<35){toast('Police: stop and surrender. Use Interact near an officer.');ai.warningTimer=10;}
   policeShoot(v, ai, d, actualTarget, dt);
+  // Something in the way (a building between it and you): it drives round by the roads instead of into the wall
+  if (!transitTarget && d > 25 && !ai.officer?.out) {
+    ai.chaseCheck = (ai.chaseCheck || 0) - dt;
+    if (ai.chaseCheck <= 0) { ai.chaseCheck = 0.5; ai.chaseBlocked = !openLine(p, tp, 1.4); }
+    if (ai.chaseBlocked) {
+      ai.chaseAge = (ai.chaseAge || 0) + dt;
+      const end = ai.chaseRoute?.pts[ai.chaseRoute.pts.length - 1];
+      if (!ai.chaseRoute || ai.chaseAge > 2 && end && distXZ(end, tp) > 15) { const pts = roadRouter(p, tp) || []; ai.chaseRoute = { pts: [...pts, new THREE.Vector3(tp.x, 0, tp.z)], i: 0 }; ai.chaseAge = 0; }
+      followRoute(v, ai.chaseRoute, dt, 20, false);
+      return;
+    }
+    ai.chaseRoute = null;
+  }
   // Close enough: pull over, and an officer gets out and comes to cuff you on foot (or drag you out of your stopped car).
   if(!transitTarget&&(ai.officer?.out||(d<16&&(!inCar||Math.abs(driving.speed)<1.5)))){policeOnFoot(v,ai,dt);return;}
   const h = v.group.rotation.y;
