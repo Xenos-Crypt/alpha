@@ -261,6 +261,9 @@ export function buildInteriors({ scene, colliders, camBlockers = [], sitSpots, m
       const h = makePerson({ outfit, pants, hair, skin });
       h.root.position.set(x0 + x, y0 + (sit ? seatY + 0.1 - 0.88 : 0.1), z0 + z); h.root.rotation.y = rot; h.root.visible = false; scene.add(h.root);
       if (sit) for (const leg of [h.legL, h.legR]) leg.pivot.rotation.x = -Math.PI / 2;
+      // the chair a member of staff sits in is theirs: nobody else (a resident shown at a desk, or you) sits
+      // down in it too. Two people in one chair showed as one sitting on the other.
+      if (sit) for (const s of sitSpots) if (!s.taken && Math.hypot(s.x - (x0 + x), s.z - (z0 + z)) < 0.45 && Math.abs((s.seatY ?? 0) - y0) < 2) s.taken = 'staff';
       L.workers.push({ h, sit, task, phase: Math.random() * 6 });
     };
     L.F = F; L.spot = spot; L.seat = seat; L.B = B; L.Cyl = Cyl; L.x0 = x0; L.z0 = z0;

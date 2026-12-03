@@ -76,10 +76,12 @@ export function buildUniversity(ctx) {
       const bag = new THREE.Mesh(boxGeo, mat(0x333333)); bag.scale.set(0.35, 0.4, 0.15); bag.position.set(0, 1.35, -0.25); h.rig.add(bag); students.push({ h, r, t: i * 5 }); });
   }
   let clock = 0;
+  let placedOnce = false;
   function update(dt, playerPos) {
     clock += dt;
     hands[0].rotation.z = -clock * 0.02; hands[1].rotation.z = -clock * 0.24;
-    if (Math.hypot(playerPos.x - cx, playerPos.z + 190) > 200) return;
+    const first = !placedOnce; placedOnce = true;   // (the first call always runs once, wherever you are: until it does, its riders and walkers stand where they were made, at (0, 0), in the middle of the junction by Ashford Park)
+    if (Math.hypot(playerPos.x - cx, playerPos.z + 190) > 200 && !first) return;
     for (const s of students) { s.t += dt; const T = 40, f = (s.t % (2 * T)) / T, back = f > 1, u = back ? 2 - f : f, [x0, z0, x1, z1] = s.r;
       s.h.root.position.set(x0 + (x1 - x0) * u, 0.05, z0 + (z1 - z0) * u); s.h.root.rotation.y = Math.atan2((x1 - x0) * (back ? -1 : 1), (z1 - z0) * (back ? -1 : 1)); animatePerson(s.h, true, dt); }
   }

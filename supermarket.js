@@ -116,6 +116,7 @@ export function buildSupermarket(ctx) {
   // ---- per frame: doors slide open when someone is near, shoppers potter about ----
   let clock = 0;
   let wasInside = false, warned = false;
+  let placedOnce = false;
   function update(dt, playerPos) {
     clock += dt;
     // leaving with things in your basket that you haven't paid for
@@ -127,7 +128,8 @@ export function buildSupermarket(ctx) {
     const near = Math.abs(playerPos.x - S.x0) < 4 && Math.abs(playerPos.z - S.door) < 4;
     const open = Math.max(0, Math.min(1, (doors[0].userData.o ?? 0) + (near ? dt * 3 : -dt * 3))); doors[0].userData.o = open;
     doors[0].position.z = S.door - dw / 2 - open * dw * 0.9; doors[1].position.z = S.door + dw / 2 + open * dw * 0.9;
-    if (Math.hypot(playerPos.x - (S.x0 + S.x1) / 2, playerPos.z - cz) > 120) return;
+    const first = !placedOnce; placedOnce = true;   // (the first call always runs once, wherever you are: until it does, its riders and walkers stand where they were made, at (0, 0), in the middle of the junction by Ashford Park)
+    if (Math.hypot(playerPos.x - (S.x0 + S.x1) / 2, playerPos.z - cz) > 120 && !first) return;
     for (const p of people) {
       if (p.still) { animatePerson(p.h, false, dt); continue; }
       p.t += dt; const T = 22, f = (p.t % (2 * T)) / T, back = f > 1, u = back ? 2 - f : f, [x0, z0, x1, z1] = p.r;

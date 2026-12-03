@@ -7070,7 +7070,7 @@ function updateCivicTv(dt) {
 function nearestSitSpot(maxD = 3) {
   let best = null, bestD = maxD;
   for (const s of sitSpots) {
-    if (s.broken || Math.abs(player.position.y - ((s.seatY ?? .5) - .5)) > 1.8 || !usableFromHere(s)) continue;
+    if (s.broken || s.taken || Math.abs(player.position.y - ((s.seatY ?? .5) - .5)) > 1.8 || !usableFromHere(s)) continue;   // (taken: a member of staff sits there)
     const d = Math.hypot(player.position.x - s.x, player.position.z - s.z);
     if (d < bestD) { bestD = d; best = s; }
   }
