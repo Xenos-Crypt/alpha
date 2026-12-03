@@ -183,7 +183,7 @@ export function buildVenues(ctx) {
     B(1, 6, 1, lx + 13, 3, lz - 3, mat(0xffd23f)); const slide = B(1.2, 0.2, 9, lx + 13, 3, lz + 1, mat(0xff5a3c)); slide.rotation.x = -0.55;
     for (let i = 0; i < 6; i++) { const ux = ax - 22 + i * 8.5; B(0.8, 0.35, 2, ux, 0.35, az - 15.5, mat(0xffffff)); seat(ux, az - 15.5, 0, 0.75, 'Relax on a sun lounger'); }
     B(20, 4, 8, ax, 2, az + 46, mat(0xdfe6ea), true); signBoard('ASHFORD AQUATICS', ax, 5, az + 41.8, 10, Math.PI, '#1f8fd1');
-    enterable('community_centre', 'Ashford Aquatics Changing Rooms', ax, az + 46, 20, 8);
+    enterable('community_centre', 'Ashford Aquatics Changing Rooms', ax, az + 46, 20, 8); civicBuildings.at(-1).doorFace = -1;   // entrance under the sign, facing the pool
     signBoard('LIDO · 50 M', ax, 2.5, az - 17.5, 5, 0, '#1f8fd1');
     dest('Ashford Aquatics', ax, az - 22);
   }

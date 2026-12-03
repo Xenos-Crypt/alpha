@@ -52,7 +52,7 @@ export function buildUniversity(ctx) {
   for (const hnd of hands) { hnd.geometry = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.45, 0); }
   sign('SENATE HOUSE', 'lectures · registry · exams', 9, sh.x, 12.0, sh.z + sh.d / 2 + 4.85, 0);
   colliders.push({ minX: sh.x - sh.w / 2, maxX: sh.x + sh.w / 2, minZ: sh.z - sh.d / 2, maxZ: sh.z + sh.d / 2 });
-  civicBuildings.push({ type: 'university', name: 'University of Westhaven', x: sh.x, z: sh.z, minX: sh.x - sh.w / 2, maxX: sh.x + sh.w / 2, minZ: sh.z - sh.d / 2, maxZ: sh.z + sh.d / 2 });
+  civicBuildings.push({ type: 'university', name: 'University of Westhaven', x: sh.x, z: sh.z, minX: sh.x - sh.w / 2, maxX: sh.x + sh.w / 2, minZ: sh.z - sh.d / 2, maxZ: sh.z + sh.d / 2, door: { x: sh.x, z: sh.z + sh.d / 2 } });   // the portico door
 
   // Library (west) and Science & Engineering (east), facing the quad
   for (const [x, name, type, sub, col] of [[682, 'University Library', 'library', 'reading rooms · archives', stone], [768, 'Faculty of Science and Engineering', 'university', 'labs · workshops · lecture halls', mat(0xb7b9bb)]]) {
@@ -64,7 +64,7 @@ export function buildUniversity(ctx) {
     B(3.2, 0.5, 7, x + fx * (w / 2 + 1.7), 5.2, -190, stone);
     sign(name.toUpperCase(), sub, 8, x + fx * (w / 2 + 3.5), 6.2, -190, fx > 0 ? Math.PI / 2 : -Math.PI / 2);
     colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: -190 - d / 2, maxZ: -190 + d / 2 });
-    civicBuildings.push({ type, name, x, z: -190, minX: x - w / 2, maxX: x + w / 2, minZ: -190 - d / 2, maxZ: -190 + d / 2 });
+    civicBuildings.push({ type, name, x, z: -190, minX: x - w / 2, maxX: x + w / 2, minZ: -190 - d / 2, maxZ: -190 + d / 2, door: { x: x + fx * (w / 2), z: -190 } });   // the door facing the quad
   }
   ctx.destinations?.push({ name: 'University of Westhaven', x: cx, z: CAMPUS.gateZ + 4 });
 
