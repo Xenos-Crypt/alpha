@@ -2,6 +2,34 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-03 (later) — Junctions no longer starve cars while someone waits at the crossing (PR #150, merged)
+
+**Decision:** In `junction-control.js`, a road that has waited 60 s without a proper green (at least 4 s) now gets its full green, then the cross road, before crossing calls are served again. A person standing at a crossing (a resident at the kerb, or the player) kept calling the pedestrian phase and the clear phase handed it straight back, so cars there never got a green and traffic jammed (owner's report).
+
+**Tested:** new check in `junction-control.test.mjs` (pedestrian always waiting, 5 min: before 0 s car green on both roads, after at least 30 s each); the game's 222 junctions run for 5 min of signal logic: 143 starved before, 2 after (both held "occupied" by frozen test vehicles).
+
+**Rejected:** removing pedestrian priority. **Noted for later:** the pedestrian phase can still run 22.5 s while someone merely stands at the kerb; real crossings extend only for people actually crossing. City taxis waiting at their ranks (80, 4), (0, 684), (320, 764), (680, 244), (1080, -196) look stuck but are parked by design.
+
+## 2026-12-03 — The 52 buildings with no door get one, where their entrance really is
+
+**Decision:** `buildDoors` (doors.js) runs once, part-way through building the world, and gave a door only to the buildings registered by then. Every module built after it (venues, Northhaven, the regional police stations, the Presidential Residence, the cinema, the university) left its buildings with no door at all: nothing visible to walk up to, and "E: Enter" offered from any wall, back and sides included. `venues.js` even sets `doorFace` and says "the real door is added by doors.js", but it never was. Now `buildDoors` returns `adopt()`, which `main.js` calls once after the last module is built: every enterable building still without a door gets one, on the side its module names (`doorFace`), using the same door-only entry rule as 2026-11-28. Buildings that already have a door, walk-ins and `noDoor` buildings are left alone; the first 25 doors are unchanged.
+- Each module now says where its visible entrance is: Northhaven (`world-expansion.js`) and the regional police stations and Presidential Residence (`regional-facilities.js`) have a gap in their z-min wall under the sign, so `doorFace: -1`; the Aquatics changing rooms face the pool (`doorFace: -1`); the Starlight Cinema already has a glass door on its west face and the Senate House and the two faculty buildings already have drawn doors, so they record those as door points (no second door drawn).
+- `capital-services.js`: the seven Capital service buildings (Government Offices (300, 900), Capital Supermarket, Clinic, School, Police Reception, Community Market and Centre, x 340…380, z 740…860) had their door on the solid east wall, while the open entrance is a 6 m gap in the z-9 wall. Their door now goes in the gap (`doorFace: -1`).
+
+**Where:** 48 new door meshes and 4 door points, e.g. Northhaven civic row (x 980…1180, z -300…-220, doors at z-11), Riverside / Capital / Poison Land police stations (-60, 689), (380, 889), (620, 289), Presidential Residence (500, 864), the business district and Entertainment Quarter (x -335…940, z 1068 and 1132, doors facing the boulevard at z 1100), the hotels at z 1200, the community halls at (-60, -180), (-140, 820), (380, 648), Pixel Palace (330, -730), Starlight Cinema (528, -680), University (725, -246), (682, -190), (768, -190).
+
+**Why:** The last item on the 2026-11-28 list, and the same rule the owner reported: you could walk to the back of a casino, a hotel or a police station and go in. It is also "said must match seen": these buildings were enterable with no door to be seen. Fixed at the cause (doors built before the modules that need them), not building by building. No save keys, colliders, interiors or walking heights touched.
+
+**Tested:** `npm run build`, `npm test` (68 pass, one new test in `door-clearance.test.mjs` for `adopt()`). Headless sweep over every enterable building: before, 52 without a door, each enterable from behind and the sides; after, 0 without a door, 199/199 enterable from 2 m in front of the door, 0 from behind, 0 from the sides; mesh doors 25 → 73. In-game prompt checks (Rusty Anchor, Riverside police, Northhaven Hospital, Grand Ashford Hotel, Starlight Cinema, Senate House, Capital Clinic, Government Offices): "E: Enter …" in front of the door, nothing behind or beside. Screenshots before/after show the doorway gap now holding a sliding/revolving/swing door. No page errors.
+
+**Input this run:** no open issues, no Petitions issue, no open PRs. Supabase `world_bugs` (fixed = false), `world_events`, `world_entities`: empty. Vercel production logs: no `[world-report]` lines in the last 50 minutes.
+
+**Problems noted for later:**
+- The Capital service buildings' signs read backwards from the street (seen at the Capital Clinic, 380, 731): the sign is drawn facing into the building. Said-vs-seen.
+- Buildings finished later by `building-sites.js` without a walk-in (non-walk-in builds) register after `adopt()` runs, so they still have no door; `building-sites.js` could call `doors.adopt()` when a build finishes.
+- A tree canopy shows through the Riverside police station's doorway (-60, 700); check whether a tree stands inside the footprint.
+- Still open from 2026-11-28: the St. Mary hospital forecourt collider (-200, -210), Frontier buildings 98 (75, -460) and 99 (285, -462); the prison cell blocks A–D (-932…-828, 511…546) offering "Enter" from the street.
+
 ## 2026-11-28 — Buildings are entered at their door, not through the back wall
 
 **Decision:** In `main.js` `nearestCivicBuilding()`, "E: Enter <building>" was offered whenever you stood within 6 m of *any* edge of a building's footprint, so you could walk round to a blank back or side wall and go in (the owner found this). Now, when a building has a door, it is entered only at that door: `doors.js` gains `doorReach(b, p)`, which accepts you only in front of the doorway (no more than 0.3 m behind its plane, 3.5 m out, plus 2.7 m for a revolving drum, and within half the door's width + 1.5 m to either side). Buildings whose door is only a point on the wall get a 3.5 m reach from that point. `frontier-world.js` now records the visible front door of every Frontier building and Frontier Lane house as that point, so they are covered too. Buildings without a door record keep the old edge rule for now (see below), so nothing becomes unenterable.

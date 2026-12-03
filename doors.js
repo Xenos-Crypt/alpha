@@ -80,8 +80,8 @@ export function buildDoors({ scene, buildings, colliders, groundY, playerPos, ho
   }
 
   const doors = [];
-  for (const b of buildings) {
-    if (b.minX == null || b.noDoor || Math.abs(b.x) > 4000 || Math.abs(b.z) > 4000) continue;   // skip pockets far from the world
+  function addDoor(b) {
+    if (b.door || b.walkIn || b.minX == null || b.noDoor || Math.abs(b.x) > 4000 || Math.abs(b.z) > 4000) return;   // skip pockets far from the world
     const f = entrance(b), style = doorStyle(b.type);
     const g = new THREE.Group();
     g.position.set(f.x + f.nx * 0.24, groundY ? groundY(f.x + f.nx * 0.5, f.z + f.nz * 0.5, 0) : 0, f.z + f.nz * 0.24);
@@ -120,6 +120,12 @@ export function buildDoors({ scene, buildings, colliders, groundY, playerPos, ho
     b.door = d;
     doors.push(d);
   }
+  for (const b of buildings) addDoor(b);
+  // Buildings registered by modules that are built after the doors (venues, Northhaven, the
+  // regional police stations, the university, ...) never got one: they had no door to see and
+  // could be entered from any wall. adopt() gives each of them its door, on the side the module
+  // says its entrance is (doorFace), or else on the most open side facing a road.
+  function adopt() { const n = doors.length; for (const b of buildings) addDoor(b); return doors.length - n; }
 
   let lastHour = -1; const _hp = new THREE.Vector3();
   function update(dt) {
@@ -151,5 +157,5 @@ export function buildDoors({ scene, buildings, colliders, groundY, playerPos, ho
       }
     }
   }
-  return { doors, update, isOpen: b => !b.door || b.door.style !== 'shutter' || shopOpen(hourNow()) };
+  return { doors, update, adopt, isOpen: b => !b.door || b.door.style !== 'shutter' || shopOpen(hourNow()) };
 }

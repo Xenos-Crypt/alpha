@@ -264,7 +264,7 @@ export function buildFairExtras(ctx) {
     ['STAR VOYAGE', 'DRAGON KING', 'LOVE IN PARIS', 'THE LAST CLUE'].forEach((t, i) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 2.4), new THREE.MeshBasicMaterial({ map: poster(t, ['#1f3a8a', '#7a0f1f', '#a0306b', '#1a1a1a'][i]) })); p.position.set(x0 - 0.05, 2.0, z + (i < 2 ? -12 - i * 2.2 : 10 + (i - 2) * 2.2)); p.rotation.y = -Math.PI / 2; root.add(p); });
     B(root, 0.1, 2.8, 5, x0 - 0.05, 1.4, z, 0x9fd6ff, { metal: 0.6, rough: 0.1 });
     solid(x0, x1, z0, z1);
-    ctx.civicBuildings?.push({ type: 'cinema', name: CINEMA.name, x, z, minX: x0, maxX: x1, minZ: z0, maxZ: z1 });
+    ctx.civicBuildings?.push({ type: 'cinema', name: CINEMA.name, x, z, minX: x0, maxX: x1, minZ: z0, maxZ: z1, door: { x: x0, z } });   // entered at its glass door under the marquee
     ctx.destinations?.push({ name: CINEMA.name, x: x0 - 5, z });
     person(x0 - 2.5, z + 5, -Math.PI / 2, 0x7a0f1f);
   }

@@ -9754,6 +9754,7 @@ const OVERLAY_IDS=['auth','menu','spawn','classSelect','gameLoading'];
 let overlayCheckAt=0,overlayCovered=true;
 function coveredByOverlay(){const now=performance.now();if(now-overlayCheckAt<250)return overlayCovered;overlayCheckAt=now;overlayCovered=overlayScan();return overlayCovered;}
 function overlayScan(){for(const id of OVERLAY_IDS){const el=document.getElementById(id);if(el&&el.isConnected&&!el.hidden&&getComputedStyle(el).display!=='none'&&getComputedStyle(el).visibility!=='hidden')return true;}return false;}
+doors?.adopt();   // buildings registered after buildDoors (venues, Northhaven, regional police, university, ...) get their door too
 if (window.__aw) window.__aw.diagnostics = { buildings, civicBuildings, planeBlocks, doors, transport, intercityRail, reputation, society, peds };
 boot().catch(error=>window.gameLoading?.fail(error.message));
 frame();
