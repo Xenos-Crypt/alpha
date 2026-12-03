@@ -6511,6 +6511,24 @@ function sleep() {
     toast('You slept. Energy restored.');
   }, 700);
 }
+// Sleeping rough: with the flat padlocked for rent and no gold for the inn or a hotel, a bench
+// was the only bed left, and there was none: energy could only fall, and without energy you can't
+// work to pay the rent. Anyone can doze on a public bench, as in real life, but it is a poor
+// night: you wake stiff, hungrier and grubbier, only part rested and no healthier. A bed is better.
+const ROUGH_SLEEP_ENERGY = 60;
+function sleepRough() {
+  $('fade').style.opacity = 1;
+  setTimeout(() => {
+    stats.energy = Math.max(stats.energy, ROUGH_SLEEP_ENERGY);
+    stats.hunger = Math.max(0, stats.hunger - 20);
+    stats.clean = Math.max(0, (stats.clean ?? 60) - 15);
+    dayTime = (dayTime + 0.3) % 1;
+    reconstructionDays += 0.3;
+    $('fade').style.opacity = 0;
+    toast(`You dozed on the bench. Stiff and cold, but energy is back to ${Math.round(stats.energy)}. A bed would do better.`);
+  }, 700);
+}
+const roughSleepSeat = seat => !!seat && !isToilet(seat) && /bench/i.test(seat.label || '') && !/wait/i.test(seat.label || '') && !inCivicInterior && !interiors.active;
 function eat() {
   stats.hunger = 100;
   toast('You ate a snack. Hunger restored.');
@@ -6808,6 +6826,7 @@ function useToilet(seat, mode) {
 function seatActions(seat) {
   const list = isToilet(seat) ? toiletActions(seat) : [];
   if (movieTv?.near?.(8)) list.push({ label: 'Watch TV', run: () => movieTv.show() });
+  if (roughSleepSeat(seat)) list.push({ label: 'Sleep rough on the bench', run: () => sleepRough() });   // free, but a poor night (see sleepRough)
   return list;
 }
 let handsDirty = false, needWarned = {};

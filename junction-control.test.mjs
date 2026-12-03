@@ -30,4 +30,8 @@ walkers=[];control.update(10);control.update(1.5);
 assert.equal(control.state(j,'car','x'),'red');
 assert.equal(ROAD_LAYOUT.tramZ,0);assert(ROAD_LAYOUT.carLane-1.05>ROAD_LAYOUT.tramHalfWidth);
 for(let i=0;i<200;i++){control.update(.2);assert(!(control.state(j,'car','x')==='green'&&control.state(j,'car','z')==='green'));}
+// Someone standing at the crossing for ever must not hold every car on red: both roads still get full greens.
+{const stay={position:{x:0,z:10}},jc=createJunctionControl({pedestrians:()=>[stay]}),k=jc.register(0,0);let gx=0,gz=0;
+ for(let t=0;t<300;t+=.1){jc.update(.1);if(jc.state(k,'car','x')!=='red')gx+=.1;if(jc.state(k,'car','z')!=='red')gz+=.1;}
+ assert(gx>=30&&gz>=30,`car greens in 5 min with a pedestrian always waiting: x ${gx.toFixed(0)} s, z ${gz.toFixed(0)} s`);}
 console.log('PASS: coordinated phases, hard stop lines, pedestrian > bicycle > tram priority, occupied-junction clearance and separated lanes');
