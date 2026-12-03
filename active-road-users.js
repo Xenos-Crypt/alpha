@@ -17,12 +17,18 @@ export function buildActiveRoadUsers({makeVehicle,makePerson,controller,travelLi
  return {riders,cycles,update(dt){
   for(const r of riders){const {v}=r;if(v.disabled||!v.routeTraffic)continue;
    const p=v.group.position,dir={x:r.direction,z:0};
+   // turning round at the end of the boulevard: a U-turn across the road (it used to jump straight into the other lane)
+   if(r.uturn){const u=r.uturn;u.t=Math.min(Math.PI,u.t+v.ai.cruise*.7*dt/r.lane);
+    p.x=u.cx+u.d*r.lane*Math.sin(u.t);p.z=-u.d*r.lane*Math.cos(u.t);p.y=groundY(p.x,p.z,p.y);v.group.rotation.y=Math.atan2(u.d*Math.cos(u.t),u.d*Math.sin(u.t));v.speed=v.ai.cruise*.7;
+    for(const wheel of v.wheels)wheel.rotation.x+=v.speed*dt/.36;
+    if(u.t>=Math.PI){r.uturn=null;r.direction=-u.d;p.z=-r.direction*r.lane;v.group.rotation.y=r.direction*Math.PI/2;r.target.set(r.direction>0?580:20,0,p.z);}
+    continue;}
    let desired=v.ai.cruise;const requested=desired*dt;
    const allowed=v.kind==='bicycle'?controller.limitTravel(p,dir,requested,{kind:'bicycle',length:v.length}):travelLimit(p,dir,requested,v);
    v.speed=dt>0?allowed/dt:0;p.x+=r.direction*allowed;p.y=groundY(p.x,p.z,p.y);
    for(const wheel of v.wheels)wheel.rotation.x+=v.speed*dt/.36;
    if(v.kind==='bicycle'){const phase=p.x*.7;for(const [h,offset]of [[r.h.legL,0],[r.h.legR,Math.PI]])h.pivot.rotation.x=-.75+Math.sin(phase+offset)*.17;}
-   if(p.x>579||p.x<21){r.direction*=-1;p.x=THREE.MathUtils.clamp(p.x,21,579);p.z=-r.direction*r.lane;v.group.rotation.y=r.direction*Math.PI/2;r.target.set(r.direction>0?580:20,0,p.z);}
+   if(p.x>579||p.x<21){p.x=THREE.MathUtils.clamp(p.x,21,579);r.uturn={cx:p.x,d:r.direction,t:0};}
   }
  }};
 }

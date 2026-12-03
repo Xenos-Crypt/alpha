@@ -29,14 +29,20 @@ export function createJunctionControl({vehicles=()=>[],pedestrians=()=>[],cycles
    // A waiting tram gets its turn even when people keep arriving at the crossing.
    j.tramWait=tram&&j.mode!=='tram'?(j.tramWait||0)+dt:0;
    const priority=tram&&j.tramWait>8?'tram':j.zebra&&ped?'pedestrians':j.zebra&&bike?'bicycles':tram?'tram':null;
+   // Once people (or bikes) have had their crossing, both directions of cars get a green of at least 8 s before
+   // anyone else does: on a busy crossing someone always wants to cross, and the cars used to wait at the line for ever.
+   const carMode=j.mode==='cars-x'||j.mode==='cars-z';
+   if(carMode&&j.guard&&j.age>=8){j.guard=false;j.owed=Math.max(0,(j.owed||0)-1);}
+   const want=priority&&!((j.owed>0||j.guard)&&priority!=='tram')?priority:null;
    if(j.mode==='clear'){
-    if(priority)j.next=priority;
-    if(j.age>=1.5&&!occupied(j)){j.mode=j.next;j.age=0;}
-   }else if(priority&&priority!==j.mode){j.next=priority;j.mode='clear';j.age=0;}
+    if(want)j.next=want;
+    if(j.age>=1.5&&!occupied(j)){j.mode=j.next;j.age=0;if(j.owed>0&&(j.mode==='cars-x'||j.mode==='cars-z'))j.guard=true;}
+   }else if(want&&want!==j.mode&&(!carMode||!j.guard||j.age>=8)){j.next=want;j.mode='clear';j.age=0;}
    else{
     const duration=j.mode==='pedestrians'?9:j.mode==='bicycles'?5:j.mode==='tram'?6:10;
     // A phase can't be held forever by a steady stream of demand: everyone else gets a turn too.
     if(j.age>=duration&&(j.age>=duration*2.5||!((j.mode==='pedestrians'&&ped)||(j.mode==='bicycles'&&bike)||(j.mode==='tram'&&tram)))){
+     if(!carMode)j.owed=2;else if(j.guard){j.guard=false;j.owed=Math.max(0,(j.owed||0)-1);}
      j.next=j.mode==='cars-x'?'cars-z':j.mode==='cars-z'?'pedestrians':j.mode==='pedestrians'?'bicycles':'cars-x';j.mode='clear';j.age=0;
     }
    }
