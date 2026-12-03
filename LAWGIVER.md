@@ -2,6 +2,14 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-03 (later) — Junctions no longer starve cars while someone waits at the crossing (PR #150, merged)
+
+**Decision:** In `junction-control.js`, a road that has waited 60 s without a proper green (at least 4 s) now gets its full green, then the cross road, before crossing calls are served again. A person standing at a crossing (a resident at the kerb, or the player) kept calling the pedestrian phase and the clear phase handed it straight back, so cars there never got a green and traffic jammed (owner's report).
+
+**Tested:** new check in `junction-control.test.mjs` (pedestrian always waiting, 5 min: before 0 s car green on both roads, after at least 30 s each); the game's 222 junctions run for 5 min of signal logic: 143 starved before, 2 after (both held "occupied" by frozen test vehicles).
+
+**Rejected:** removing pedestrian priority. **Noted for later:** the pedestrian phase can still run 22.5 s while someone merely stands at the kerb; real crossings extend only for people actually crossing. City taxis waiting at their ranks (80, 4), (0, 684), (320, 764), (680, 244), (1080, -196) look stuck but are parked by design.
+
 ## 2026-12-03 — The 52 buildings with no door get one, where their entrance really is
 
 **Decision:** `buildDoors` (doors.js) runs once, part-way through building the world, and gave a door only to the buildings registered by then. Every module built after it (venues, Northhaven, the regional police stations, the Presidential Residence, the cinema, the university) left its buildings with no door at all: nothing visible to walk up to, and "E: Enter" offered from any wall, back and sides included. `venues.js` even sets `doorFace` and says "the real door is added by doors.js", but it never was. Now `buildDoors` returns `adopt()`, which `main.js` calls once after the last module is built: every enterable building still without a door gets one, on the side its module names (`doorFace`), using the same door-only entry rule as 2026-11-28. Buildings that already have a door, walk-ins and `noDoor` buildings are left alone; the first 25 doors are unchanged.
