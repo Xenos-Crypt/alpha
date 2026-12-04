@@ -22,7 +22,7 @@ export const shopOpen = hour => hour >= SHOP_OPEN && hour < SHOP_CLOSE;
 // this a building let you in from any wall (the old check measured to the nearest edge of
 // the footprint), so you could walk in through the back of a shop where there is no door.
 export function doorReach(b, p, reach = 3.5) {
-  const d = b.door; if (!d) return null;
+  const d = b.door; if (!d || d.locked) return null;   // (a locked door lets nobody in)
   if (!d.f || !d.g) {   // a door given only as a point on the wall (e.g. the branch offices)
     if (d.x == null) return null;
     const r = Math.hypot(p.x - d.x, p.z - d.z), inside = b.minX != null && p.x > b.minX && p.x < b.maxX && p.z > b.minZ && p.z < b.maxZ;
@@ -83,13 +83,20 @@ export function buildDoors({ scene, buildings, colliders, groundY, playerPos, ho
   const doors = [];
   function addDoor(b) {
     if (b.door || b.walkIn || b.minX == null || b.noDoor || Math.abs(b.x) > 4000 || Math.abs(b.z) > 4000) return;   // skip pockets far from the world
-    const f = entrance(b), style = doorStyle(b.type);
+    const f = entrance(b), style = b.doorStyleSet || doorStyle(b.type);
     const g = new THREE.Group();
     g.position.set(f.x + f.nx * 0.24, groundY ? groundY(f.x + f.nx * 0.5, f.z + f.nz * 0.5, 0) : 0, f.z + f.nz * 0.24);
     g.rotation.y = Math.atan2(f.nx, f.nz);   // the group's +z points out of the building
     scene.add(g);
-    const W = Math.min(style === 'shutter' ? 4.2 : 2.6, f.span * 0.4), H = style === 'shutter' ? 3 : 2.6;
-    const d = { b, style, g, f, W, open: 0, spin: 0, parts: {} };
+    const d = { b, style, g, f, open: 0, spin: 0, parts: {}, locked: false };
+    fill(d);
+    b.door = d;
+    doors.push(d);
+  }
+  // the door itself, in its style, inside its group (restyle() builds it again in the same place)
+  function fill(d) {
+    const { b, style, g, f } = d;
+    const W = Math.min(style === 'shutter' ? 4.2 : 2.6, f.span * 0.4), H = style === 'shutter' ? 3 : 2.6; d.W = W;
     // door frame
     box(g, W + 0.3, 0.2, 0.25, 0, H + 0.1, 0, frame);
     // the doorway itself: a dim lobby behind the door. The door stands on the outside of a solid wall, so without
@@ -121,9 +128,11 @@ export function buildDoors({ scene, buildings, colliders, groundY, playerPos, ho
       d.parts.hinge = hinge;
       box(g, W + 0.8, 0.12, 0.9, 0, H + 0.25, 0.45, frame);   // little canopy
     }
-    b.door = d;
-    doors.push(d);
   }
+  // the admin's Edit > Working: a door of another kind, or locked (it doesn't open, and nobody goes in through it)
+  function restyle(d, style) { const was = d.style; if (style && style !== d.style) { for (const c of [...d.g.children]) c.removeFromParent(); d.style = style; d.b.doorStyleSet = style; d.parts = {}; d.open = 0; d.spin = 0; fill(d); } return was; }
+  function lock(d, on) { const was = d.locked; d.locked = !!on; return was; }
+  const doorOf = g => doors.find(d => d.g === g);
   for (const b of buildings) addDoor(b);
   // Buildings registered by modules that are built after the doors (venues, Northhaven, the
   // regional police stations, the university, ...) never got one: they had no door to see and
@@ -139,14 +148,14 @@ export function buildDoors({ scene, buildings, colliders, groundY, playerPos, ho
       const g = d.g, dx = p.x - g.position.x, dz = p.z - g.position.z, dist2 = dx * dx + dz * dz;
       if (d.style === 'shutter') {
         // shops roll their shutters down at night, up in the morning
-        const want = shopOpen(hour) ? 1 : 0;
+        const want = shopOpen(hour) && !d.locked ? 1 : 0;
         if (hourChanged || dist2 < 3600) { d.open += THREE.MathUtils.clamp(want - d.open, -dt * 0.6, dt * 0.6); if (hourChanged && dist2 >= 3600) d.open = want; }
         const sh = d.parts.shutter, H = sh.userData.H, h = Math.max(0.05, H * (1 - d.open));
         sh.scale.y = h; sh.position.y = H - h / 2;
         continue;
       }
       if (dist2 > 1600) continue;   // nobody near: leave it
-      const near = dist2 < 16 && Math.abs(p.y - g.position.y) < 3;
+      const near = !d.locked && dist2 < 16 && Math.abs(p.y - g.position.y) < 3;
       if (d.style === 'revolving') { d.spin += ((near ? 1.4 : 0.25) - d.spin) * Math.min(1, dt * 2); d.parts.wings.rotation.y += d.spin * dt; continue; }
       d.open += THREE.MathUtils.clamp((near ? 1 : 0) - d.open, -dt * 2.5, dt * 2.5);
       if (d.style === 'sliding') for (const pnl of d.parts.panels) pnl.position.x = pnl.userData.home + pnl.userData.side * d.open * (pnl.scale.x * 0.95);
@@ -161,5 +170,5 @@ export function buildDoors({ scene, buildings, colliders, groundY, playerPos, ho
       }
     }
   }
-  return { doors, update, adopt, isOpen: b => !b.door || b.door.style !== 'shutter' || shopOpen(hourNow()) };
+  return { doors, update, adopt, restyle, lock, doorOf, isOpen: b => !b.door || !b.door.locked && (b.door.style !== 'shutter' || shopOpen(hourNow())) };
 }

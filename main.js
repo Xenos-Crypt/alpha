@@ -9389,7 +9389,9 @@ adminEdit=createAdminEdit({THREE,scene,camera,canvas:renderer.domElement,toast,
   why:()=>!isAdmin?'Only the admin has the Edit power.':!soloMode?'Edit works in your own game, not in an online room.':mobileControls?.mobile?'Edit needs a laptop or a mouse.':'Close what is open first, then press B.',
   freeMouse:on=>setFreeMouse(on),userId:()=>soloUserId,driving:()=>driving,
   buildings:()=>buildings,forest:()=>forest,vehicles:()=>vehicles,peds:()=>peds,colliders:()=>colliders,colliderMoved,planeBlocks:()=>planeBlocks,camBlockers:()=>camBlockers,interactables:()=>interactables,sitSpots:()=>sitSpots,
-  skip:()=>[player,camera,driving?.group],makeVehicle:(k,c,st)=>makeVehicle(k,c,st),changed:objs=>adminWorldChanged(objs),idEdited:(o,what,gone)=>worldIds?.edited(o,what,gone)});
+  skip:()=>[player,camera,driving?.group],makeVehicle:(k,c,st)=>makeVehicle(k,c,st),changed:objs=>adminWorldChanged(objs),idEdited:(o,what,gone)=>worldIds?.edited(o,what,gone),
+  roomDoors:()=>roomDoors,entranceDoors:()=>doors,
+  near:(x,y,z,r)=>{const p=inCar&&driving?driving.group.position:player.position;if(Math.abs(p.y-y)<3.5&&Math.hypot(p.x-x,p.z-z)<r)return true;for(const v of vehicles)if(!v.disabled&&Math.abs(v.speed||0)>0.3&&Math.abs(v.group.position.y-y)<3.5&&Math.hypot(v.group.position.x-x,v.group.position.z-z)<r)return true;return false;}});
 adminToolsSetUp();
 system=createSystem({systemVoice,mood:(m,s)=>systemOrb?.feel(m,s),onOpen:()=>{systemOrb?.talk(3.5);},userId:()=>soloUserId||'guest',
   admin:{on:()=>isAdmin,god:()=>adminGod,edit:()=>adminEdit?.toggle(true),tools:()=>adminTools?.open(),goHome:()=>{if(!adminEstate)return;if(inCar)exitVehicle(true);player.position.set(adminEstate.home.x,CURB,adminEstate.home.z);vy=0;toast('🏛 Home: Xenos Estate.');},toggleGod:()=>{adminGod=!adminGod;adminMaxed=false;try{localStorage.setItem('adminGod',adminGod?'1':'0');}catch{}toast(adminGod?'🛠 God mode on.':'🛠 God mode off: you can get hurt, hungry and tired again.');},revive:async()=>{await supabase.rpc('story_run_revive');},levelUp:()=>{gainXp(Math.max(1,xpToNext()-prog.xp));},
@@ -9941,7 +9943,8 @@ function frame() {
     interiors.update(dt);
     walkInThroughDoors(dt);
     updateWeather(dt);
-    roomDoors?.update(dt);
+    roomDoors?.update(dt, player.position);
+    adminEdit?.update(dt);   // things the admin made work (Edit > Working)
     homeBuilder?.update(dt);
     rain ||= createRain({ scene, camera, count: touchDevice ? 3000 : 9000, splashes: touchDevice ? 110 : 260, groundAt: (x, z) => groundY(x, z, player.position.y + 3),
       sheltered: (x, z) => insideFootprint(x, z) || walkIns.floorAt(x, z, 0.5) != null || !!houseAt({ x, z }, 0.2) });

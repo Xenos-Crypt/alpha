@@ -24,23 +24,40 @@ export function createRoomDoors({ scene, colliders, interactables }) {
     };
     if (pair) { hinge(a[0], a[1], 1); hinge(b[0], b[1], -1); } else hinge(a[0], a[1], 1);
     const col = { minX: Math.min(a[0], b[0]) - (Math.abs(dz) > Math.abs(dx) ? 0.12 : 0), maxX: Math.max(a[0], b[0]) + (Math.abs(dz) > Math.abs(dx) ? 0.12 : 0), minZ: Math.min(a[1], b[1]) - (Math.abs(dx) >= Math.abs(dz) ? 0.12 : 0), maxZ: Math.max(a[1], b[1]) + (Math.abs(dx) >= Math.abs(dz) ? 0.12 : 0), baseYAt: () => y };
-    const d = { leaves, col, t: open ? 1 : 0, target: open ? 1 : 0 };
+    // swing: 1 opens one way, -1 the other (the admin's Edit > Working sets it: inwards or outwards); by: what opens it
+    // ('press' = E, 'auto' = it opens as you come up to it, 'locked' = it doesn't)
+    const d = { leaves, col, t: open ? 1 : 0, target: open ? 1 : 0, swing: 1, by: 'press', at: { x: (a[0] + b[0]) / 2, y, z: (a[1] + b[1]) / 2 }, dirX: dx / (len || 1), dirZ: dz / (len || 1) };
     if (!open) colliders.push(col);
-    const it = { pos: new THREE.Vector3((a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2), r: 1.6, door: true, get label() { return d.target ? 'Close the door' : 'Open the door'; }, action: () => toggle(d) };
+    const it = { pos: new THREE.Vector3((a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2), r: 1.6, door: true, get label() { return d.by === 'locked' ? 'The door is locked' : d.target ? 'Close the door' : 'Open the door'; }, action: () => { if (d.by !== 'locked') toggle(d); } };
     interactables.push(it);
     doors.push(d); return d;
   }
+  function setOpen(d, on) { if (!!d.target !== on) toggle(d); }
   function toggle(d) {
     d.target = d.target ? 0 : 1;
     const i = colliders.indexOf(d.col);
     if (d.target && i >= 0) colliders.splice(i, 1); else if (!d.target && i < 0) colliders.push(d.col);
   }
-  function update(dt) {
+  function update(dt, p) {
     for (const d of doors) {
+      // an automatic door opens as you come up to it (from either side) and shuts behind you; a locked one stays shut
+      if (p && d.by !== 'press') { const near = d.by === 'auto' && Math.abs(p.y - d.at.y) < 2 && Math.hypot(p.x - d.at.x, p.z - d.at.z) < 2.6; setOpen(d, near); }
       if (d.t === d.target) continue;
       d.t += Math.sign(d.target - d.t) * Math.min(Math.abs(d.target - d.t), dt * 2.2);
-      d.leaves.forEach((l, k) => { l.g.rotation.y = l.base + (k ? -1 : 1) * 1.45 * d.t; });   // a pair opens both ways
+      d.leaves.forEach((l, k) => { l.g.rotation.y = l.base + (k ? -1 : 1) * d.swing * 1.45 * d.t; });   // a pair opens both ways
     }
   }
-  return { add, update, doors };
+  // which side of the doorway a point is on (+1 or -1): the side a door opening "outwards" swings to
+  const sideOf = (d, x, z) => Math.sign((x - d.at.x) * -d.dirZ + (z - d.at.z) * d.dirX) || 1;
+  // set how a door works: { swing: 1 | -1, by: 'press' | 'auto' | 'locked' }; returns how it worked before
+  function setWorking(d, how) {
+    const was = { swing: d.swing, by: d.by };
+    if (how.swing) { const t = d.t; d.swing = how.swing; d.leaves.forEach((l, k) => { l.g.rotation.y = l.base + (k ? -1 : 1) * d.swing * 1.45 * t; }); }
+    if (how.by) { d.by = how.by; if (d.by === 'locked') setOpen(d, false); }
+    return was;
+  }
+  // a leaf pivots away from its own side of the wall when swing is 1: the side it swings towards, for "opens towards x, z"
+  function swingFor(d, x, z) { const l = d.leaves[0], a = l.base + 0.6, e = { x: Math.cos(a), z: -Math.sin(a) }; const ex = Math.cos(l.base), ez = -Math.sin(l.base); const side = Math.sign((e.x - ex) * -d.dirZ + (e.z - ez) * d.dirX) || 1; return side === sideOf(d, x, z) ? 1 : -1; }
+  const doorOf = g => doors.find(d => d.leaves.some(l => l.g === g));
+  return { add, update, doors, setWorking, swingFor, doorOf };
 }
