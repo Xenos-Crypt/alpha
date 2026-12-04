@@ -23,3 +23,18 @@ test('a round wall moves its centre', () => {
   moveRect(c, 0, 0, 2, 1, 1);
   assert.deepEqual([c.circleX, c.circleZ], [-1, 1]);
 });
+
+test('a place built into one group at the origin is taken apart; a bench, a car or a single wall is not', async () => {
+  const THREE = await import('three');
+  const { holdsPieces } = await import('./admin-edit.js');
+  const box = () => new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1));
+  const place = new THREE.Group(); place.add(box(), box(), box());   // e.g. the hospital forecourt: pieces in world positions
+  assert.equal(holdsPieces(place), true);
+  const bench = new THREE.Group(); bench.position.set(-186, 0, -232.8); bench.add(box(), box());   // one thing, placed as a whole
+  assert.equal(holdsPieces(bench), false);
+  const turned = new THREE.Group(); turned.rotation.y = 0.5; turned.add(box(), box());
+  assert.equal(holdsPieces(turned), false);
+  const lone = new THREE.Group(); lone.add(box());   // a single piece is the thing itself
+  assert.equal(holdsPieces(lone), false);
+  assert.equal(holdsPieces(box()), false);
+});
