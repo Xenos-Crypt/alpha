@@ -133,8 +133,23 @@ export function createSeasons(ctx) {
     const m = new THREE.InstancedMesh(new THREE.SphereGeometry(size, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffffff }), points.length);
     const o = new THREE.Object3D(), c = new THREE.Color();
     points.forEach((p, i) => { o.position.copy(p); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.set(colors[i % colors.length])); });
-    m.frustumCulled = false; root.add(m); twinkle.push(m); return m;
+    m.frustumCulled = false; root.add(m); twinkle.push(m); halo(m, size); return m;
   }
+  // At night a lit bulb shines: a soft round glow round each one (camera-facing sprites in the bulb's colour, added on
+  // top of the dark), and the bulbs themselves at full colour rather than dimmed by the scene's tone mapping. By day the
+  // glow is off.
+  const halos = [], _hm = new THREE.Matrix4(), _hp = new THREE.Vector3(), _hc = new THREE.Color();
+  const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.25, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  function halo(m, size) {
+    m.material.toneMapped = false;
+    const pos = new Float32Array(m.count * 3), col = new Float32Array(m.count * 3);
+    for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, _hm); _hp.setFromMatrixPosition(_hm); pos.set([_hp.x, _hp.y, _hp.z], i * 3); if (m.instanceColor) { m.getColorAt(i, _hc); col.set([_hc.r, _hc.g, _hc.b], i * 3); } else col.set([1, 1, 1], i * 3); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const h = new THREE.Points(geo, new THREE.PointsMaterial({ map: glowTex, size: Math.max(0.9, size * 22), sizeAttenuation: true, vertexColors: true, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    h.frustumCulled = false; h.visible = false; h.renderOrder = 2; root.add(h); halos.push(h);
+  }
+  const glows = [];   // a real light at each Christmas tree: it lights the ground and walls round it at night
   function instanced(geo, mat, places) {
     if (!places.length) return null;
     const m = new THREE.InstancedMesh(geo, mat, places.length), o = new THREE.Object3D();
@@ -160,6 +175,7 @@ export function createSeasons(ctx) {
     const star = new THREE.Mesh(new THREE.OctahedronGeometry(h * 0.05), unlit(0xffd54a)); star.position.y = h * 0.98; g.add(star);
     root.add(g);
     bulbs(spiral(x, y + h * 0.15, z, h * 0.33, h * 0.75, 5, Math.round(30 + h * 8)), [0xff3b30, 0xffd60a, 0x34c759, 0x0a84ff, 0xffffff], Math.max(0.04, h * 0.012));
+    const lamp = new THREE.PointLight(0xffd9a0, 0, h * 3.5, 2); lamp.position.set(x, y + h * 0.5, z); root.add(lamp); glows.push({ lamp, power: 3 + h * 0.6 });
     return g;
   }
 
@@ -227,7 +243,7 @@ export function createSeasons(ctx) {
     if (!points.length) return;
     const m = new THREE.InstancedMesh(lowBulb, new THREE.MeshBasicMaterial({ color: 0xffffff }), points.length), o = new THREE.Object3D(), c = new THREE.Color();
     points.forEach((p, i) => { o.position.copy(p); o.scale.setScalar(size); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.set(colors[i % colors.length])); });
-    m.frustumCulled = false; root.add(m); twinkle.push(m);
+    m.frustumCulled = false; root.add(m); twinkle.push(m); halo(m, size);
   }
   const crowd = [], walkers = [];   // people at the holiday market (they count down at New Year)
   if (look) {
@@ -346,6 +362,8 @@ export function createSeasons(ctx) {
       // lights glow brighter at night and gently twinkle
       const k = night ? 1 : 0.55, tw = performance.now() / 600;
       for (let i = 0; i < twinkle.length; i++) twinkle[i].material.color.setScalar(k * (0.85 + 0.15 * Math.sin(tw + i)));
+      for (let i = 0; i < halos.length; i++) { halos[i].visible = night; if (night) halos[i].material.opacity = 0.75 + 0.2 * Math.sin(tw * 1.3 + i); }
+      for (const g of glows) g.lamp.intensity = night ? g.power * (0.9 + 0.1 * Math.sin(tw * 2)) : 0;
       const party = Date.now() < celebrateUntil + 120000 && celebrateUntil > 0;   // two minutes of non-stop fireworks after midnight
       if ((fireworks && night) || party) {
         nextBurst -= dt;
