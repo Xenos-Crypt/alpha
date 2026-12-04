@@ -2,6 +2,22 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-04 — Live session with the owner, and a level crossing at the Riverside bridge road
+
+**This change:** the intercity line (z 155, x -220…100) crosses the road to the Riverside bridge (x 0) at grade, with nothing to warn traffic. It now has a level crossing as real ones are built:
+- a half-barrier on the left of each approach (south side at z 148.4, north side at 161.6);
+- twin red lamps on a post with a St Andrew's cross, flashing alternately;
+- the barriers lower while the train is within 60 m of the road, and traffic stops at its stop line (z 149 heading north, z 161 heading south) until they rise.
+
+Before, cars only stopped once the train was physically across the road. Tested: with the train at x -220 the barriers are up and a car at z 147 may drive on; at x -50 they are down and the same car is held at the line (allowance 0, northbound car 0.8 m). Renders show the arms up and down. `npm test` 68/68 pass, no page errors.
+
+**Changes made live with the owner on 2026-12-03/04 (all merged):** #149 sleeping rough on benches; #150 junctions no longer starve cars; #152 nothing parked in the Ashford Park junction, one person per staff chair; #153 the white heavy rocket flies, first-person in the centre and cabin; #154 "You" on the map with coordinates; #155/#156 mobile: Phone, Inventory, Voice tappable, phone apps for the exosuit, System and World IDs, sideways phone layout; #157 chats on the pavement; #158 Christmas lights glow at night; #159 approach ramps at both ends of the lift bridge; #160 trams and trains brake for vehicles on their track.
+
+**Problems noted for later:**
+- 162 pairs of leisure-kit people stand at the same spot outdoors (leisure park, 500, -1000 / 550, -850); the prison's 8 perimeter guards are made two per corner.
+- The "ASHFORD PARK" sign and the Capital service buildings' signs read backwards from the street.
+- The level crossing has no pedestrian gates; people on the pavement still cross freely.
+
 ## 2026-12-03 (evening) — Nothing waits in the Ashford Park junction any more; staff chairs hold one person
 
 **Decision (owner's live reports):**
