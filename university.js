@@ -52,7 +52,7 @@ export function buildUniversity(ctx) {
   for (const hnd of hands) { hnd.geometry = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.45, 0); }
   sign('SENATE HOUSE', 'lectures · registry · exams', 9, sh.x, 12.0, sh.z + sh.d / 2 + 4.85, 0);
   colliders.push({ minX: sh.x - sh.w / 2, maxX: sh.x + sh.w / 2, minZ: sh.z - sh.d / 2, maxZ: sh.z + sh.d / 2 });
-  civicBuildings.push({ type: 'university', name: 'University of Westhaven', x: sh.x, z: sh.z, minX: sh.x - sh.w / 2, maxX: sh.x + sh.w / 2, minZ: sh.z - sh.d / 2, maxZ: sh.z + sh.d / 2 });
+  civicBuildings.push({ type: 'university', name: 'University of Westhaven', x: sh.x, z: sh.z, minX: sh.x - sh.w / 2, maxX: sh.x + sh.w / 2, minZ: sh.z - sh.d / 2, maxZ: sh.z + sh.d / 2, door: { x: sh.x, z: sh.z + sh.d / 2 } });   // the portico door
 
   // Library (west) and Science & Engineering (east), facing the quad
   for (const [x, name, type, sub, col] of [[682, 'University Library', 'library', 'reading rooms · archives', stone], [768, 'Faculty of Science and Engineering', 'university', 'labs · workshops · lecture halls', mat(0xb7b9bb)]]) {
@@ -64,7 +64,7 @@ export function buildUniversity(ctx) {
     B(3.2, 0.5, 7, x + fx * (w / 2 + 1.7), 5.2, -190, stone);
     sign(name.toUpperCase(), sub, 8, x + fx * (w / 2 + 3.5), 6.2, -190, fx > 0 ? Math.PI / 2 : -Math.PI / 2);
     colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: -190 - d / 2, maxZ: -190 + d / 2 });
-    civicBuildings.push({ type, name, x, z: -190, minX: x - w / 2, maxX: x + w / 2, minZ: -190 - d / 2, maxZ: -190 + d / 2 });
+    civicBuildings.push({ type, name, x, z: -190, minX: x - w / 2, maxX: x + w / 2, minZ: -190 - d / 2, maxZ: -190 + d / 2, door: { x: x + fx * (w / 2), z: -190 } });   // the door facing the quad
   }
   ctx.destinations?.push({ name: 'University of Westhaven', x: cx, z: CAMPUS.gateZ + 4 });
 
@@ -76,10 +76,12 @@ export function buildUniversity(ctx) {
       const bag = new THREE.Mesh(boxGeo, mat(0x333333)); bag.scale.set(0.35, 0.4, 0.15); bag.position.set(0, 1.35, -0.25); h.rig.add(bag); students.push({ h, r, t: i * 5 }); });
   }
   let clock = 0;
+  let placedOnce = false;
   function update(dt, playerPos) {
     clock += dt;
     hands[0].rotation.z = -clock * 0.02; hands[1].rotation.z = -clock * 0.24;
-    if (Math.hypot(playerPos.x - cx, playerPos.z + 190) > 200) return;
+    const first = !placedOnce; placedOnce = true;   // (the first call always runs once, wherever you are: until it does, its riders and walkers stand where they were made, at (0, 0), in the middle of the junction by Ashford Park)
+    if (Math.hypot(playerPos.x - cx, playerPos.z + 190) > 200 && !first) return;
     for (const s of students) { s.t += dt; const T = 40, f = (s.t % (2 * T)) / T, back = f > 1, u = back ? 2 - f : f, [x0, z0, x1, z1] = s.r;
       s.h.root.position.set(x0 + (x1 - x0) * u, 0.05, z0 + (z1 - z0) * u); s.h.root.rotation.y = Math.atan2((x1 - x0) * (back ? -1 : 1), (z1 - z0) * (back ? -1 : 1)); animatePerson(s.h, true, dt); }
   }

@@ -1,6 +1,7 @@
 export const ROAD_LAYOUT={tramZ:0,tramHalfWidth:1.65,carLane:4.6,cycleLane:6.85,stopLine:12};
 const key=(x,z)=>`${x},${z}`;
 const axisOf=d=>Math.abs(d.x)>Math.abs(d.z)?'x':'z';
+const MIN_GREEN=4,MAX_CAR_WAIT=60;   // seconds: a green that counts as a turn, and the longest a road waits for one
 export function createJunctionControl({vehicles=()=>[],pedestrians=()=>[],cycles=()=>[],trams=()=>[]}={}){
  const junctions=new Map();let time=0;
  function register(x,z,{zebra=true,tram=false}={}){
@@ -28,22 +29,24 @@ export function createJunctionControl({vehicles=()=>[],pedestrians=()=>[],cycles
    j.pedestrianDemand=ped;j.bicycleDemand=bike;j.tramDemand=tram;
    // A waiting tram gets its turn even when people keep arriving at the crossing.
    j.tramWait=tram&&j.mode!=='tram'?(j.tramWait||0)+dt:0;
-   const priority=tram&&j.tramWait>8?'tram':j.zebra&&ped?'pedestrians':j.zebra&&bike?'bicycles':tram?'tram':null;
-   // Once people (or bikes) have had their crossing, both directions of cars get a green of at least 8 s before
-   // anyone else does: on a busy crossing someone always wants to cross, and the cars used to wait at the line for ever.
-   const carMode=j.mode==='cars-x'||j.mode==='cars-z';
-   if(carMode&&j.guard&&j.age>=8){j.guard=false;j.owed=Math.max(0,(j.owed||0)-1);}
-   const want=priority&&!((j.owed>0||j.guard)&&priority!=='tram')?priority:null;
+   // No road waits for ever. A person standing at the crossing (a resident waiting at the kerb, or you)
+   // kept asking for the pedestrian phase, and the clear phase handed it straight back to them: the
+   // cars never got a green and the traffic jammed. As at a real signal, once a road has waited a full
+   // cycle without a proper green, calls from the crossing wait until it has had its turn.
+   for(const axis of ['x','z'])j['wait'+axis]=j.mode==='cars-'+axis&&j.age>=MIN_GREEN?0:(j['wait'+axis]||0)+dt;
+   const starved=j.waitx>MAX_CAR_WAIT?'cars-x':j.waitz>MAX_CAR_WAIT?'cars-z':null;
+   const priority=starved?null:tram&&j.tramWait>8?'tram':j.zebra&&ped?'pedestrians':j.zebra&&bike?'bicycles':tram?'tram':null;
    if(j.mode==='clear'){
-    if(want)j.next=want;
-    if(j.age>=1.5&&!occupied(j)){j.mode=j.next;j.age=0;if(j.owed>0&&(j.mode==='cars-x'||j.mode==='cars-z'))j.guard=true;}
-   }else if(want&&want!==j.mode&&(!carMode||!j.guard||j.age>=8)){j.next=want;j.mode='clear';j.age=0;}
+    if(priority)j.next=priority;
+    else if(starved&&!j.next.startsWith('cars-'))j.next=starved;
+    // a road given its turn because it waited too long keeps its full green (and so does the cross road after it)
+    if(j.age>=1.5&&!occupied(j)){j.hold=j.next.startsWith('cars-')&&(!!starved||j.hold===j.next);j.mode=j.next;j.age=0;}
+   }else if(priority&&priority!==j.mode&&!(j.hold&&j.age<10)){j.next=priority;j.mode='clear';j.age=0;}
    else{
     const duration=j.mode==='pedestrians'?9:j.mode==='bicycles'?5:j.mode==='tram'?6:10;
     // A phase can't be held forever by a steady stream of demand: everyone else gets a turn too.
     if(j.age>=duration&&(j.age>=duration*2.5||!((j.mode==='pedestrians'&&ped)||(j.mode==='bicycles'&&bike)||(j.mode==='tram'&&tram)))){
-     if(!carMode)j.owed=2;else if(j.guard){j.guard=false;j.owed=Math.max(0,(j.owed||0)-1);}
-     j.next=j.mode==='cars-x'?'cars-z':j.mode==='cars-z'?'pedestrians':j.mode==='pedestrians'?'bicycles':'cars-x';j.mode='clear';j.age=0;
+     j.next=j.mode==='cars-x'?'cars-z':j.mode==='cars-z'?'pedestrians':j.mode==='pedestrians'?'bicycles':'cars-x';j.hold=j.hold&&j.mode==='cars-x'?'cars-z':false;j.mode='clear';j.age=0;
     }
    }
   }
