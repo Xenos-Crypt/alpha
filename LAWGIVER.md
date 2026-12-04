@@ -2,6 +2,21 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-04 (night) — The admin's edits are the whole world's
+
+**Owner's request:** *"Make sure when admin edits, it affects the whole game for everyone, just the way we merge a PR."*
+
+**Before:** Edit saved to the admin's own browser (`adminEdits:<uid>`), and only the admin's game played the edits back. Every other player saw the world as built.
+
+**Decision:**
+- `world-edits.sql`: one row (`world_edits`, id `world`) holds every edit. Everyone can read it; only an admin (`is_admin()`, app_admins) can write it, through `world_edits_save()`.
+- `admin-edit.js`: every save by the admin goes to the server (and this device). Every player's game, in every mode, loads the server's edits at start and plays them back. Offline it uses the last copy it saw (`worldEdits:cache`). The first time, the admin's existing local edits are uploaded if the server has none.
+- Players who are already in the game see new edits the next time they load it (like a merged change after a redeploy).
+
+**Tested:** `npm test` 77/77, no page errors. Headless, with the server stood in for in the browser: the admin deletes the hospital bench → one save sent (`del o:Group|-1860,4,-2328|18x5x5`); a second, non-admin player on a fresh device loads it and the bench is gone; after the admin's Undo the server holds 0 edits.
+
+**Needs the owner:** run `world-edits.sql` in Supabase (until then every game falls back to the device's own copy, as before).
+
 ## 2026-12-04 (evening) — Office staff sit on their chairs
 
 **Owner's live report (screenshot of office staff):** *"Why are they sitting like that rather than actually sitting?"*

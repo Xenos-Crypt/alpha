@@ -313,7 +313,16 @@ export function createAdminEdit(ctx) {
   }
   // (a person you deleted is gone for this visit only: residents have lives, and a saved delete would take a different
   // person next time, since people are found again by their place in the list, not by where they are)
-  function save() { if (!uid) return; try { localStorage.setItem(STORE(uid), JSON.stringify({ v: 1, seq: opSeq, ops: ops.map(({ left, made, ...o }) => ({ ...o, keys: o.keys.filter(k => !k.startsWith('p:')) })).filter(o => o.keys.length) })); } catch { ctx.toast('⚠️ Edit: could not save this change on this device.'); } }
+  // The admin's edits are the world's: saved on the server for every player (ctx.shared), like a merged change.
+  // This device keeps a copy too, so the world still looks the same offline.
+  const CACHE = 'worldEdits:cache';
+  let author = false, pushT = 0;
+  const snapshot = () => ({ v: 1, seq: opSeq, ops: ops.map(({ left, made, ...o }) => ({ ...o, keys: o.keys.filter(k => !k.startsWith('p:')) })).filter(o => o.keys.length) });
+  function save() {
+    const data = snapshot();
+    try { const txt = JSON.stringify(data); if (uid) localStorage.setItem(STORE(uid), txt); localStorage.setItem(CACHE, txt); } catch { ctx.toast('⚠️ Edit: could not save this change on this device.'); }
+    if (author && ctx.shared?.push) { clearTimeout(pushT); pushT = setTimeout(() => ctx.shared.push(data).catch(() => ctx.toast('⚠️ Edit: saved on this device, but it could not reach the server, so other players will not see it yet. It is sent with your next change.')), 600); }
+  }
   function commit(op) {
     op.id = op.id || 'e' + (opSeq++);
     const out = apply(op); ops.push(op); save();
@@ -323,10 +332,17 @@ export function createAdminEdit(ctx) {
   let pending = [], retryT = 0;
   // get the index ready in the background (8 ms at a time), then call done
   function warm(done) { if (scan(performance.now() + 8)) { done?.(); } else setTimeout(() => warm(done), 30); }
-  function load(userId) {
-    uid = userId; let saved = null;
-    try { saved = JSON.parse(localStorage.getItem(STORE(uid)) || 'null'); } catch { }
+  async function load(userId, { admin = false } = {}) {
+    uid = userId; author = admin;
+    const read = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
+    const mine = uid ? read(STORE(uid)) : null, cached = read(CACHE);
+    let shared; try { shared = await ctx.shared?.fetch?.(); } catch { shared = undefined; }   // (undefined: the server can't be reached)
+    let saved;
+    if (shared === undefined) saved = (admin && mine) || cached;   // offline: the world as last seen
+    else if (admin && mine?.ops?.length && !shared?.ops?.length) { saved = mine; ctx.shared?.push?.(mine).catch(() => {}); }   // the admin's edits from before they were shared become the world's
+    else saved = shared;
     ops = (saved?.ops || []).map(o => ({ ...o, keys: (o.keys || []).filter(k => !k.startsWith('p:')) })).filter(o => o.keys.length); opSeq = saved?.seq || ops.length + 1;   // (people deleted on an earlier visit aren't taken again)
+    try { localStorage.setItem(CACHE, JSON.stringify(saved || { v: 1, seq: 1, ops: [] })); } catch { }
     warm(() => {
       for (const op of ops) { apply(op); if (op.left.length) pending.push(op); }
       retryT = 0; if (pending.length) setTimeout(retry, 4000);
@@ -600,7 +616,7 @@ export function createAdminEdit(ctx) {
     if (on && !ctx.canStart()) { ctx.toast(ctx.why?.() || 'Edit works for the admin, in your own game, with a mouse.'); return; }
     if (on === active) return;
     active = on;
-    if (on) { if (!uid) uid = ctx.userId(); scan(); ctx.freeMouse(true); const hint = document.getElementById('mouseHint'); if (hint) hint.style.display = 'none'; bar.style.display = 'block'; select([]); ctx.toast('✏️ Edit on: hold right-click and drag to crop what you want. B to leave.'); }
+    if (on) { if (!uid) uid = ctx.userId(); author = true; scan(); ctx.freeMouse(true); const hint = document.getElementById('mouseHint'); if (hint) hint.style.display = 'none'; bar.style.display = 'block'; select([]); ctx.toast('✏️ Edit on: hold right-click and drag to crop what you want. B to leave.'); }
     else { if (placing) endPlace(false); drag = null; crop.style.display = 'none'; hideMenu(); work.style.display = 'none'; sel = []; outline(); bar.style.display = 'none'; ctx.freeMouse(false); ctx.toast('✏️ Edit off.'); }
   }
   return { toggle, load, update: dt => working.update(dt), get active() { return active; }, get changes() { return ops.length; } };
