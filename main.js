@@ -3286,26 +3286,9 @@ function addFlatRoad(x0, x1, z0, z1) {
 }
 addFlatRoad(RIVERSIDE_X0, RIVERSIDE_X1, RIVERSIDE_Z0, RIVERSIDE_Z1);
 addFlatRoad(CAPITAL_X0, CAPITAL_X1, CAPITAL_Z0, CAPITAL_Z1);
-// A few scripted cars looping back and forth across each bridge, so the roads
-// between districts don't sit completely empty. Not part of the full traffic
-// AI/node graph (that doesn't know about the bridges) -- these just drive a
-// fixed back-and-forth route.
-function addBridgeCommuter(color, waypoints, speed) {
-  const v = makeVehicle('car', color);
-  v.group.position.copy(waypoints[0]);
-  v.ai = null;
-  const st = { i: 1 };
-  addTask({ dur: 1e9, update(dt) {
-    const target = waypoints[st.i], p = v.group.position;
-    const dir = new THREE.Vector3(target.x - p.x, 0, target.z - p.z), d = dir.length();
-    if (d < 2) { st.i = (st.i + 1) % waypoints.length; return; }
-    dir.normalize(); p.addScaledVector(dir, speed * dt);
-    v.group.rotation.y = lerpAngle(v.group.rotation.y, Math.atan2(dir.x, dir.z), 1 - Math.exp(-5 * dt));
-    p.y = groundY(p.x, p.z);
-  } });
-}
-addBridgeCommuter(0x2e86de, [new THREE.Vector3(0, 0, 150), new THREE.Vector3(0, 0, 630)], 10);
-addBridgeCommuter(0xe17055, [new THREE.Vector3(220, 0, 60), new THREE.Vector3(220, 0, 680)], 10);
+// (Two scripted cars used to shuttle back and forth along the middle of each bridge for ever, turning on the spot
+// at each end and driving through anything in the way. The bridge traffic (bridge-traffic.js) drives both bridges in
+// proper lanes, so they've gone.)
 
 // =====================================================================
 // MOUNTAINS: a backdrop range west of Riverside/the Capital, close enough to
@@ -7771,10 +7754,18 @@ const busDoor = v => v.group.localToWorld(new THREE.Vector3(2.0, 0, v.length / 2
 
 // A vehicle you are driving, or one that is parked
 const isRoadVehicle = v => ['car', 'police', 'bus','ambulance','motorcycle'].includes(v.kind);
+// Everything on wheels or tracks that has to stop at a wall: the road vehicles, and bicycles, tanks, mechs and the
+// work machines (excavators, dump trucks, rollers...). Those used to drive straight through buildings.
+const solidVehicle = v => isRoadVehicle(v) || v.kind === 'bicycle' || v.kind === 'tank' || v.kind === 'mech' || !!v.workMachine;
+// how heavy it is in a collision (kg): a tank or a mech shoves a car aside; a bicycle bounces off one
+const collisionMass = v => v.kind === 'tank' || v.kind === 'mech' ? 40000 : v.workMachine ? 15000 : v.kind === 'bus' ? 12000 : v.kind === 'bicycle' ? 120 : v.kind === 'motorcycle' ? 350 : 1500;
 function vehicleVelocity(v) { return v.slideVelocity||{ x: Math.sin(v.group.rotation.y) * v.speed, z: Math.cos(v.group.rotation.y) * v.speed }; }
 function damageVehicle(v, deltaSpeed, point, opt) {
   if(deltaSpeed>3&&point.distanceTo(player.position)<60)worldAudio?.impact(deltaSpeed);
-  if (!isRoadVehicle(v)) return;
+  if (!isRoadVehicle(v)) {   // a bicycle doesn't dent, but its rider gets hurt (tanks, mechs and the work machines shrug it off)
+    if (v === driving && v.kind === 'bicycle' && deltaSpeed > 4 && !v.crashCooldown) { v.crashCooldown = 0.5; stats.hp = Math.max(0, stats.hp - impactDamage(deltaSpeed, 0.6)); noteHpLoss('Bike crash'); shake = Math.max(shake, Math.min(0.8, deltaSpeed / 20)); toast('You came off the bike.'); }
+    return;
+  }
   const damage = impactDamage(deltaSpeed);
   if (damage <= 0) return;
   v.health = Math.max(0, (v.health ?? 100) - damage);
@@ -7785,7 +7776,7 @@ function damageVehicle(v, deltaSpeed, point, opt) {
   if (deltaSpeed > 5) burst(at(point, 0.7), Math.min(25, Math.ceil(deltaSpeed)), [0xffc266, 0x777777], 5, 0.08, 0.3, 8, 1);
   if (deltaSpeed > 8) breakLampsNear(point, 1.5);   // ram a lamp post hard enough and it goes down
   if (v === driving) {
-    stats.hp = Math.max(0, stats.hp - impactDamage(deltaSpeed, 0.12)); noteHpLoss('Car crash');
+    stats.hp = Math.max(0, stats.hp - impactDamage(deltaSpeed, v.kind === 'motorcycle' ? 0.3 : v.kind === 'bus' ? 0.08 : 0.12)); noteHpLoss('Car crash');   // (a motorcyclist has nothing round them)
     shake = Math.max(shake, Math.min(0.8, deltaSpeed / 35));
     toast('Crash! Vehicle condition: ' + Math.ceil(v.health) + '%' + treeNote);
   }
@@ -7877,7 +7868,7 @@ function smashThings(v, prev, p, vel) {
   return false;
 }
 function resolveRoadMovement(v, start, dt) {
-  if (!isRoadVehicle(v)||v.bridgeFlight) return;
+  if (!solidVehicle(v)||v.bridgeFlight) return;
   const p = v.group.position, destination = p.clone();
   const steps = Math.max(1, Math.ceil(start.distanceTo(destination) / 0.3));
   const velocity = vehicleVelocity(v);
@@ -7888,7 +7879,12 @@ function resolveRoadMovement(v, start, dt) {
     hitStreetSeats(v, previous, p);
     if (smashThings(v, previous, p, velocity)) break;   // trees, benches, bins, signs, wire fences
     const attempted = p.clone();
-    if (collide(p, v.radius)) {
+    let hitWall = collide(p, v.radius);
+    // a long vehicle (a bus, a lorry, a tow truck) isn't a circle: its nose (or tail, reversing) reaches past the
+    // circle round its middle, so that end is checked as well (it used to sink up to 2 m into a wall)
+    const reach = (v.length || 4.2) / 2 - v.radius;
+    if (!hitWall && reach > 0.3) { const dir = Math.sign(v.speed) || 1, q = p.clone().add(new THREE.Vector3(Math.sin(v.group.rotation.y) * reach * dir, 0, Math.cos(v.group.rotation.y) * reach * dir)), q0 = q.clone(); if (collide(q, v.radius)) { hitWall = true; p.x += q.x - q0.x; p.z += q.z - q0.z; } }
+    if (hitWall) {
       const normal = p.clone().sub(attempted).setY(0).normalize();
       const normalSpeed = Math.max(0, -(velocity.x * normal.x + velocity.z * normal.z));
       if (normalSpeed > 0) {
@@ -7914,7 +7910,7 @@ function resolveRoadMovement(v, start, dt) {
     if (v === driving && e.kind === 'npc') raiseWanted(60);
   }
   for (const other of vehicles) {
-    if (other === v || !isRoadVehicle(other) || other.bridgeFlight || Math.abs(other.group.position.y-p.y)>2) continue;
+    if (other === v || !solidVehicle(other) || other.bridgeFlight || Math.abs(other.group.position.y-p.y)>2) continue;
     const min = (v.radius + other.radius) * 0.75;
     if (segmentDistance(other.group.position, start, p) >= min) continue;
     let normal = (p.distanceTo(other.group.position) < min ? p : start).clone().sub(other.group.position).setY(0);
@@ -7922,7 +7918,7 @@ function resolveRoadMovement(v, start, dt) {
     if (normal.lengthSq() < 0.001) normal.set(1, 0, 0);
     normal.normalize();
     const av = vehicleVelocity(v), bv = vehicleVelocity(other);
-    const hit = collisionImpulse(av, bv, normal, v.kind === 'bus' ? 12000 : 1500, other.kind === 'bus' ? 12000 : 1500);
+    const hit = collisionImpulse(av, bv, normal, collisionMass(v), collisionMass(other));
     p.copy(other.group.position).addScaledVector(normal, min + 0.01);
     if (hit.impulse > 0) {
       v.speed += hit.aDelta * (normal.x * Math.sin(v.group.rotation.y) + normal.z * Math.cos(v.group.rotation.y));
@@ -7936,7 +7932,7 @@ function resolveRoadMovement(v, start, dt) {
   }
 }
 function resolveRailCollision(v,start){
- if(!isRoadVehicle(v)||v.bridgeFlight||!transport)return;
+ if(!(isRoadVehicle(v)||v.kind==='bicycle'||v.kind==='tank'||v.kind==='mech'||v.workMachine)||v.bridgeFlight||!transport)return;
  for(const rail of transport.services){
  const p=v.group.position,r=rail.g.position,half=rail.name==='Train'?16:9;
  if(Math.abs(p.y-r.y)>2)continue;
@@ -8035,7 +8031,7 @@ function trafficBlocked(v, pos, dir, left) {
 function roadTravelLimit(p,dir,distance,v){
  let allowed=junctionControl.limitTravel(p,dir,distance,{kind:v.kind==='bicycle'?'bicycle':'car',length:v.length});
  const left={x:dir.z,z:-dir.x};
- for(const other of vehicles){
+ for(const other of (v.ai?.ignoreT>0?[]:vehicles)){
   if(other===v||other.disabled||other.displayCar||Math.abs(other.group.position.y-p.y)>2)continue;
   const dx=other.group.position.x-p.x,dz=other.group.position.z-p.z,ahead=dx*dir.x+dz*dir.z,lateral=Math.abs(dx*left.x+dz*left.z);
   if(ahead>0&&lateral<((v.width||2)+(other.width||2))/2+.2)allowed=Math.min(allowed,Math.max(0,ahead-(v.length+other.length)/2-1.5));
@@ -8114,8 +8110,12 @@ function trafficDrive(v, dt) {
   let f = laneFrame(ai);
   let desired = (ai.dispatch ? 17 : ai.cruise)*conditionFactors(v.health).topSpeed;   // (sent to a call: lights and siren, faster)
   ai.ignoreT -= dt;
+  // Gridlock: cars in a junction each waiting for another (or behind one that's stalled) used to sit there for ever.
+  // Held up for 6 s with no red light in the way, it edges on through for a couple of seconds.
+  ai.heldT = (v.speed < 0.3 && junctionControl.limitTravel(f.pos, f.dir, 20, { kind: v.kind === 'bicycle' ? 'bicycle' : 'car', length: v.length }) > 3) ? (ai.heldT || 0) + dt : 0;
+  if (ai.heldT > 6) { ai.heldT = 0; ai.ignoreT = 2.5; }
   if (ai.stopTimer > 0) { ai.stopTimer -= dt; desired = 0; }
-  else if (trafficBlocked(v, v.group.position, f.dir, f.left)) {
+  else if (ai.ignoreT <= 0 && trafficBlocked(v, v.group.position, f.dir, f.left)) {
     desired = 0;
     ai.blockedT += dt;
   } else ai.blockedT = 0;
@@ -9411,11 +9411,14 @@ const roadGrid = new Map(), ROAD_CELL = 20;
     const g = o.geometry;
     if (g.type === 'BufferGeometry' && g.attributes.position && !m.map) {   // roads merged into one mesh (frontier-world, The Reserve, the road crew...): read their flat tops
       tmpC.copy(m.color); if (tmpC.r * 0.3 + tmpC.g * 0.59 + tmpC.b * 0.11 > 0.32) return;
+      const VC = m.vertexColors && g.attributes.color, fc = new THREE.Color();   // (painted per face: a lawn in the same mesh as the drive isn't road)
       if (!g.boundingBox) g.computeBoundingBox(); const wb = g.boundingBox.clone().applyMatrix4(o.matrixWorld); if (wb.max.y > 0.35 || wb.min.y < -0.4) return;
       const P = g.attributes.position, I = g.index, n = I ? I.count : P.count, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
       for (let t = 0; t < n; t += 3) {
         a.fromBufferAttribute(P, I ? I.getX(t) : t).applyMatrix4(o.matrixWorld); b.fromBufferAttribute(P, I ? I.getX(t + 1) : t + 1).applyMatrix4(o.matrixWorld); c.fromBufferAttribute(P, I ? I.getX(t + 2) : t + 2).applyMatrix4(o.matrixWorld);
         if (Math.abs(a.y - b.y) > 0.01 || Math.abs(a.y - c.y) > 0.01 || a.y < wb.max.y - 0.02) continue;   // only the flat top faces
+        if (VC) { fc.fromBufferAttribute(VC, I ? I.getX(t) : t).multiply(m.color); if (fc.r * 0.3 + fc.g * 0.59 + fc.b * 0.11 > 0.32 || (fc.g > fc.r * 1.08 && fc.g > fc.b * 1.15)) continue; }
+        else if (tmpC.g > tmpC.r * 1.08 && tmpC.g > tmpC.b * 1.15) return;   // green: grass, not road
         const minX = Math.min(a.x, b.x, c.x), maxX = Math.max(a.x, b.x, c.x), minZ = Math.min(a.z, b.z, c.z), maxZ = Math.max(a.z, b.z, c.z), area = Math.abs((b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z)) / 2;
         if (Math.max(maxX - minX, maxZ - minZ) < 6 || (maxX - minX) * (maxZ - minZ) > area * 2.2) continue;   // axis-aligned stretches only (a slanted one's box would cover the land beside it)
         const key0 = [minX, maxX, minZ, maxZ].map(v => Math.round(v * 10)).join(); if (mergedSeen.has(key0)) continue; mergedSeen.add(key0);   // (a face's two triangles give the same box)
@@ -9465,6 +9468,7 @@ const roadRouter = (() => {
   // a straight line that stays on the road the whole way (checked every 2 m, strictly: no cutting across a corner)
   // the lane is only used if a vehicle in it would clear the walls and fences either side (a narrow road between walls: the middle)
   const laneOpen = (a, b) => { const L = a.distanceTo(b); for (let t = 0; t <= L; t += 3) if (blockedAt(a.x + (b.x - a.x) * t / L, a.z + (b.z - a.z) * t / L, 1.6)) return false; return true; };
+  const wallBetween = (ax, az, bx, bz) => { for (let t = 0.5; t < 1; t += 0.2) if (blockedAt(ax + (bx - ax) * t, az + (bz - az) * t, 0.25)) return true; return blockedAt(ax + (bx - ax) * 0.25, az + (bz - az) * 0.25, 0.25); };
   const clear = (a, b) => { const L = a.distanceTo(b); if (L < 0.01) return true; for (let t = 0; t <= L; t += 2) if (!isRoadAt(a.x + (b.x - a.x) * t / L, a.z + (b.z - a.z) * t / L)) return false; return isRoadAt(b.x, b.z); };
   function route(start, target) {
     try {
@@ -9472,7 +9476,7 @@ const roadRouter = (() => {
       const M = 70, i0 = Math.min(a[0], b[0]) - M, k0 = Math.min(a[1], b[1]) - M, W = Math.max(a[0], b[0]) + M - i0 + 1, H = Math.max(a[1], b[1]) + M - k0 + 1;
       if (W * H > 1.2e6) return null;
       const N = W * H, g = new Float32Array(N).fill(Infinity), from = new Int32Array(N).fill(-1), st = new Uint8Array(N);   // st: 0 unknown, 1 road, 2 not road, 3 done
-      const id = (i, k) => (k - k0) * W + (i - i0), edge = new Uint8Array(N), road = n => { if (!st[n]) { const x = (n % W + i0) * C, z = (Math.floor(n / W) + k0) * C; if (isRoadAt(x, z)) st[n] = 1; else if (roadPt(x, z)) { st[n] = 1; edge[n] = 1; } else st[n] = 2; if (st[n] === 1 && blockedAt(x, z, 1.6)) edge[n] = 1; } return st[n] !== 2; };   // (edge: only just on the road; avoided where there's a better way)
+      const id = (i, k) => (k - k0) * W + (i - i0), edge = new Uint8Array(N), nearWall = new Uint8Array(N), road = n => { if (!st[n]) { const x = (n % W + i0) * C, z = (Math.floor(n / W) + k0) * C; if (isRoadAt(x, z)) st[n] = 1; else if (roadPt(x, z)) { st[n] = 1; edge[n] = 1; } else st[n] = 2; if (st[n] === 1 && blockedAt(x, z, 1.6)) edge[n] = 1; if (st[n] === 1 && blockedAt(x, z, 2.6)) nearWall[n] = 1; } return st[n] !== 2; };   // (edge: only just on the road; avoided where there's a better way)
       const s0 = id(a[0], a[1]), goal = id(b[0], b[1]), bi = b[0], bk = b[1];
       const hq = [], f = new Float32Array(N), push = n => { hq.push(n); let c = hq.length - 1; while (c) { const p = (c - 1) >> 1; if (f[hq[p]] <= f[n]) break; hq[c] = hq[p]; c = p; } hq[c] = n; },
         pop = () => { const top = hq[0], last = hq.pop(); if (hq.length) { let c = 0; for (;;) { let m = c * 2 + 1; if (m >= hq.length) break; if (m + 1 < hq.length && f[hq[m + 1]] < f[hq[m]]) m++; if (f[hq[m]] >= f[last]) break; hq[c] = hq[m]; c = m; } hq[c] = last; } return top; };
@@ -9484,6 +9488,7 @@ const roadRouter = (() => {
         const ci = n % W + i0, ck = Math.floor(n / W) + k0; { const hh = hf(ci, ck); if (hh < ch) { ch = hh; closest = n; } }
         for (let di = -1; di <= 1; di++) for (let dk = -1; dk <= 1; dk++) { if (!di && !dk) continue; const ni = ci + di, nk = ck + dk; if (ni < i0 || nk < k0 || ni >= i0 + W || nk >= k0 + H) continue;
           const m = id(ni, nk); if (st[m] === 3 || !road(m)) continue; if (di && dk && (!road(id(ci + di, ck)) || !road(id(ci, ck + dk)))) continue;   // (no cutting corners off the road)
+          if ((nearWall[n] || nearWall[m]) && wallBetween(ci * C, ck * C, ni * C, nk * C)) continue;   // (a wall or a fence between the two: not that way)
           const ng = g[n] + (di && dk ? 1.414 : 1) * (edge[m] ? 4 : 1); if (ng < g[m]) { g[m] = ng; from[m] = n; f[m] = ng + hf(ni, nk); push(m); } }
       }
       if (!found && closest === s0) return null;
