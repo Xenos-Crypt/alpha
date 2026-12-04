@@ -2865,7 +2865,7 @@ async function boot() {
   await visualAssetsReady;
   fixMirroredSigns(); setTimeout(()=>fixMirroredSigns(),20000);   // signs read the right way round from both sides
   setTimeout(()=>rebuildSolidProps(),20000);   // once the world has finished building
-  if(isAdmin&&soloMode)setTimeout(()=>adminEdit?.load(soloUserId),1000);   // the admin's own changes to the world (admin-edit.js), as they left them
+  setTimeout(()=>adminEdit?.load(isAdmin&&soloMode?soloUserId:null,{admin:isAdmin}),1000);   // the admin's changes to the world (admin-edit.js): the same for every player, in every mode
   // ?audit: list every place in the world where two things overlap (world-grid.js). Changes nothing.
   if(new URLSearchParams(location.search).has('audit'))setTimeout(()=>{
     const skip=new Set([player,...vehicles.map(v=>v.group),...(transport?.services||[]).map(s=>s.g),transport?.airport?.g].filter(Boolean));
@@ -9389,7 +9389,10 @@ adminEdit=createAdminEdit({THREE,scene,camera,canvas:renderer.domElement,toast,
   why:()=>!isAdmin?'Only the admin has the Edit power.':!soloMode?'Edit works in your own game, not in an online room.':mobileControls?.mobile?'Edit needs a laptop or a mouse.':'Close what is open first, then press B.',
   freeMouse:on=>setFreeMouse(on),userId:()=>soloUserId,driving:()=>driving,
   buildings:()=>buildings,forest:()=>forest,vehicles:()=>vehicles,peds:()=>peds,colliders:()=>colliders,colliderMoved,planeBlocks:()=>planeBlocks,camBlockers:()=>camBlockers,interactables:()=>interactables,sitSpots:()=>sitSpots,
-  skip:()=>[player,camera,driving?.group],makeVehicle:(k,c,st)=>makeVehicle(k,c,st),changed:objs=>adminWorldChanged(objs),idEdited:(o,what,gone)=>worldIds?.edited(o,what,gone),
+  skip:()=>[player,camera,driving?.group],
+  // the world's edits on the server (world-edits.sql): everyone reads them, only the admin can change them
+  shared:{fetch:async()=>{const r=await Promise.race([supabase.from('world_edits').select('data').eq('id','world').maybeSingle(),new Promise(res=>setTimeout(()=>res(null),8000))]);if(!r||r.error)return undefined;return r.data?.data||null;},
+    push:async data=>{const r=await supabase.rpc('world_edits_save',{p_data:data});if(r.error)throw r.error;}},makeVehicle:(k,c,st)=>makeVehicle(k,c,st),changed:objs=>adminWorldChanged(objs),idEdited:(o,what,gone)=>worldIds?.edited(o,what,gone),
   roomDoors:()=>roomDoors,entranceDoors:()=>doors,
   near:(x,y,z,r)=>{const p=inCar&&driving?driving.group.position:player.position;if(Math.abs(p.y-y)<3.5&&Math.hypot(p.x-x,p.z-z)<r)return true;for(const v of vehicles)if(!v.disabled&&Math.abs(v.speed||0)>0.3&&Math.abs(v.group.position.y-y)<3.5&&Math.hypot(v.group.position.x-x,v.group.position.z-z)<r)return true;return false;}});
 adminToolsSetUp();
