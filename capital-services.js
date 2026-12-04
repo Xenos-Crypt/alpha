@@ -5,7 +5,7 @@ export function buildCapitalServices(ctx){
  // offices open into the council offices with a records library, clerks and the mayor.
  const civicType={'GOVERNMENT OFFICES':'government','CAPITAL SUPERMARKET':'supermarket','CAPITAL CLINIC':'clinic','CAPITAL SCHOOL':'school','POLICE RECEPTION':'police','COMMUNITY MARKET':'market','COMMUNITY CENTRE':'community_centre'};
  for(const [name,x,z,color,action] of services){
- ctx.civicBuildings?.push({type:civicType[name]||'office',name:name.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()),x,z,minX:x-9.7,maxX:x+9.7,minZ:z-9,maxZ:z+9});   // inside the block, clear of the pavement
+ ctx.civicBuildings?.push({type:civicType[name]||'office',name:name.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()),x,z,minX:x-9.7,maxX:x+9.7,minZ:z-9,maxZ:z+9,doorFace:-1});   // inside the block, clear of the pavement; its door goes in the open gap of the z-9 wall, not on a blank side wall
  ctx.box(20,.2,20,x,.3,z,0xa6a79e,false);
  // An open entrance and interior, rather than an unenterable solid box.
  ctx.box(19.4,6,.4,x,3.4,z+9,color,true);for(const side of [-1,1]){ctx.box(.4,6,18,x+side*9.7,3.4,z,color,true);ctx.box(6.7,6,.4,x+side*6.35,3.4,z-9,color,true);}ctx.box(19.4,.4,18,x,6.6,z,color,false);

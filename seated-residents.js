@@ -29,7 +29,7 @@ export function createSeatedResidents({ sitSpots, makePerson, animate, citizens,
     // someone whose walking figure is well away from here (or who has none)
     const away = (c, spot) => { const e = peds()[c.id]; return !e || Math.hypot(e.root.position.x - spot.x, e.root.position.z - spot.z) > 220; };
     const take = (spot, test) => { const c = all.find(x => !x.dead && !x.jail && !taken.has(x) && test(x) && away(x, spot)); if (c) taken.add(c); return c; };
-    const label = re => sitSpots.filter(s => re.test(s.label || '') && !s.broken && !skip(s));
+    const label = re => sitSpots.filter(s => re.test(s.label || '') && !s.broken && !s.taken && !skip(s));   // (not a chair staff already sit in)
     const worker = c => c.age >= 21 && c.age < 66 && !['Child', 'Student', 'Retired', 'Unemployed'].includes(c.job);
     // desks: most are in use from nine to five
     label(/office desk|at the desk$/i).filter((_, i) => i % 4 !== 3).slice(0, 30).forEach(s => { const c = take(s, worker); if (c) add(s, c, 'type', 9, 17); });

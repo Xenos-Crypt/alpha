@@ -258,9 +258,11 @@ export function buildResortBeach(ctx, { x0 = 60, x1 = 300, z0 = 187, shore = 250
   let warned = 0;
   const o = new THREE.Object3D();
   let t = 0;
+  let placedOnce = false;
   function update(dt, p, swimming) {
     t += dt;
-    if (p.x < x0 - 160 || p.x > x1 + 160 || p.z < 120 || p.z > 420) return;
+    const first = !placedOnce; placedOnce = true;   // (the first call always runs once, wherever you are: until it does, its riders and walkers stand where they were made, at (0, 0), in the middle of the junction by Ashford Park)
+    if ((p.x < x0 - 160 || p.x > x1 + 160 || p.z < 120 || p.z > 420) && !first) return;
     foam.position.z = shore + 0.6 + Math.sin(t * 0.55) * 1.1; foam.material.opacity = 0.6 + Math.sin(t * 0.55) * 0.25; foamTex.offset.x = t * 0.012;
     K.update(dt, p, 160);
     for (const tu of turtles) {

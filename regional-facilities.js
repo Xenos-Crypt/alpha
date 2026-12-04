@@ -6,7 +6,7 @@ export function buildRegionalFacilities(ctx){
   for(const side of [-1,1]){ctx.box(.3,h,d,x+side*w/2,h/2,z,0xc2c9c9,true);ctx.box(w/2-2,h,.3,x+side*(w/4+1),h/2,z-d/2,0xc2c9c9,true);}
   ctx.box(w,h,.3,x,h/2,z+d/2,0xc2c9c9,true);ctx.sign(name,x,h+1,z-d/2-.2,w);
   for(let i=-1;i<=1;i++)ctx.box(4,2,.08,x+i*7,5,z-d/2-.2,0x577e95,false);
-  const b={name,type,x,z,minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2};ctx.civicBuildings.push(b);ctx.destinations.push({name,x,z:z-d/2-2});
+  const b={name,type,x,z,minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,doorFace:-1};/* door in the gap of the front (z-d/2) wall, under the sign */ctx.civicBuildings.push(b);ctx.destinations.push({name,x,z:z-d/2-2});
   for(let i=0;i<3;i++){const g=ctx.makePerson({outfit:0x273e59,hair:0x3e3024,pants:0x213246});g.root.position.set(x-7+i*7,.3,z-4);guards.push(g);}
   return b;
  }

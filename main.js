@@ -6488,6 +6488,24 @@ function sleep() {
     toast('You slept. Energy restored.');
   }, 700);
 }
+// Sleeping rough: with the flat padlocked for rent and no gold for the inn or a hotel, a bench
+// was the only bed left, and there was none: energy could only fall, and without energy you can't
+// work to pay the rent. Anyone can doze on a public bench, as in real life, but it is a poor
+// night: you wake stiff, hungrier and grubbier, only part rested and no healthier. A bed is better.
+const ROUGH_SLEEP_ENERGY = 60;
+function sleepRough() {
+  $('fade').style.opacity = 1;
+  setTimeout(() => {
+    stats.energy = Math.max(stats.energy, ROUGH_SLEEP_ENERGY);
+    stats.hunger = Math.max(0, stats.hunger - 20);
+    stats.clean = Math.max(0, (stats.clean ?? 60) - 15);
+    dayTime = (dayTime + 0.3) % 1;
+    reconstructionDays += 0.3;
+    $('fade').style.opacity = 0;
+    toast(`You dozed on the bench. Stiff and cold, but energy is back to ${Math.round(stats.energy)}. A bed would do better.`);
+  }, 700);
+}
+const roughSleepSeat = seat => !!seat && !isToilet(seat) && /bench/i.test(seat.label || '') && !/wait/i.test(seat.label || '') && !inCivicInterior && !interiors.active;
 function eat() {
   stats.hunger = 100;
   toast('You ate a snack. Hunger restored.');
@@ -6791,6 +6809,7 @@ function useToilet(seat, mode) {
 function seatActions(seat) {
   const list = isToilet(seat) ? toiletActions(seat) : [];
   if (movieTv?.near?.(8)) list.push({ label: 'Watch TV', run: () => movieTv.show() });
+  if (roughSleepSeat(seat)) list.push({ label: 'Sleep rough on the bench', run: () => sleepRough() });   // free, but a poor night (see sleepRough)
   return list;
 }
 let handsDirty = false, needWarned = {};
@@ -7034,7 +7053,7 @@ function updateCivicTv(dt) {
 function nearestSitSpot(maxD = 3) {
   let best = null, bestD = maxD;
   for (const s of sitSpots) {
-    if (s.broken || Math.abs(player.position.y - ((s.seatY ?? .5) - .5)) > 1.8 || !usableFromHere(s)) continue;
+    if (s.broken || s.taken || Math.abs(player.position.y - ((s.seatY ?? .5) - .5)) > 1.8 || !usableFromHere(s)) continue;   // (taken: a member of staff sits there)
     const d = Math.hypot(player.position.x - s.x, player.position.z - s.z);
     if (d < bestD) { bestD = d; best = s; }
   }
@@ -8659,7 +8678,7 @@ function updateCamera(dt) {
   }
   { // indoors (a house, a building interior, or under any roof) -> first person
     const p = player.position;
-    const indoors = !inCar && (!!interiors?.active || inCivicInterior || !!houseAt(p, -0.1) || !!walkIns.inside || !!slum?.insideShack?.(p) || !!neighbours?.inside || planeBlocks.some(b => p.x > b.minX + 0.3 && p.x < b.maxX - 0.3 && p.z > b.minZ + 0.3 && p.z < b.maxZ - 0.3 && b.top > p.y + 2.2 && b.top < p.y + 40));
+    const indoors = !inCar && (!!interiors?.active || inCivicInterior || !!spaceCentre?.indoors ||   /* inside the space centre, or in the rocket's crew cabin */ !!houseAt(p, -0.1) || !!walkIns.inside || !!slum?.insideShack?.(p) || !!neighbours?.inside || planeBlocks.some(b => p.x > b.minX + 0.3 && p.x < b.maxX - 0.3 && p.z > b.minZ + 0.3 && p.z < b.maxZ - 0.3 && b.top > p.y + 2.2 && b.top < p.y + 40));
     // The player doesn't pick the view: first-person indoors, third-person in a vehicle,
     // and on foot it depends on the place (first-person in dungeons and underground, third-person outside).
     playerIndoors = indoors;
@@ -9152,7 +9171,7 @@ phone=createPhone({contacts:()=>phoneContacts(),sendMessage:(c,text)=>phoneSend(
   playerXZ:()=>({x:player.position.x,z:player.position.z,yaw:inCar&&driving?driving.group.rotation.y:player.rotation.y}),
   lensLive:(o,out,fps=30)=>{if(!o){lensLive=null;return;}let last=0;lensLive=covered=>{const t=performance.now();if(t-last<1000/fps-4)return;last=t;phoneLensShot(o,out,covered);};},gameCanvas:()=>renderer.domElement,openTV:()=>movieTv?.show(),
   lens:(o,out,now)=>{if(now)return phoneLensShot(o,out);const opts={...o};lensJob=covered=>phoneLensShot(opts,out,covered);return true;},  snap:()=>{try{renderer.render(scene,camera);const src=renderer.domElement,c=document.createElement('canvas'),w=640,h=Math.round(640*src.height/src.width);c.width=w;c.height=h;c.getContext('2d').drawImage(src,0,0,w,h);return c.toDataURL('image/jpeg',0.82);}catch{return null;}},
-  openMap:()=>worldMap?.show(),callTaxi:()=>cityServices?.callTaxi(player.position.clone()),openCareer:()=>careers?.openCareer(),openCityHall:()=>society?.openHall(),
+  openMap:()=>worldMap?.show(),callTaxi:()=>cityServices?.callTaxi(player.position.clone()),openCareer:()=>careers?.openCareer(),openCityHall:()=>society?.openHall(),available:k=>k==='suit'?!!military?.owned:k==='system'?!!system?.active():k==='owner'?isOwner():false,toggleSuit:()=>{if(!military?.toggleSuit())toast('Your exosuit can\'t come right now.');},openSystem:()=>system?.toggle(),openWorldIds:()=>{if(isOwner())worldIds?.open();},
   calendar:()=>seasons?.calendar,calendarOn:d=>calendarFor(d),weather:()=>WEATHER_LABEL[weatherState],forecast:()=>weatherForecast(),
   notices:()=>notices,unreadNotices:()=>unreadNotices,seenNotices:()=>{unreadNotices=0;noticeBadge();},gameTime:()=>{const h=(dayTime*24+6)%24;return String(Math.floor(h)).padStart(2,'0')+':'+String(Math.floor(h%1*60)).padStart(2,'0');},
   news:()=>(society?.state?.news||[]).map(n=>n.text),quests:()=>system?.quests?.()||[],
@@ -9756,6 +9775,7 @@ const OVERLAY_IDS=['auth','menu','spawn','classSelect','gameLoading'];
 let overlayCheckAt=0,overlayCovered=true;
 function coveredByOverlay(){const now=performance.now();if(now-overlayCheckAt<250)return overlayCovered;overlayCheckAt=now;overlayCovered=overlayScan();return overlayCovered;}
 function overlayScan(){for(const id of OVERLAY_IDS){const el=document.getElementById(id);if(el&&el.isConnected&&!el.hidden&&getComputedStyle(el).display!=='none'&&getComputedStyle(el).visibility!=='hidden')return true;}return false;}
+doors?.adopt();   // buildings registered after buildDoors (venues, Northhaven, regional police, university, ...) get their door too
 if (window.__aw) window.__aw.diagnostics = { buildings, civicBuildings, planeBlocks, doors, transport, intercityRail, reputation, society, peds };
 boot().catch(error=>window.gameLoading?.fail(error.message));
 frame();

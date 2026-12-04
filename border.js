@@ -172,12 +172,13 @@ export function buildBorder({ scene, groundY, makePerson, animatePerson, interac
 
   // ---------------- update ----------------
   let time = 0;
+  let placedOnce = false;
   function update(dt, playerPos) {
     time += dt;
     for (const g of gates) g.flag.rotation.y = Math.sin(time * 2 + g.a * 3) * 0.15;
     for (const gd of guards) {
       const anchor = (gd.anchor || gd.group).position;
-      if (Math.abs(anchor.x - playerPos.x) + Math.abs(anchor.z - playerPos.z) > 200) continue;
+      if (Math.abs(anchor.x - playerPos.x) + Math.abs(anchor.z - playerPos.z) > 200 && placedOnce) continue;   // (the first call always runs once, wherever you are: until it does, its riders and walkers stand where they were made, at (0, 0), in the middle of the junction by Ashford Park)
       if (gd.patrol) {
         const p = gd.patrol; p.t += dt * 0.02;
         const k = (Math.sin(p.t * Math.PI * 2) + 1) / 2, a = p.a0 + (p.a1 - p.a0) * k;
@@ -195,6 +196,7 @@ export function buildBorder({ scene, groundY, makePerson, animatePerson, interac
         animatePerson(gd.h, false, dt);
       }
     }
+    placedOnce = true;
   }
   return { update, gates, guards };
 }
