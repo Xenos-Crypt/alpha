@@ -2,6 +2,18 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-04 (late afternoon) — Reloading inside a building carries on inside it
+
+**Owner's live report (screenshot of a roofless room floating in white):** at the Presidential Residence, a game update reloaded the page; afterwards the lift and everything except sitting were dead, the upper floors would not hold him, and he flew out of the room into the empty space around it.
+
+**Cause:** interiors are rooms built far from the town (x ≤ -4900); going in moves you there and sets `inCivicInterior`, `currentVenueName`, `civicReturnPos` and the active layout. `saveSolo` kept only the position. After a reload you stood in the room, but the game no longer knew you were indoors: no active layout (so no lift, stairs, desks or way out), no street to return to.
+
+**Decision:** the save now keeps `indoors: { name, back }`, and loading puts you back inside that building where you stood (`goInside`, shared with the door, and `resumeIndoors`). Saves made before this, which only have a position, are recognised by the room they stand in (`interiors.roomAt`) and resumed in a building that has that room, with the way out at its door. Dungeon saves are left alone.
+
+**Tested:** `npm test` 73/73, no page errors. Headless: entered the Presidential Residence, went to the first upper floor (y 3.8), saved, reloaded → still upstairs, standing at y 3.8, layout `gov-up` active, "E: Sit at the desk" offered, way out (500, 840) kept. Same with the `indoors` field removed (an old save) → resumed in the same building.
+
+**Problems noted for later (owner's question):** nothing stops flight indoors. A flier can rise through ceilings (skipping the hotel lift's booking check) and out of the roofless rooms into the void, then over to other rooms. Indoors needs ceilings that block flight (each storey's ceiling, and the top of the building).
+
 ## 2026-12-04 (later) — Ashford School: a door that leads somewhere, and a hall you actually stand in
 
 **Owner's live report:** *"At coordinates -41,62 the school building Ashford: look at the doors, it's behind a wall, and inside is nothing."* Three causes, all on the way from the street into a civic building:
