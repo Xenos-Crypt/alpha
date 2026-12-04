@@ -26,10 +26,12 @@ const WORDS = {
   'building-on-road': ['A building stands right across the road here. Who builds on a road? I petition the Lawgiver to move it.', 'The road runs straight into a building. It makes no sense. Lawgiver, please fix it.'],
   'shabby-building': ["This building doesn't look nice: it is falling apart. I ask the Lawgiver to have it rebuilt.", 'What an eyesore. Peeling, cracked, run-down. Surely the Lawgiver meant better for this street.'],
   'note': [''],
+  'person-invisible': ['I can hear someone right here, but I can\'t see them. People don\'t just vanish. The Lawgiver must hear of this.', 'Someone walked past me and there was nobody there. That breaks the laws of nature.'],
+  'people-piled': ['Several people are standing inside one another, all on one spot. Two people can\'t be in the same place!'],
   'grass-on-road': ['Grass is growing straight through the road.'], 'grass-in-building': ['Grass is growing inside a building.'],
   'surface-overlap': ['Two floors lie on top of each other and flicker.'], 'building-overlap': ['Two buildings stand inside each other.'],
 };
-const TITLES = { 'car-on-water': 'Car driving on water', 'car-in-building': 'Car inside a building', 'person-floating': 'Person floating', 'person-underground': 'Person in the ground', 'person-stuck': 'Person stuck', 'building-on-road': 'Building across a road', 'shabby-building': "Building doesn't look nice", note: 'Note from the newcomer', 'grass-on-road': 'Grass on a road', 'grass-in-building': 'Grass inside a building', 'surface-overlap': 'Overlapping surfaces', 'building-overlap': 'Buildings inside each other' };
+const TITLES = { 'person-invisible': 'Person invisible', 'people-piled': 'People standing inside each other', 'car-on-water': 'Car driving on water', 'car-in-building': 'Car inside a building', 'person-floating': 'Person floating', 'person-underground': 'Person in the ground', 'person-stuck': 'Person stuck', 'building-on-road': 'Building across a road', 'shabby-building': "Building doesn't look nice", note: 'Note from the newcomer', 'grass-on-road': 'Grass on a road', 'grass-in-building': 'Grass inside a building', 'surface-overlap': 'Overlapping surfaces', 'building-overlap': 'Buildings inside each other' };
 
 export function createWorldWatch(ctx) {
   let list = []; try { list = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { }
@@ -91,6 +93,16 @@ export function createWorldWatch(ctx) {
       } else o.t = 0;
       odd.set(e, o);
     }
+    // a person who is out and about must be seen; and no two people stand in exactly the same spot
+    const vis = o => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; }, spots = new Map();
+    for (const e of ctx.peds()) {
+      // (only people walking about: drivers, people indoors or asleep and the dead are out of sight on purpose)
+      if (!e.alive || e.hidden || e.adminGone || !e.root?.parent || !['wander', 'toStop'].includes(e.ped?.state) || e.root.position.distanceTo(pp) > 60) continue;
+      const p = e.root.position;
+      if (!vis(e.root)) { report('person-invisible', p, { who: witness(p), fixed: true, subject: e }); for (let q = e.root; q && q.parent; q = q.parent) q.visible = true; mark(p, 'someone had turned invisible'); }
+      if (e.ped?.state === 'wander') { const k = Math.round(p.x * 4) + ',' + Math.round(p.z * 4), l = spots.get(k) || []; l.push(e); spots.set(k, l); }
+    }
+    for (const l of spots.values()) if (l.length >= 3) { const p = l[0].root.position; report('people-piled', p, { who: witness(p), fixed: true, subject: l[0] }); l.slice(1).forEach((e, i) => { e.root.position.x += Math.cos(i * 2.1) * 0.9; e.root.position.z += Math.sin(i * 2.1) * 0.9; }); mark(p, 'people were standing inside one another'); }
   }
   // ---- things only the Lawgiver can change: found once, reported when someone walks past ----------------
   let flaws = null;
@@ -102,7 +114,13 @@ export function createWorldWatch(ctx) {
       const bx0 = b.x - b.w / 2, bx1 = b.x + b.w / 2, bz0 = b.z - b.d / 2, bz1 = b.z + b.d / 2;
       for (const r of roads) {
         const ox = Math.min(bx1, r.maxX) - Math.max(bx0, r.minX), oz = Math.min(bz1, r.maxZ) - Math.max(bz0, r.minZ);
-        if (ox > 1.5 && oz > 1.5 && ox * oz > 6) { flaws.push({ cat: 'building-on-road', pos: new THREE.Vector3((Math.max(bx0, r.minX) + Math.min(bx1, r.maxX)) / 2, 0, (Math.max(bz0, r.minZ) + Math.min(bz1, r.maxZ)) / 2) }); break; }
+        if (!(ox > 1.5 && oz > 1.5)) continue;
+        // (dark squares of ground, plazas and car parks under a building aren't roads: a road is a long, narrow strip,
+        // and a building is only "across" it when it blocks most of its width, kerb to kerb)
+        const rw = Math.min(r.maxX - r.minX, r.maxZ - r.minZ), rl = Math.max(r.maxX - r.minX, r.maxZ - r.minZ), along = r.maxX - r.minX >= r.maxZ - r.minZ ? 'x' : 'z';
+        if (rw > 18 || rl < rw * 2.5) continue;
+        if ((along === 'x' ? oz : ox) < rw * 0.6) continue;
+        { flaws.push({ cat: 'building-on-road', pos: new THREE.Vector3((Math.max(bx0, r.minX) + Math.min(bx1, r.maxX)) / 2, 0, (Math.max(bz0, r.minZ) + Math.min(bz1, r.maxZ)) / 2) }); break; }
       }
       if ((ctx.condition?.(b) ?? 100) < 35) flaws.push({ cat: 'shabby-building', pos: new THREE.Vector3(b.x, 0, b.z), b });
     }
@@ -124,14 +142,16 @@ export function createWorldWatch(ctx) {
     sending = true;
     try {
       const res = await fetch('/api/world-report', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ reports: batch.map(({ key, cat, title, x, z, count, fixed, who, words, status, first, last, ids, reporters }) => ({ key, cat, title, x, z, count, fixed, who, words, status, first, last, ids, reporters })) }) });
-      if (res.ok) { for (const r of batch) r.sent = true; save(); }
+      let kept = false; try { kept = !!(await ctx.keep?.(batch)); } catch { }
+      if (res.ok || kept) { for (const r of batch) r.sent = true; save(); }
     } catch { } finally { sending = false; }
   }
   let t = 0, slow = 0, up = 30;
   setTimeout(findFlaws, 6000);
   return {
     list, report,
-    note(text) { const r = report('note', ctx.playerPosition(), { words: String(text).slice(0, 500) }); r.key += ':' + Date.now(); r.who = ['The newcomer']; save(); upload(); return r; },
+    note(text, kind = 'note') { const r = report('note', ctx.playerPosition(), { words: String(text).slice(0, 500) }); r.key += ':' + Date.now(); r.title = kind && kind !== 'note' ? 'Player report: ' + kind : 'Player report'; r.who = [ctx.playerName?.() || 'The newcomer']; save(); upload(); return r; },
+    get flawCount() { return flaws ? flaws.length : null; },
     update(dt) {
       for (const k of [...marks]) { k.t -= dt; k.m.scale.setScalar(1 + (1.6 - k.t)); k.m.material.opacity = Math.max(0, k.t / 1.6); if (k.t <= 0) { ctx.scene.remove(k.m); k.m.material.dispose(); marks.splice(marks.indexOf(k), 1); } }
       t -= dt; slow -= dt; up -= dt;

@@ -302,3 +302,28 @@ drop policy if exists "Owners manage their creations" on public.creations;
 create policy "Owners manage their creations" on public.creations for all to authenticated using (owner = auth.uid()) with check (owner = auth.uid());
 drop policy if exists "Shared creations are readable" on public.creations;
 create policy "Shared creations are readable" on public.creations for select using (shared);
+
+-- PETITIONS TO THE LAWGIVER: residents' and players' reports (world-watch.js), kept in world_bugs so the Lawgiver's
+-- run always finds them (the server log only lasts an hour). Anyone playing may add or update a report, guests too,
+-- but only through this function, which keeps every field short and tidy. Safe to run again.
+create or replace function public.world_petition_add(p jsonb)
+returns int language plpgsql security definer set search_path = public as $$
+declare r jsonb; n int := 0;
+begin
+  if jsonb_typeof(p) <> 'array' then return 0; end if;
+  for r in select * from jsonb_array_elements(p) limit 20 loop
+    if coalesce(r->>'key', '') = '' or coalesce(r->>'cat', '') = '' then continue; end if;
+    insert into public.world_bugs as b (key, cat, ids, x, z, words, count, fixed, seen_by, updated_at)
+    values (
+      left('petition:' || (r->>'key'), 300), left(r->>'cat', 30),
+      coalesce((select array_agg(left(v, 40)) from (select jsonb_array_elements_text(case when jsonb_typeof(r->'ids') = 'array' then r->'ids' else '[]'::jsonb end) v limit 6) q), '{}'),
+      greatest(-100000, least(100000, coalesce((r->>'x')::numeric, 0)))::int, greatest(-100000, least(100000, coalesce((r->>'z')::numeric, 0)))::int,
+      left(coalesce(r->>'title', r->>'cat') || ': ' || coalesce(r->>'words', '') || coalesce(' (seen by ' || nullif(r->>'who', '') || ')', '') || coalesce(' [' || nullif(r->>'status', '') || ']', ''), 700),
+      greatest(1, least(1000000, coalesce((r->>'count')::numeric, 1)))::int, false, auth.uid(), now())
+    on conflict (key) do update set count = greatest(b.count, excluded.count), words = excluded.words, ids = excluded.ids, updated_at = now();
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+revoke all on function public.world_petition_add(jsonb) from public;
+grant execute on function public.world_petition_add(jsonb) to anon, authenticated;

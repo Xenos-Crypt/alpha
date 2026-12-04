@@ -240,11 +240,12 @@ export function createAdminEdit(ctx) {
       op.left.splice(op.left.indexOf(k), 1);
     }
     op.made = out;
-    if (out.length) ctx.rebuildSolid();
+    if (out.length || op.t !== 'copy') ctx.changed(objsOf(op.t === 'copy' ? out : op.keys.map(k => units.get(k)).filter(Boolean)));
     return out;
   }
+  const objsOf = list => list.flatMap(u => u.objs || []);
   function undoOp(op) {
-    const keys = op.t === 'copy' ? op.keys.map(k => op.id + '|' + k) : op.keys;
+    const keys = op.t === 'copy' ? op.keys.map(k => op.id + '|' + k) : op.keys, touched = keys.map(k => units.get(k)).filter(Boolean);
     for (const k of keys) {
       const u = units.get(k); if (!u) continue;
       if (op.t === 'del') restore(u);
@@ -254,7 +255,7 @@ export function createAdminEdit(ctx) {
         if (u.type === 'building') { const i = ctx.buildings().indexOf(u.rec); if (i >= 0) ctx.buildings().splice(i, 1); }
       }
     }
-    ctx.rebuildSolid();
+    ctx.changed(objsOf(touched));
   }
   function save() { if (!uid) return; try { localStorage.setItem(STORE(uid), JSON.stringify({ v: 1, seq: opSeq, ops: ops.map(({ left, made, ...o }) => o) })); } catch { ctx.toast('⚠️ Edit: could not save this change on this device.'); } }
   function commit(op) {
@@ -366,18 +367,27 @@ export function createAdminEdit(ctx) {
     item('Rotate 90°', 'R', () => rotateSel(), has);
     item('Delete', 'Del', doDelete, has, 'danger');
     item('Undo', 'Ctrl+Z', doUndo, ops.length > 0);
+    item('Undo all my edits', '', () => { if (confirmAll()) undoAll(); }, ops.length > 0, 'danger');
     item('Deselect', 'Esc', () => select([]), has);
     menu.style.display = 'block';
     const w = menu.offsetWidth, h = menu.offsetHeight;
     menu.style.left = Math.min(x + 4, innerWidth - w - 8) + 'px'; menu.style.top = Math.min(y + 4, innerHeight - h - 8) + 'px';
   }
   const hideMenu = () => { menu.style.display = 'none'; };
+  // (asked on the page itself, not with a browser dialog, which would freeze the game)
+  let armed = 0; const confirmAll = () => { if (Date.now() - armed < 4000) { armed = 0; return true; } armed = Date.now(); ctx.toast(`Undo all ${ops.length} changes? Choose "Undo all my edits" again within 4 seconds to confirm.`); setTimeout(() => showMenu(mouse.x, mouse.y), 0); return false; };
   function select(list) { sel = list.filter(u => !u.gone); outline(); setBar(sel.length ? `EDIT · ${describe(sel)} selected · right-click for the menu` : 'EDIT · hold right-click and drag to crop · B to leave'); }
   const pivotOf = list => { const b = new THREE.Box3(); for (const u of list) { const x = unitBox(u); if (x) b.union(x); } return b.isEmpty() ? null : { x: (b.min.x + b.max.x) / 2, z: (b.min.z + b.max.z) / 2, y: b.min.y }; };
   function doCopy() { if (!sel.length) return; const units = sel.filter(u => u.type !== 'person'); clip = { units, pivot: pivotOf(units) }; ctx.toast(`📋 Copied ${describe(units)}.`); }
   function doCut() { if (!sel.length) return; doCopy(); commit({ t: 'del', keys: clip.units.map(u => u.key) }); select([]); ctx.toast('✂️ Cut. Paste (Ctrl+V) to put it somewhere else.'); }
   function doDelete() { if (!sel.length) return; const n = describe(sel); commit({ t: 'del', keys: sel.map(u => u.key) }); select([]); ctx.toast(`🗑 Deleted ${n}.`); }
   function rotateSel() { if (!sel.length) return; const p = pivotOf(sel); commit({ t: 'move', keys: sel.map(u => u.key), cx: p.x, cz: p.z, q: 1, dx: 0, dz: 0 }); outline(); }
+  // back to the world as it was built: every change undone, newest first
+  function undoAll() {
+    if (!ops.length) return ctx.toast('Nothing to undo.');
+    const n = ops.length; while (ops.length) undoOp(ops.pop());
+    save(); select([]); ctx.toast(`↩️ All ${n} change${n === 1 ? '' : 's'} undone: the world is back as it was built.`);
+  }
   function doUndo() {
     const op = ops.pop(); if (!op) return ctx.toast('Nothing to undo.');
     undoOp(op); save(); select(sel.filter(u => !u.gone));
