@@ -41,6 +41,7 @@ export function buildDoors({ scene, buildings, colliders, groundY, playerPos, ho
   const frame = new THREE.MeshStandardMaterial({ color: 0x2b2f33, metalness: 0.7, roughness: 0.35 });
   const wood = [0x6b4a2f, 0x2f4a6b, 0x7a1f1f, 0x2d5d3a, 0x3a3f45].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7 }));
   const brass = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.8, roughness: 0.3 });
+  const doorway = new THREE.MeshStandardMaterial({ color: 0x2e2a24, roughness: 0.95 });
   const shutterTex = makeTex ? makeTex(64, 64, g => { g.fillStyle = '#9aa3aa'; g.fillRect(0, 0, 64, 64); for (let y = 0; y < 64; y += 8) { g.fillStyle = '#7d868d'; g.fillRect(0, y, 64, 3); } }) : null;
   if (shutterTex) { shutterTex.wrapS = shutterTex.wrapT = THREE.RepeatWrapping; }
   const shutterMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: shutterTex, metalness: 0.5, roughness: 0.5 });
@@ -91,6 +92,9 @@ export function buildDoors({ scene, buildings, colliders, groundY, playerPos, ho
     const d = { b, style, g, f, W, open: 0, spin: 0, parts: {} };
     // door frame
     box(g, W + 0.3, 0.2, 0.25, 0, H + 0.1, 0, frame);
+    // the doorway itself: a dim lobby behind the door. The door stands on the outside of a solid wall, so without
+    // this, glass (or a door swung open, or a shutter rolled up) showed the same bare wall: a door that led nowhere.
+    box(g, W, H, 0.02, 0, H / 2, -0.2, doorway);
     for (const s of [-1, 1]) box(g, 0.15, H, 0.25, s * (W / 2 + 0.07), H / 2, 0, frame);
     if (style === 'revolving') {
       const drumZ = 1.4; // full drum stays outside a solid civic facade
