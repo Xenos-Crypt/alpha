@@ -64,7 +64,13 @@ export function priceOf(s) {
   const extras = Object.entries(s.extras || {}).reduce((a, [k, v]) => a + (v && EXTRAS[k] ? EXTRAS[k].cost : 0), 0);
   return Math.round((600 + body + roof + extras) / 50) * 50;   // (600 is the land)
 }
-export const clampSpec = s => ({ ...s, shape: SHAPES[s.shape] ? s.shape : 'rect', floors: Math.max(1, Math.min(3, s.floors | 0)), w: Math.max(8, Math.min(20, +s.w)), d: Math.max(8, Math.min(16, +s.d)), extras: { ...(s.extras || {}) } });
+// the front door: its kind and where it goes along the front of the house
+export const DOOR_STYLES = { panel: { name: 'Panelled wood' }, plain: { name: 'Plain, modern' }, glass: { name: 'Glazed (glass)' }, double: { name: 'Double doors' } };
+// (left and right as you look at the house from the street: from the front, the house's own x runs right to left)
+export const DOOR_SPOTS = { left: { name: 'Left (as you face the house)', f: 0.75 }, centre: { name: 'In the middle', f: 0.5 }, right: { name: 'Right (as you face the house)', f: 0.25 } };
+// where along a front wall of length len the door goes (its middle, from the wall's start) and how wide it is
+export function doorOf(s, len = s.w) { const w = s.doorStyle === 'double' ? 2 : 1.2, f = DOOR_SPOTS[s.doorPos]?.f ?? 0.5; return { w, c: Math.max(w / 2 + 0.9, Math.min(len - w / 2 - 0.9, len * f)) }; }
+export const clampSpec = s => ({ ...s, doorStyle: DOOR_STYLES[s.doorStyle] ? s.doorStyle : 'panel', doorPos: DOOR_SPOTS[s.doorPos] ? s.doorPos : 'centre', shape: SHAPES[s.shape] ? s.shape : 'rect', floors: Math.max(1, Math.min(3, s.floors | 0)), w: Math.max(8, Math.min(20, +s.w)), d: Math.max(8, Math.min(16, +s.d)), extras: { ...(s.extras || {}) } });
 
 const FH = 3.2, Y0 = 0.15, RUN = 5.4;
 // where the house sits on its plot (plot coordinates, the front facing -z): set back from the front, centred
@@ -72,7 +78,8 @@ export function layout(p, s) {
   const cx = (p.x0 + p.x1) / 2 - (s.extras.garage ? 3.5 : 0), hz0 = p.z0 + 10, hx0 = cx - s.w / 2, hx1 = cx + s.w / 2, hz1 = hz0 + s.d, w = wingOf(s);
   let wing = null, dc = null;
   if (w) { const x0 = s.shape === 'L' ? hx1 - w.ww : cx - w.ww / 2; wing = { x0, x1: x0 + w.ww, z0: hz1, z1: hz1 + w.wd, cx: x0 + w.ww / 2 }; dc = Math.max(wing.cx, hx0 + 4.1); }
-  return { hx0, hx1, hz0, hz1, cx, wing, dc, back: wing ? wing.z1 : hz1 };
+  const D = doorOf(s), doorX = hx0 + D.c;   // the front door (and its path and porch)
+  return { hx0, hx1, hz0, hz1, cx, doorX, doorW: D.w, wing, dc, back: wing ? wing.z1 : hz1 };
 }
 function stairs(L) {   // flights: even ones front->back by the right wall (strip A), odd ones back->front beside it (strip B)
   const A = [L.hx1 - 1.45, L.hx1 - 0.2], Bs = [L.hx1 - 2.85, L.hx1 - 1.6], s0 = L.hz0 + 1.0, s1 = s0 + RUN;
@@ -167,18 +174,18 @@ export function createHouseBuilder(ctx) {
   }
   // the windows and doors in a wall (positions along the wall, from its start)
   function openingsOf(s, L, wall, k) {
-    const [alongX, , a, b, , kind] = wall, len = b - a, Wd = WINDOWS[s.windows], front = kind === 'front', ground = k === 0, list = [];
+    const [alongX, , a, b, , kind] = wall, len = b - a, Wd = WINDOWS[s.windows], front = kind === 'front', ground = k === 0, list = [], D = doorOf(s, len);
     const skip = kind === 'back' && L.wing ? [L.wing.x0 - a - 0.3, L.wing.x1 - a + 0.3] : null;
     if (s.wall !== 'glass') { const n = Math.max(1, Math.floor(len / (Wd.w + 1.6))), gap = len / n;
-      for (let i = 0; i < n; i++) { const c = gap * (i + 0.5); if (front && ground && Math.abs(c - len / 2) < Wd.w / 2 + 1.1) continue; if (skip && c + Wd.w / 2 > skip[0] && c - Wd.w / 2 < skip[1]) continue;
+      for (let i = 0; i < n; i++) { const c = gap * (i + 0.5); if (front && ground && Math.abs(c - D.c) < Wd.w / 2 + D.w / 2 + 0.5) continue; if (skip && c + Wd.w / 2 > skip[0] && c - Wd.w / 2 < skip[1]) continue;
         list.push({ a: c - Wd.w / 2, b: c + Wd.w / 2, y0: Wd.sill, y1: Math.min(FH - 0.25, Wd.sill + Wd.h), glass: true }); } }
-    if (front && ground) list.push({ a: len / 2 - 0.6, b: len / 2 + 0.6, y0: 0, y1: 2.3, door: true });
+    if (front && ground) list.push({ a: D.c - D.w / 2, b: D.c + D.w / 2, y0: 0, y1: 2.3, door: true });
     if (skip) list.push({ a: L.dc - a - 0.65, b: L.dc - a + 0.65, y0: 0, y1: 2.3, arch: true });   // through to the wing
     void alongX; return list.sort((u, v) => u.a - v.a);
   }
   function build(h) {
     const s = h.spec, p = localPlot(h), X = h.X, g = new THREE.Group(); h.g.add(g); h.house = g;
-    const L = layout(p, s), { hx0, hx1, hz0, hz1, cx, wing } = L, W = s.w, D = s.d;
+    const L = layout(p, s), { hx0, hx1, hz0, hz1, cx, wing, doorX } = L, W = s.w, D = s.d;
     const solid = (x0, x1, z0, z1, base) => { const c = X.rect(Math.min(x0, x1), Math.max(x0, x1), Math.min(z0, z1), Math.max(z0, z1)); if (base != null) c.baseYAt = () => base; ctx.colliders.push(c); h.cols.push(c); return c; };
     const spot = (x, z, y, r, label, action) => { const [wx, wz] = X.toW(x, z); const it = { pos: new THREE.Vector3(wx, y, wz), r, label, action }; ctx.interactables.push(it); h.its.push(it); };
     const seat = (x, z, y, yaw, label, extra = {}) => { const [wx, wz] = X.toW(x, z); ctx.sitSpots?.push({ x: wx, z: wz, yaw: yaw + X.rot, seatY: y, label, ...extra }); };
@@ -200,7 +207,7 @@ export function createHouseBuilder(ctx) {
             if (alongX) { Bx(gw, gh, 0.04, mc, my, at, glassM); Bx(gw + 0.14, 0.1, 0.32, mc, yb + o.y0, at, trim); Bx(gw + 0.14, 0.1, 0.32, mc, yb + o.y1, at, trim); Bx(0.08, gh, 0.32, oa, my, at, trim); Bx(0.08, gh, 0.32, ob, my, at, trim); }
             else { Bx(0.04, gh, gw, at, my, mc, glassM); Bx(0.32, 0.1, gw + 0.14, at, yb + o.y0, mc, trim); Bx(0.32, 0.1, gw + 0.14, at, yb + o.y1, mc, trim); Bx(0.32, gh, 0.08, at, my, oa, trim); Bx(0.32, gh, 0.08, at, my, ob, trim); }
             wsolid(alongX, at, oa, ob, yb, 0.1); }
-          if (o.door) door(alongX ? [oa, at] : [at, oa], alongX ? [ob, at] : [at, ob], yb, { h: 2.3, color: new THREE.Color(s.door).getHex(), glass: s.wall === 'glass' });
+          if (o.door) door(alongX ? [oa, at] : [at, oa], alongX ? [ob, at] : [at, ob], yb, { h: 2.3, color: new THREE.Color(s.door).getHex(), glass: s.wall === 'glass' || s.doorStyle === 'glass', panels: s.doorStyle !== 'plain' });
           pos = ob;
         }
         wpiece(alongX, at, out, pos, b, yb, yt); if (b - pos > 0.02) wsolid(alongX, at, pos, b, yb);
@@ -235,7 +242,7 @@ export function createHouseBuilder(ctx) {
     // ---- extras ----
     const roofM = flat(s.roofColor, { rough: 0.7 });
     if (s.extras.chimney) Bx(0.9, s.roof === 'flat' ? 1.6 : 4.2, 0.9, hx0 + 1.5, top + (s.roof === 'flat' ? 0.8 : 2.1), hz1 - 2, flat(0x8a4a3a));
-    if (s.extras.porch) { Bx(3.4, 0.15, 2, cx, Y0 + 2.7, hz0 - 1, roofM); for (const sd of [-1, 1]) Bx(0.15, 2.7, 0.15, cx + sd * 1.5, Y0 + 1.35, hz0 - 1.9, trim); Bx(3.4, Y0, 2, cx, Y0 / 2, hz0 - 1, flat(0x8f938f)); }
+    if (s.extras.porch) { Bx(3.4, 0.15, 2, doorX, Y0 + 2.7, hz0 - 1, roofM); for (const sd of [-1, 1]) Bx(0.15, 2.7, 0.15, doorX + sd * 1.5, Y0 + 1.35, hz0 - 1.9, trim); Bx(3.4, Y0, 2, doorX, Y0 / 2, hz0 - 1, flat(0x8f938f)); }   // (over the front door, wherever it is)
     if (s.extras.balcony && s.floors > 1) { const y = Y0 + FH; Bx(W * 0.5, 0.2, 1.6, cx, y, hz0 - 0.8, flat(0x8f938f)); Bx(W * 0.5, 1, 0.05, cx, y + 0.6, hz0 - 1.6, glassM); Bx(W * 0.5, 0.06, 0.08, cx, y + 1.1, hz0 - 1.6, trim); }
     if (s.extras.garage) { const gx = hx1 + 3.5; Bx(6.6, 3, 7, gx, 1.5, hz0 + 3.5, wallMat); Bx(6.9, 0.25, 7.3, gx, 3.1, hz0 + 3.5, roofM); Bx(5, 2.4, 0.06, gx, 1.25, hz0 - 0.03, flat(new THREE.Color(s.door).getHex())); for (let k = 0; k < 6; k++) Bx(5, 0.04, 0.08, gx, 0.3 + k * 0.4, hz0 - 0.06, trim); solid(gx - 3.3, gx + 3.3, hz0, hz0 + 7); Bx(5, 0.05, hz0 - p.z0, gx, 0.03, (p.z0 + hz0) / 2, paving); }
     let poolRect = null;
@@ -250,9 +257,9 @@ export function createHouseBuilder(ctx) {
         const under = -0.9;   // (the rim's walls stop you walking into it from the lawn, or swimming out except by the steps; on top you walk freely)
         for (const [mx0, mx1, mz0, mz1] of [[x0 - 0.8, x1 + 0.8, pz1, pz1 + 0.8], [x0 - 0.8, x0, pz0 - 0.8, pz1 + 0.8], [x1, x1 + 0.8, pz0 - 0.8, pz1 + 0.8], [x0, cx - 1.1, pz0 - 0.8, pz0], [cx + 1.1, x1, pz0 - 0.8, pz0]]) solid(mx0, mx1, mz0, mz1, under);
         poolRect = { x0, x1, z0: pz0, z1: pz1, rim: RIM, cx }; } }
-    if (s.extras.fence) { const fm = flat(0xf2efe9, { rough: 0.6 }); for (const [a, b, z] of [[p.x0, cx - 2, p.z0 + 0.3], [cx + 2, s.extras.garage ? hx1 + 0.8 : p.x1, p.z0 + 0.3], ...(s.extras.garage ? [[hx1 + 6.2, p.x1, p.z0 + 0.3]] : [])]) if (b > a) { Bx(b - a, 0.08, 0.06, (a + b) / 2, 0.85, z, fm); Bx(b - a, 0.08, 0.06, (a + b) / 2, 0.45, z, fm); for (let x = a; x <= b; x += 0.6) Bx(0.08, 1, 0.08, x, 0.5, z, fm); solid(a, b, z - 0.1, z + 0.1); }
+    if (s.extras.fence) { const fm = flat(0xf2efe9, { rough: 0.6 }); for (const [a, b, z] of [[p.x0, doorX - 2, p.z0 + 0.3], [doorX + 2, s.extras.garage ? hx1 + 0.8 : p.x1, p.z0 + 0.3], ...(s.extras.garage ? [[hx1 + 6.2, p.x1, p.z0 + 0.3]] : [])]) if (b > a) { Bx(b - a, 0.08, 0.06, (a + b) / 2, 0.85, z, fm); Bx(b - a, 0.08, 0.06, (a + b) / 2, 0.45, z, fm); for (let x = a; x <= b; x += 0.6) Bx(0.08, 1, 0.08, x, 0.5, z, fm); solid(a, b, z - 0.1, z + 0.1); }
       for (const x of [p.x0, p.x1]) { Bx(0.06, 1, p.z1 - p.z0, x, 0.5, (p.z0 + p.z1) / 2, fm); solid(x - 0.1, x + 0.1, p.z0, p.z1); } Bx(p.x1 - p.x0, 1, 0.06, (p.x0 + p.x1) / 2, 0.5, p.z1, fm); solid(p.x0, p.x1, p.z1 - 0.1, p.z1 + 0.1); }
-    Bx(1.6, 0.05, hz0 - p.z0, cx, 0.03, (p.z0 + hz0) / 2, paving);   // the path to the door
+    Bx(1.6, 0.05, hz0 - p.z0, doorX, 0.03, (p.z0 + hz0) / 2, paving);   // the path to the door
     if (!h.maple) Bx(p.x1 - p.x0, 0.03, p.z1 - p.z0, 0, 0.015, 0, lawn);   // your own land gets a lawn
     // ---- inside ----
     furnish(g, s, L, { solid, spot, seat, door, Bx });
@@ -336,7 +343,7 @@ export function createHouseBuilder(ctx) {
     // the walls: one panel per outside wall, raised as the job goes on (blockwork, then the finish you chose)
     S.finish = wallMatOf(s);
     for (const [alongX, at, a, b, , kind] of wallsOf(L)) {
-      const pieces = kind === 'front' ? [[a, (a + b) / 2 - 0.6], [(a + b) / 2 + 0.6, b]] : [[a, b]];
+      const DD = doorOf(s, b - a), pieces = kind === 'front' ? [[a, a + DD.c - DD.w / 2], [a + DD.c + DD.w / 2, b]] : [[a, b]];
       for (const [u, v] of pieces) { const m = Bs(alongX ? v - u : 0.25, 1, alongX ? 0.25 : v - u, alongX ? (u + v) / 2 : at, 1, alongX ? at : (u + v) / 2, siteM.block); m.visible = false; S.shell.push(m); }
     }
     for (let k = 1; k <= s.floors; k++) for (const r of blocks) { const m = Bs(r.x1 - r.x0, 0.24, r.z1 - r.z0, (r.x0 + r.x1) / 2, Y0 + k * FH - 0.12, (r.z0 + r.z1) / 2, siteM.concrete); m.visible = false; m.userData.k = k; S.slabs.push(m); }
@@ -394,7 +401,7 @@ export function createHouseBuilder(ctx) {
     if (!S.excV?.stolen) S.exc.visible = t < 0.1; if (!S.mixerV?.stolen) S.mixer.visible = t >= 0.04 && t < 0.18; S.pile.visible = t >= 0.1 && t < 0.97;
     // once the walls are knee high you can't walk through them (the front has a gap for the door)
     if (wallTop > 1 && !S.shellCols) { S.shellCols = true; const X = h.X;
-      for (const [alongX, at, a, b, , kind] of wallsOf(S.L)) { const pieces = kind === 'front' ? [[a, (a + b) / 2 - 0.6], [(a + b) / 2 + 0.6, b]] : kind === 'back' && S.L.wing ? [[a, S.L.dc - 0.65], [S.L.dc + 0.65, b]] : [[a, b]];
+      for (const [alongX, at, a, b, , kind] of wallsOf(S.L)) { const DD = doorOf(s, b - a), pieces = kind === 'front' ? [[a, a + DD.c - DD.w / 2], [a + DD.c + DD.w / 2, b]] : kind === 'back' && S.L.wing ? [[a, S.L.dc - 0.65], [S.L.dc + 0.65, b]] : [[a, b]];
         for (const [u, v] of pieces) { const c = alongX ? X.rect(u, v, at - 0.13, at + 0.13) : X.rect(at - 0.13, at + 0.13, u, v); c.baseYAt = () => Y0; ctx.colliders.push(c); S.cols.push(c); } } }
     const pct = Math.floor(t * 100);
     if (pct !== S.pct || st !== S.stage) { S.pct = pct; S.stage = st;
@@ -567,7 +574,10 @@ export function createHouseBuilder(ctx) {
       <label>Wall colour <input type="color" value="${spec.wallColor}" data-k="wallColor"></label>
       <label>Roof colour <input type="color" value="${spec.roofColor}" data-k="roofColor"></label>
       <label>Window frames <input type="color" value="${spec.trim}" data-k="trim"></label>
-      <label>Front door <input type="color" value="${spec.door}" data-k="door"></label>
+      <h3>Front door</h3>
+      <label>Door <select data-k="doorStyle">${opt(DOOR_STYLES, spec.doorStyle)}</select></label>
+      <label>Where it goes <select data-k="doorPos">${opt(DOOR_SPOTS, spec.doorPos)}</select></label>
+      <label>Door colour <input type="color" value="${spec.door}" data-k="door"></label>
       <h3>Extras</h3><div class="extras">${Object.entries(EXTRAS).map(([k, e]) => `<label><input type="checkbox" data-x="${k}"${spec.extras[k] ? ' checked' : ''}${k === 'balcony' && spec.floors < 2 ? ' disabled' : ''}> ${e.name} <small style="color:#8a96a2">+${e.cost}</small></label>`).join('')}</div>
     </div><div>
       <canvas width="640" height="420"></canvas>
@@ -600,6 +610,9 @@ export function createHouseBuilder(ctx) {
   // the front of the house, drawn to scale (1 m = 18 px), and a plan of its shape from above
   function draw(cv) {
     const g = cv.getContext('2d'), s = spec, S = 18, W = cv.width, H = cv.height, ground = H - 40, hw = s.w * S, x0 = (W - hw) / 2 - (s.extras.garage ? 60 : 0);
+    // drawn the way you'll see it from the street: the house's own x runs right to left from the front, so the picture
+    // is mirrored (the words are written afterwards, the right way round)
+    g.save(); g.translate(W, 0); g.scale(-1, 1);
     const sky = g.createLinearGradient(0, 0, 0, ground); sky.addColorStop(0, '#9fc9ea'); sky.addColorStop(1, '#e3f0f8'); g.fillStyle = sky; g.fillRect(0, 0, W, ground);
     g.fillStyle = '#6f9a4a'; g.fillRect(0, ground, W, H - ground);
     const wallH = s.floors * FH * S, top = ground - wallH;
@@ -620,14 +633,21 @@ export function createHouseBuilder(ctx) {
     const Wd = WINDOWS[s.windows];
     for (let k = 0; k < s.floors; k++) {
       const yb = ground - k * FH * S, n = Math.max(1, Math.floor(s.w / (Wd.w + 1.6))), gap = s.w / n;
-      if (s.wall !== 'glass') for (let i = 0; i < n; i++) { const c = gap * (i + 0.5); if (k === 0 && Math.abs(c - s.w / 2) < Wd.w / 2 + 1.1) continue; const wx = x0 + (c - Wd.w / 2) * S, wy = yb - (Wd.sill + Wd.h) * S;
+      if (s.wall !== 'glass') for (let i = 0; i < n; i++) { const c = gap * (i + 0.5); if (k === 0 && Math.abs(c - doorOf(s).c) < Wd.w / 2 + doorOf(s).w / 2 + 0.5) continue; const wx = x0 + (c - Wd.w / 2) * S, wy = yb - (Wd.sill + Wd.h) * S;
         g.fillStyle = '#5f86a6'; g.fillRect(wx, wy, Wd.w * S, Wd.h * S); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(wx + 3, wy + 3, Wd.w * S * 0.3, Wd.h * S - 6); g.strokeStyle = s.trim; g.lineWidth = 3; g.strokeRect(wx, wy, Wd.w * S, Wd.h * S); }
     }
-    g.fillStyle = s.door; g.fillRect(x0 + hw / 2 - 0.6 * S, ground - 2.3 * S, 1.2 * S, 2.3 * S); g.fillStyle = '#d4af37'; g.beginPath(); g.arc(x0 + hw / 2 + 0.35 * S, ground - 1.1 * S, 2.5, 0, 7); g.fill();
-    if (s.extras.porch) { g.fillStyle = s.roofColor; g.fillRect(x0 + hw / 2 - 1.7 * S, ground - 2.8 * S, 3.4 * S, 5); g.fillStyle = s.trim; for (const sd of [-1, 1]) g.fillRect(x0 + hw / 2 + sd * 1.5 * S - 2, ground - 2.8 * S, 4, 2.8 * S); }
+    { const D = doorOf(s), dx0 = x0 + (D.c - D.w / 2) * S, dw = D.w * S, dh = 2.3 * S, glassy = s.doorStyle === 'glass' || s.wall === 'glass';
+      g.fillStyle = s.door; g.fillRect(dx0, ground - dh, dw, dh);
+      const leaves = s.doorStyle === 'double' ? 2 : 1, lw = dw / leaves;
+      for (let i = 0; i < leaves; i++) { const lx = dx0 + i * lw;
+        if (glassy) { g.fillStyle = 'rgba(170,215,240,.85)'; g.fillRect(lx + 4, ground - dh + 4, lw - 8, dh - 8); }
+        else if (s.doorStyle !== 'plain') { g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 2; g.strokeRect(lx + 4, ground - dh + 5, lw - 8, dh * 0.4); g.strokeRect(lx + 4, ground - dh * 0.5, lw - 8, dh * 0.4); }
+        if (i) { g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(lx - 1, ground - dh, 2, dh); }
+        g.fillStyle = '#d4af37'; g.beginPath(); g.arc(leaves === 2 ? lx + (i ? 5 : lw - 5) : lx + lw - 6, ground - 1.1 * S, 2.5, 0, 7); g.fill(); } }
+    if (s.extras.porch) { const dc = x0 + doorOf(s).c * S; g.fillStyle = s.roofColor; g.fillRect(dc - 1.7 * S, ground - 2.8 * S, 3.4 * S, 5); g.fillStyle = s.trim; for (const sd of [-1, 1]) g.fillRect(dc + sd * 1.5 * S - 2, ground - 2.8 * S, 4, 2.8 * S); }
     if (s.extras.balcony && s.floors > 1) { const by = ground - FH * S; g.fillStyle = '#8f938f'; g.fillRect(x0 + hw * 0.25, by - 3, hw * 0.5, 6); g.fillStyle = 'rgba(160,200,230,.5)'; g.fillRect(x0 + hw * 0.25, by - 1 * S, hw * 0.5, 1 * S); g.fillStyle = s.trim; g.fillRect(x0 + hw * 0.25, by - 1 * S, hw * 0.5, 3); }
-    if (s.extras.fence) { g.fillStyle = '#f2efe9'; for (let xx = 6; xx < W - 6; xx += 10) if (Math.abs(xx - (x0 + hw / 2)) > 2 * S) g.fillRect(xx, ground + 6, 3, 18); g.fillRect(6, ground + 10, W / 2 - 40, 3); g.fillRect(W / 2 + 40, ground + 10, W / 2 - 46, 3); }
-    g.fillStyle = '#1b2027'; g.font = '12px sans-serif'; g.fillText(`${s.w} m`, x0 + hw / 2 - 12, ground + 34);
+    if (s.extras.fence) { g.fillStyle = '#f2efe9'; for (let xx = 6; xx < W - 6; xx += 10) if (Math.abs(xx - (x0 + doorOf(s).c * S)) > 2 * S) g.fillRect(xx, ground + 6, 3, 18); g.fillRect(6, ground + 10, W / 2 - 40, 3); g.fillRect(W / 2 + 40, ground + 10, W / 2 - 46, 3); }
+
     // the plan (from above, front at the bottom), top left
     { const sz = plotSize(s), L = layout({ x0: -sz.pw / 2, x1: sz.pw / 2, z0: -sz.pd / 2, z1: sz.pd / 2 }, s), k = Math.min(130 / sz.pw, 120 / sz.pd), ox = 12 + 65, oy = 12 + 60, X = x => ox + x * k, Z = z => oy - z * k;   // (z grows to the back, drawn upwards)
       g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(6, 6, 142, 150); g.fillStyle = '#7fa35a'; g.fillRect(X(-sz.pw / 2), Z(sz.pd / 2), sz.pw * k, sz.pd * k);
@@ -635,7 +655,10 @@ export function createHouseBuilder(ctx) {
       box(L.hx0, L.hx1, L.hz0, L.hz1, s.wallColor); if (L.wing) box(L.wing.x0, L.wing.x1, L.wing.z0, L.wing.z1, s.wallColor);
       if (s.extras.garage) box(L.hx1 + 0.2, L.hx1 + 6.8, L.hz0, L.hz0 + 7, '#9a9a9a'); if (s.extras.pool) box(L.cx - Math.min(s.w, 10) / 2, L.cx + Math.min(s.w, 10) / 2, L.back + 3.5, Math.min(sz.pd / 2 - 2, L.back + 10.5), '#3fa9d6');
       g.strokeStyle = '#1b2027'; g.lineWidth = 1; g.strokeRect(X(L.hx0), Z(L.hz1), s.w * k, s.d * k); if (L.wing) g.strokeRect(X(L.wing.x0), Z(L.wing.z1), (L.wing.x1 - L.wing.x0) * k, (L.wing.z1 - L.wing.z0) * k);
-      g.fillStyle = '#1b2027'; g.font = '11px sans-serif'; g.fillText('From above (front ↓)', 12, 152); }
+    }
+    g.restore();
+    g.fillStyle = '#1b2027'; g.font = '12px sans-serif'; g.fillText(`${s.w} m`, W - (x0 + hw / 2) - 12, ground + 34);
+    g.font = '11px sans-serif'; g.fillText('From above (front ↓)', W - 142, 152);
   }
 
   let tick = 0;
@@ -649,7 +672,7 @@ export function createHouseBuilder(ctx) {
       if (z >= P.z0 - 0.8) return P.rim;   // walking round the rim
       if (Math.abs(x - P.cx) < 1) return Math.max(0, Math.min(P.rim, Math.ceil((z - (P.z0 - 3.3)) / 0.5) * P.rim / 5));   // the steps
       return null; }
-    if (s.extras.porch && Math.abs(x - L.cx) < 1.7 && z > L.hz0 - 2 && z < L.hz0) return Y0;
+    if (s.extras.porch && Math.abs(x - L.doorX) < 1.7 && z > L.hz0 - 2 && z < L.hz0) return Y0;
     const levelOf = () => Math.max(0, Math.min(s.floors - 1, Math.floor((y - Y0 + 1.2) / FH)));
     if (L.wing && x >= L.wing.x0 && x <= L.wing.x1 && z > L.wing.z0 && z <= L.wing.z1) return Y0 + levelOf() * FH;
     if (x < L.hx0 || x > L.hx1 || z < L.hz0 || z > L.hz1) return null;
