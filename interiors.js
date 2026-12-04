@@ -1035,6 +1035,11 @@ export function buildInteriors({ scene, colliders, camBlockers = [], sitSpots, m
       for (const L of uppers) if (bodyY >= L.y0 - 1.2 && Math.abs(x - L.x0) <= W / 2 && Math.abs(z - L.z0) <= D / 2 && (best == null || L.y0 > best) && !L.holes.some(h => x > L.x0 + h.x0 && x < L.x0 + h.x1 && z > L.z0 + h.z0 && z < L.z0 + h.z1)) best = L.y0;
       return best;
     },
+    /** The ground-floor room (layout) whose shell this point is in, or null (for old saves that only kept a position). */
+    roomAt(x, z) {
+      if (x > -4900) return null;
+      return Object.values(layouts).find(L => L.y0 === 0 && Math.abs(x - L.origin.x) <= W / 2 + 1 && Math.abs(z - L.origin.z) <= D / 2 + 1) || null;
+    },
     /** Which layout a building type uses. Unknown non-civic types count as homes. */
     layoutFor(type = '') {
       const t = String(type).toLowerCase();
