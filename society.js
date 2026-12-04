@@ -758,6 +758,8 @@ export function createSociety(ctx) {
   setTimeout(() => checkProjects(true), 0);
 
   return {
+    // who the President of A.T. is (the residence's study, its guards)
+    presidentName: () => S.gov.president === 'player' ? null : nameOf(S.gov.president), playerIsPresident: () => S.gov.president === 'player',
     lives, community, justice, history, systems, goods, firms, edu, law, money, update, converse, openHall, openTab, close,
     knownName(e) { const c = cit(e); return c ? lives.knownName(c) || (c.record ? c.name : null) : null; },
     remember,

@@ -13,7 +13,6 @@ export function buildRegionalFacilities(ctx){
  for(const [name,x,z]of [['Riverside',-60,700],['Capital',380,900],['Poison Land',620,300]]){
   const b=building(name+' POLICE STATION',x,z);stations.push(b);ctx.interactables.push({pos:new THREE.Vector3(x,.3,z-9),r:3,label:'Visit '+name+' police reception',action:()=>ctx.reception()});ctx.addPolice(x+6,z-16);
  }
- const residence=building('PRESIDENTIAL RESIDENCE',500,880,40,32,13,'government');ctx.box(64,.2,60,500,.05,880,0x728a65,false);ctx.fence(468,532,850,910,{h:2.8,gate:{side:'z0',from:496,to:504}});
- ctx.box(8,.2,22,500,.2,846,0xc3bca9,false);ctx.interactables.push({pos:new THREE.Vector3(500,.3,835),r:3,label:'Presidential residence security',action:()=>ctx.toast('Presidential residence: public tours use the escorted entrance. Private wings are guarded.')});
- return {stations,residence,groundAt(x,z){return x>=468&&x<=532&&z>=835&&z<=910?.3:null;},update(dt){for(const g of guards)ctx.animatePerson(g,false,dt);}};
+ // (the Presidential Residence was a box here, entered as an office; it's its own place now: presidential-residence.js)
+ return {stations,residence:null,groundAt(){return null;},update(dt){for(const g of guards)ctx.animatePerson(g,false,dt);}};
 }

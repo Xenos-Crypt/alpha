@@ -133,8 +133,8 @@ export function createWorldIds(ctx) {
   }
   const at2 = (x, z) => () => ({ x, z });
   function registerStatic() {
-    for (const b of ctx.buildings()) if (!byObj.has(b)) { const mats = madeOf(b.meshes); add('BLD', 'GEN', mats3(mats), 'REQ', `b:${Math.round(b.x)},${Math.round(b.z)},${Math.round(b.w)}x${Math.round(b.d)}`, b, { materials: mats, maker: MAKER.building, name: b.name || 'City building', pos: at2(b.x, b.z) }); }
-    for (const b of ctx.civicBuildings()) if (!byObj.has(b)) add('BLD', CIVIC3[b.type] || 'GEN', 'NON', b.builtBy === 'bots' ? 'BOT' : PUBLIC_CIVIC.has(b.type) ? 'GOV' : 'REQ', `c:${b.type}:${Math.round(b.x)},${Math.round(b.z)}`, b, { name: b.name || b.type, maker: b.builtBy === 'bots' ? 'the building crews' : MAKER.building, pos: at2(b.x, b.z) });
+    for (const b of ctx.buildings()) if (!byObj.has(b)) { const mats = madeOf(b.meshes); add('BLD', 'GEN', mats3(mats), b.adminCopy ? 'ADM' : 'REQ', `b:${Math.round(b.x)},${Math.round(b.z)},${Math.round(b.w)}x${Math.round(b.d)}`, b, { materials: mats, maker: MAKER.building, name: b.name || 'City building', pos: () => ({ x: b.x, z: b.z }) }); }
+    for (const b of ctx.civicBuildings()) if (!byObj.has(b)) add('BLD', CIVIC3[b.type] || 'GEN', 'NON', b.builtBy === 'bots' ? 'BOT' : PUBLIC_CIVIC.has(b.type) ? 'GOV' : 'REQ', `c:${b.type}:${Math.round(b.x)},${Math.round(b.z)}`, b, { name: b.name || b.type, maker: b.builtBy === 'bots' ? 'the building crews' : MAKER.building, pos: () => ({ x: b.x, z: b.z }) });
     ctx.houses().forEach((h, i) => { if (byObj.has(h)) return; const mats = madeOf(h.meshes || [h.roof, ...(h.walls || [])]); add('BLD', 'HSE', mats3(mats.length ? mats : ['sht']), i === 0 ? 'PLR' : 'REQ', `h:${Math.round((h.minX + h.maxX) / 2)},${Math.round((h.minZ + h.maxZ) / 2)}`, h, { materials: mats, maker: MAKER.house, name: i === 0 ? 'Your house' : h.name || 'House', pos: at2((h.minX + h.maxX) / 2, (h.minZ + h.maxZ) / 2) }); });
     for (const r of ctx.roads()) if (!byObj.has(r)) add('LND', 'ROD', 'ASP', r.byBots ? 'BOT' : 'GOV', `r:${Math.round(r.minX)},${Math.round(r.minZ)},${Math.round(r.maxX)},${Math.round(r.maxZ)}`, r, { materials: ['asp'], name: r.name || 'Road', maker: 'Westhaven Highways', pos: at2((r.minX + r.maxX) / 2, (r.minZ + r.maxZ) / 2) });
     for (const t of ctx.blocks()) if (!byObj.has(t)) add('LND', 'BLK', 'GRD', CITY3[t.city] || 'ASH', `g:${t.bx},${t.bz}`, t, { name: `${t.city} block ${t.bx},${t.bz}`, pos: at2(t.bx * 40 + 20, t.bz * 40 + 20) });
@@ -151,7 +151,7 @@ export function createWorldIds(ctx) {
     }
     for (const it of ctx.interactables?.() || []) if (!byObj.has(it) && /piano|guitar|drum|jukebox|violin|organ|harp|trumpet|saxophone|instrument/i.test(it.label || '')) add('PRD', 'INS', 'WOD.STL', org3(MAKER.instrument), `i:${Math.round(it.pos.x)},${Math.round(it.pos.z)}:${it.label}`, it, { materials: ['wd', 'stl'], maker: MAKER.instrument, name: it.label.replace(/^Play (the )?/i, ''), pos: () => it.pos });
   }
-  const vowner = v => v.stolen ? 'STO' : v.stolenGoods ? 'ILL' : v.owned ? 'PLR' : v.owner === 'GOV' ? 'GOV' : ['police', 'ambulance', 'bus', 'tank', 'fire', 'army'].includes(v.kind) ? 'GOV' : 'RES';
+  const vowner = v => v.adminCopy ? 'ADM' : v.stolen ? 'STO' : v.stolenGoods ? 'ILL' : v.owned ? 'PLR' : v.owner === 'GOV' ? 'GOV' : ['police', 'ambulance', 'bus', 'tank', 'fire', 'army'].includes(v.kind) ? 'GOV' : 'RES';
   let vSeq = 0, goods = null;
   // a thing someone owns (belongings.js) arrives with its ID already made; where its owner is, it is
   function trackItem(c, it) {
@@ -222,7 +222,7 @@ export function createWorldIds(ctx) {
     if (kind !== 'plant') for (const t of ctx.trees?.() || []) if (d(t) < r) { const s = ctx.species?.(t.species); out.push({ id: treeId(t), cls: 'PLT', kind: 'TRE', code: 'PLT-TRE', name: s ? `${s.common} (${s.botanical})` : t.species, maker: t.owner === 'GOV' ? 'Rootstock Nurseries; planted by Westhaven Parks & Gardens' : 'wild (self-seeded)', detail: `condition ${Math.round(t.hp)}%`, pos: () => t, history: [] }); }
     return out.sort((a, b) => dist(a) - dist(b)).slice(0, max);
   }
-  function nearestId(pos, prefixes, r = 30) { let best = null, bd = r; for (const e of reg.values()) { if (prefixes && !prefixes.some(x => e.id.startsWith(x))) continue; const p = e.pos?.(); if (!p) continue; const d = Math.hypot(p.x - pos.x, p.z - pos.z); if (d < bd) { bd = d; best = e; } } return best?.id || null; }
+  function nearestId(pos, prefixes, r = 30) { let best = null, bd = r; for (const e of reg.values()) { if (e.gone) continue; if (prefixes && !prefixes.some(x => e.id.startsWith(x))) continue; const p = e.pos?.(); if (!p) continue; const d = Math.hypot(p.x - pos.x, p.z - pos.z); if (d < bd) { bd = d; best = e; } } return best?.id || null; }
 
   // ---- the AUDIT: things that overlap and shouldn't --------------------------------------------------------
   const bugs = new Map(), freshBugs = [];
@@ -360,6 +360,9 @@ export function createWorldIds(ctx) {
     idOf(obj) { return byObj.get(obj)?.id || null; },
     entryOf(obj) { return byObj.get(obj) || null; },
     record(obj, what, pos) { const e = byObj.get(obj); if (e) event(e, what, pos); },
+    // the admin changed the world (admin-edit.js): the thing keeps its ID and its history says what happened; a thing taken
+    // away is marked gone (and found again if it's put back), a moved thing is where it is now
+    edited(obj, what, gone = null) { const e = byObj.get(obj); if (!e) return null; if (gone != null) e.gone = gone; e.dirty = true; event(e, what); return e.id; },
     // an event for a thing known by its ID (bought, worn out, thrown away…)
     note(id, what, owner, item) { const e = reg.get(id) || (owner && item ? trackItem(owner, item) : null); if (e) { e.dirty = true; event(e, what); } },
     nearest: nearestId, bugs: () => [...bugs.values()], lifted: () => lifted, scanNow() { registerStatic(); registerMoving(); startScan(); while (!scan.done) stepScan(5000); return bugs.size; },

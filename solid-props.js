@@ -48,7 +48,7 @@ export function createSolidProps(THREE) {
     const meshes = []; for (const root of opts.only || [scene]) root.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && o.geometry) meshes.push(o); });
     let next = 0;
     const each = o => {
-      if (!o.parent || hidden(o)) return;   // (gone, or hidden, since the list was made)
+      if (!o.parent || hidden(o) || o.userData.walkable) return;   // (gone, or hidden, since the list was made; or a slope you walk up: a ramp, a staircase)
       const g = o.geometry; if (/Plane|Circle|Ring|Shape|Text/.test(g.type)) return;
       const mat = Array.isArray(o.material) ? o.material[0] : o.material; if (mat && mat.transparent && mat.opacity < 0.5) return;
       if (!g.boundingBox) g.computeBoundingBox(); const bb = g.boundingBox; if (!bb || bb.isEmpty()) return;
