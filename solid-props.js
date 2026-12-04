@@ -33,7 +33,8 @@ export function createSolidProps(THREE) {
     return new Promise(resolve => { const tick = () => { if (job.step(sliceMs)) resolve(job.finish()); else setTimeout(tick, 0); }; tick(); });
   }
   function prepare(scene, opts) {
-    const ng = new Map(), nl = [];
+    // (opts.only: just these objects, added straight into the live grid; see refresh() below)
+    const ng = opts.only ? grid : new Map(), nl = opts.only ? list : [];
     const skip = opts.skip || new Set(), stairs = opts.stairs || [], seats = opts.seats || [], cols = opts.colliders || [];
     const hidden = o => { for (let p = o; p && p !== scene; p = p.parent) if (!p.visible || skip.has(p) || /hover|vehicle|door|gate leaf|person|npc|lift cab|walk-in interior/i.test(p.name || '')) return true; return false; };
     const covered = (x, z, hx, hz) => { for (const c of near(cols, x, z)) if (c.minX <= x - hx * 0.7 && c.maxX >= x + hx * 0.7 && c.minZ <= z - hz * 0.7 && c.maxZ >= z + hz * 0.7) return true; return false; };
@@ -44,7 +45,7 @@ export function createSolidProps(THREE) {
     const hasSeat = (x, z, hx, hz, c, sn) => { for (let i = Math.floor((x - 3) / 2); i <= Math.floor((x + 3) / 2); i++) for (let k = Math.floor((z - 3) / 2); k <= Math.floor((z + 3) / 2); k++) for (const st of seatGrid.get(key(i, k)) || []) { const dx = st.x - x, dz = st.z - z, lx = dx * c + dz * sn, lz = -dx * sn + dz * c; if (Math.abs(lx) <= hx + 0.3 && Math.abs(lz) <= hz + 0.3) return true; } return false; };
     scene.updateMatrixWorld(true);
     let added = 0;
-    const meshes = []; scene.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && o.geometry) meshes.push(o); });
+    const meshes = []; for (const root of opts.only || [scene]) root.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && o.geometry) meshes.push(o); });
     let next = 0;
     const each = o => {
       if (!o.parent || hidden(o)) return;   // (gone, or hidden, since the list was made)
@@ -124,5 +125,13 @@ export function createSolidProps(THREE) {
   }
   // take a thing out of the grid (it has been knocked over)
   function remove(o) { const r = Math.hypot(o.hx, o.hz); for (let i = Math.floor((o.x - r) / CELL); i <= Math.floor((o.x + r) / CELL); i++) for (let k = Math.floor((o.z - r) / CELL); k <= Math.floor((o.z + r) / CELL); k++) { const l = grid.get(key(i, k)); const j = l ? l.indexOf(o) : -1; if (j >= 0) l.splice(j, 1); } o.gone = true; }
-  return { build, buildInSlices, push, overlap, remove, get count() { return list.length; }, at(x, z) { return (grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) || []).filter(o => { const dx = x - o.x, dz = z - o.z, lx = dx * o.c + dz * o.s, lz = -dx * o.s + dz * o.c; return Math.abs(lx) <= o.hx && Math.abs(lz) <= o.hz; }); } };
+  // some things were deleted, moved or copied (the admin's Edit power): forget what they were, and make what's there now
+  // solid at once (deleted things leave nothing behind; moved and copied things are solid where they are now)
+  function refresh(roots, scene, opts = {}) {
+    const mine = new Set(); for (const r of roots) r.traverse(m => mine.add(m));
+    for (let i = list.length - 1; i >= 0; i--) { const o = list[i]; if (mine.has(o.mesh)) { remove(o); list.splice(i, 1); } }
+    const attached = roots.filter(r => { let p = r; while (p.parent) p = p.parent; return p === scene && r.visible; });
+    if (attached.length) prepare(scene, { ...opts, only: attached }).step(Infinity);
+  }
+  return { build, buildInSlices, push, overlap, remove, refresh, get count() { return list.length; }, at(x, z) { return (grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) || []).filter(o => { const dx = x - o.x, dz = z - o.z, lx = dx * o.c + dz * o.s, lz = -dx * o.s + dz * o.c; return Math.abs(lx) <= o.hx && Math.abs(lz) <= o.hz; }); } };
 }

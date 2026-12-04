@@ -52,6 +52,7 @@ export function createJunctionControl({vehicles=()=>[],pedestrians=()=>[],cycles
   }
  }
  function state(j,kind,axis){
+  if(j.off)return 'green';   // its signals were taken away
   if(j.mode==='clear')return 'red';
   const green=kind==='pedestrian'?j.mode==='pedestrians':kind==='bicycle'?j.mode==='bicycles':kind==='tram'?j.mode==='tram':j.mode===`cars-${axis}`;
   if(!green)return 'red';
@@ -61,7 +62,7 @@ export function createJunctionControl({vehicles=()=>[],pedestrians=()=>[],cycles
   const axis=axisOf(d),perp=axis==='x'?'z':'x',sign=Math.sign(d[axis]);let allowed=distance;
   if(!sign)return distance;
   for(const j of junctions.values()){
-   if(Math.abs(p[perp]-j[perp])>8)continue;
+   if(j.off||Math.abs(p[perp]-j[perp])>8)continue;   // (no signals left there: nothing to stop for)
    const ahead=(j[axis]-p[axis])*sign,stop=(kind==='tram'?8:ROAD_LAYOUT.stopLine)+length/2;
    // Vehicles already beyond the stop line clear the junction rather than stopping inside it.
    if(ahead<stop-.15||ahead>stop+distance+25)continue;

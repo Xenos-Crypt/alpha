@@ -8134,7 +8134,7 @@ function roadTravelLimit(p,dir,distance,v){
   if(ahead>0&&lateral<((v.width||2)+(other.width||2))/2+.2)allowed=Math.min(allowed,Math.max(0,ahead-(v.length+other.length)/2-1.5));
  }
  // the level crossing at (0, 155): with the barriers down, traffic waits at its stop line
- if(xing.down&&Math.abs(dir.z)>=.7&&Math.abs(p.x-XING.x)<XING.half){const line=dir.z>0?XING.stopS:XING.stopN,gap=(line-p.z)*Math.sign(dir.z);if(gap>-1)allowed=Math.min(allowed,Math.max(0,gap-v.length/2));}
+ if(xing.down&&!xing.removed&&Math.abs(dir.z)>=.7&&Math.abs(p.x-XING.x)<XING.half){const line=dir.z>0?XING.stopS:XING.stopN,gap=(line-p.z)*Math.sign(dir.z);if(gap>-1)allowed=Math.min(allowed,Math.max(0,gap-v.length/2));}
  for(const rail of transport?.services||[]){
   const r=rail.g.position;if(Math.abs(r.y-p.y)>2||Math.abs(dir.z)<.7)continue;
   if(Math.abs(p.x-r.x)<(rail.length||18)/2+(v.width||2)/2+2){const gap=(r.z-p.z)*Math.sign(dir.z);if(gap>0)allowed=Math.min(allowed,Math.max(0,gap-1.6-v.length/2-1));}
@@ -9262,7 +9262,7 @@ function phoneLensShot({ selfie = false, turn = 0, tilt = 0, zoom = 1 } = {}, ou
   } catch { return false; }
   finally { player.visible = vis; r.setScissorTest(false); r.getSize(_lensSize); r.setViewport(0, 0, _lensSize.x, _lensSize.y); if (restore) try { r.render(scene, camera); } catch { } }
 }
-phone=createPhone({contacts:()=>phoneContacts(),sendMessage:(c,text)=>phoneSend(c,text),where:()=>player.position,userId:()=>soloUserId||registryUserId||'guest',stats,toast,pause:()=>pauseForPanel(),resume:()=>requestGameControl(),premium:()=>isAdmin,
+phone=createPhone({reportToLawgiver:(words,kind)=>worldWatch?.note(words,kind),myReports:()=>(worldWatch?.list||[]).filter(r=>r.cat==='note'),contacts:()=>phoneContacts(),sendMessage:(c,text)=>phoneSend(c,text),where:()=>player.position,userId:()=>soloUserId||registryUserId||'guest',stats,toast,pause:()=>pauseForPanel(),resume:()=>requestGameControl(),premium:()=>isAdmin,
   torch:{on:()=>flashlightOn,toggle:()=>toggleFlashlight()},
   // the Security app (phone-security.js): the city's people, your bank account, the police
   citizens:()=>society?.citizens||[],whereIs:c=>{const e=c&&c.id<peds.length?peds[c.id]:null;return e&&e.alive!==false&&!e.hidden?e.root.position.clone():null;},
@@ -9283,13 +9283,28 @@ phone=createPhone({contacts:()=>phoneContacts(),sendMessage:(c,text)=>phoneSend(
   openBanking:()=>{if(!bankPanel?.phone)return false;bankPanel.openPhone();return true;}});
 // The System's voice (system-voice.js): an OpenAI voice, fetched once per line and kept on this device
 systemVoice=createSystemVoice({volume:()=>Math.max(0,Math.min(1,Number(localStorage.getItem('masterVolume')||80)/100)),onSpeak:sec=>systemOrb?.talk(sec+0.3)});
+// Something was deleted, moved or copied with the admin's Edit power: every part of the game that keeps its own picture
+// of the world catches up at once, so the world behaves the way it now looks.
+function adminWorldChanged(objs) {
+  const attached = o => { if (!o.visible) return false; let p = o; while (p.parent) p = p.parent; return p === scene; };
+  scene.updateMatrixWorld(true);
+  // what you and the vehicles bump into (benches, bollards, signs, posts...): gone where it was, solid where it is now
+  solidProps.refresh(objs, scene, { skip: new Set([player, ...vehicles.map(v => v.group)]), groundY: (x, z, y) => groundY(x, z, y), colliders, stairs: stairRamps.map(r => ({ minX: r.x0, maxX: r.x1, minZ: r.z0, maxZ: r.z1 })), seats: sitSpots });
+  // the road map cars, taxis and the police steer by: a road strip goes where its piece of road went
+  for (const root of objs) root.traverse(m => { if (!m.isMesh) return; for (const r of roadRectsByMesh.get(m) || []) roadIndexRemove(r); roadRectsByMesh.delete(m); if (attached(root)) { const r = roadRectOf(m); if (r) roadIndexAdd(r); } });
+  // traffic lights: a junction with none of its signals left is an ordinary crossroads; nobody waits at a red that isn't there
+  const lit = new Map(); for (const t of trafficLights) if (t.junction) lit.set(t.junction, lit.get(t.junction) || attached(t.root));
+  for (const [j, on] of lit) j.off = !on;
+  // the level crossing: with both barriers gone, traffic no longer stops for it
+  xing.removed = xing.arms.length > 0 && xing.arms.every(a => !attached(a.pivot));
+}
 // The admin's Edit power (admin-edit.js): B, then right-drag a crop box over the world to move, copy or delete what's in it
 adminEdit=createAdminEdit({THREE,scene,camera,canvas:renderer.domElement,toast,
   canStart:()=>isAdmin&&soloMode&&!mobileControls?.mobile&&locked&&!boardOpen&&!settingsOpen&&!phone?.open&&!system?.open,
   why:()=>!isAdmin?'Only the admin has the Edit power.':!soloMode?'Edit works in your own game, not in an online room.':mobileControls?.mobile?'Edit needs a laptop or a mouse.':'Close what is open first, then press B.',
   freeMouse:on=>setFreeMouse(on),userId:()=>soloUserId,driving:()=>driving,
   buildings:()=>buildings,forest:()=>forest,vehicles:()=>vehicles,peds:()=>peds,colliders:()=>colliders,colliderMoved,planeBlocks:()=>planeBlocks,camBlockers:()=>camBlockers,interactables:()=>interactables,sitSpots:()=>sitSpots,
-  skip:()=>[player,camera,driving?.group],makeVehicle:(k,c,st)=>makeVehicle(k,c,st),rebuildSolid:()=>rebuildSolidProps()});
+  skip:()=>[player,camera,driving?.group],makeVehicle:(k,c,st)=>makeVehicle(k,c,st),changed:objs=>adminWorldChanged(objs)});
 system=createSystem({systemVoice,mood:(m,s)=>systemOrb?.feel(m,s),onOpen:()=>{systemOrb?.talk(3.5);},userId:()=>soloUserId||'guest',
   admin:{on:()=>isAdmin,god:()=>adminGod,edit:()=>adminEdit?.toggle(true),goHome:()=>{if(!adminEstate)return;if(inCar)exitVehicle(true);player.position.set(adminEstate.home.x,CURB,adminEstate.home.z);vy=0;toast('🏛 Home: Xenos Estate.');},toggleGod:()=>{adminGod=!adminGod;adminMaxed=false;try{localStorage.setItem('adminGod',adminGod?'1':'0');}catch{}toast(adminGod?'🛠 God mode on.':'🛠 God mode off: you can get hurt, hungry and tired again.');},revive:async()=>{await supabase.rpc('story_run_revive');},levelUp:()=>{gainXp(Math.max(1,xpToNext()-prog.xp));},
     questions:async()=>{const r=await supabase.rpc('dev_queries_open');if(r.error)throw r.error;return r.data||[];}},
@@ -9333,6 +9348,9 @@ const worldRegistry=createWorldRegistry({client:supabase,ids:worldIds,userId:()=
 worldWatch=createWorldWatch({idOf:o=>worldIds?.idOf(o),nearestId:(p,codes)=>worldIds?.nearest(p,codes),playerId:()=>worldIds?.playerId,scene,toast,peds:()=>peds,vehicles:()=>vehicles,driving:()=>driving,playerPosition:()=>player.position,groundY,isWater:(x,z,y)=>isSeaWater(x,z,y),blockedAt,
   buildings:()=>buildings,roadRects:()=>roadRectList,condition:b=>conditionOf(b),nameOf:e=>society?.citizenOf(e)?.name.split(' ')[0],say:(e,t)=>society?.say(e,t),
   unstick:e=>{const s=e.ped;s.node=nearestCorner(e.root.position,s.bounds);s.prev=null;e.root.position.copy(cornerPos(s.node));e.root.position.y=groundY(e.root.position.x,e.root.position.z);s.target=cornerPos(nextCorner(s.node,null,s.bounds));s.state='wander';},
+  // every report is also kept in Supabase (world_bugs, through world_petition_add in supabase-setup.sql), where the Lawgiver's run reads it
+  keep:async batch=>{if(!navigator.onLine)return false;const{data,error}=await supabase.rpc('world_petition_add',{p:batch.map(r=>({key:r.key,cat:r.cat,title:r.title,x:r.x,z:r.z,count:r.count,words:r.words,who:(r.who||[]).join(', '),status:r.status,ids:r.ids||[]}))});return !error&&data>0;},
+  playerName:()=>playerUsername,
   onNew:(r,name)=>society?.petitionFiled(r,name)});
 worldExpansion=buildWorldExpansion({...regionalTransportContext,civicBuildings,fence:fenceRect,talk:(name,text)=>npcConversations.show(name,text),playerPosition:()=>player.position,makeMonster,light:addTrafficLight,tree:addTree,seat:(x,z)=>addBench(x,z,Math.PI),heal(){stats.hp=maxHp();toast('Medical treatment complete.');},food:()=>buyFood(15,20),reportIntrusion(){if(militaryAlert<=0)toast('Restricted military area: stop for arrest.');militaryAlert=45;raiseWanted(45);},civilians:()=>peds,killCivilian(e){e.alive=false;e.hp=0;e.respawn=30;e.ped.state='down';}});
 townPlaces.destinations.push({name:'Highlands cave entrance',x:-400,z:756});
@@ -9515,7 +9533,7 @@ forest.flush();
 }
 // access roads (access-roads.js): every building joined to the road network; laid before the road scan below
 const accessRoads = buildAccessRoads({ scene, blocked: (x0, x1, z0, z1) => collidersAround((x0 + x1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0) / 2 + 1).some(c => { if (c.baseYAt) { const b = c.baseYAt((c.minX + c.maxX) / 2, (c.minZ + c.maxZ) / 2); if (!(b < 1.5)) return false; } if (c.circleRadius != null) { const cx = clamp(c.circleX, x0, x1), cz = clamp(c.circleZ, z0, z1); return Math.hypot(cx - c.circleX, cz - c.circleZ) < c.circleRadius; } return c.maxX > x0 && c.minX < x1 && c.maxZ > z0 && c.minZ < z1; }) });
-const roadGrid = new Map(), ROAD_CELL = 20;
+const roadGrid = new Map(), roadRectsByMesh = new Map(), ROAD_CELL = 20;
 { // find every road-like surface once (dark, flat, low strips) so grass never grows on them
   const tmpC = new THREE.Color(), mergedSeen = new Set(); scene.updateMatrixWorld(true);   // positions of things built this frame aren't in matrixWorld yet
   scene.traverse(o => {
@@ -9539,16 +9557,24 @@ const roadGrid = new Map(), ROAD_CELL = 20;
       }
       return;
     }
-    if (!['BoxGeometry', 'PlaneGeometry'].includes(g.type)) return;
-    tmpC.copy(m.color); const lum = tmpC.r * 0.3 + tmpC.g * 0.59 + tmpC.b * 0.11; if (lum > 0.08 && !m.map) { if (lum > 0.32) return; }   // (up to mid-grey: the Capital's roads are 0x444b50)
-    if (!m.map && tmpC.g > tmpC.r * 1.08 && tmpC.g > tmpC.b * 1.15) return;   // green: a lawn or a field, never a road (the campus quad and the grey-green ground east of the city used to count as road, so traffic and taxis cut across them)
-    if (!g.boundingBox) g.computeBoundingBox(); const bb = g.boundingBox.clone().applyMatrix4(o.matrixWorld);
-    if (bb.max.y > 0.35 || bb.min.y < -0.4 || bb.max.y - bb.min.y > 0.3) return;
-    const w = bb.max.x - bb.min.x, d = bb.max.z - bb.min.z; if (Math.max(w, d) < 6 || w * d > 200000 || (m.map && lum > 0.2)) return;
-    const rect = { minX: bb.min.x - 0.5, maxX: bb.max.x + 0.5, minZ: bb.min.z - 0.5, maxZ: bb.max.z + 0.5, top: bb.max.y };
-    for (let i = Math.floor(rect.minX / ROAD_CELL); i <= Math.floor(rect.maxX / ROAD_CELL); i++) for (let k = Math.floor(rect.minZ / ROAD_CELL); k <= Math.floor(rect.maxZ / ROAD_CELL); k++) { const key = i * 100003 + k; let l = roadGrid.get(key); if (!l) roadGrid.set(key, l = []); l.push(rect); }
+    const rect = roadRectOf(o); if (rect) roadIndexAdd(rect);
   });
 }
+// A box or plane is a road strip if it's dark, flat, low and at least 6 m long. The strip remembers its mesh, so when the
+// admin's Edit power moves, copies or deletes that mesh the road map follows (adminWorldChanged, below).
+function roadRectOf(o) {
+  const m = Array.isArray(o.material) ? o.material[0] : o.material, g = o.geometry; if (!m?.color || !g || o.isInstancedMesh) return null;
+  if (!['BoxGeometry', 'PlaneGeometry'].includes(g.type)) return null;
+  const tmpC = new THREE.Color().copy(m.color), lum = tmpC.r * 0.3 + tmpC.g * 0.59 + tmpC.b * 0.11; if (lum > 0.08 && !m.map) { if (lum > 0.32) return null; }   // (up to mid-grey: the Capital's roads are 0x444b50)
+  if (!m.map && tmpC.g > tmpC.r * 1.08 && tmpC.g > tmpC.b * 1.15) return null;   // green: a lawn or a field, never a road (the campus quad and the grey-green ground east of the city used to count as road, so traffic and taxis cut across them)
+  if (!g.boundingBox) g.computeBoundingBox(); const bb = g.boundingBox.clone().applyMatrix4(o.matrixWorld);
+  if (bb.max.y > 0.35 || bb.min.y < -0.4 || bb.max.y - bb.min.y > 0.3) return null;
+  const w = bb.max.x - bb.min.x, d = bb.max.z - bb.min.z; if (Math.max(w, d) < 6 || w * d > 200000 || (m.map && lum > 0.2)) return null;
+  return { minX: bb.min.x - 0.5, maxX: bb.max.x + 0.5, minZ: bb.min.z - 0.5, maxZ: bb.max.z + 0.5, top: bb.max.y, mesh: o };
+}
+function roadCells(rect, fn) { for (let i = Math.floor(rect.minX / ROAD_CELL); i <= Math.floor(rect.maxX / ROAD_CELL); i++) for (let k = Math.floor(rect.minZ / ROAD_CELL); k <= Math.floor(rect.maxZ / ROAD_CELL); k++) fn(i * 100003 + k); }
+function roadIndexAdd(rect) { roadCells(rect, key => { let l = roadGrid.get(key); if (!l) roadGrid.set(key, l = []); l.push(rect); }); if (rect.mesh) { let l = roadRectsByMesh.get(rect.mesh); if (!l) roadRectsByMesh.set(rect.mesh, l = []); l.push(rect); } }
+function roadIndexRemove(rect) { roadCells(rect, key => { const l = roadGrid.get(key), i = l ? l.indexOf(rect) : -1; if (i >= 0) l.splice(i, 1); }); }
 // the country link roads (road-links.js) rise over hills on embankments, so the scan above can't see them: add them
 for (const [x0, x1, z0, z1] of ROAD_LINKS) { const rect = { minX: x0, maxX: x1, minZ: z0, maxZ: z1 }; for (let i = Math.floor(x0 / ROAD_CELL); i <= Math.floor(x1 / ROAD_CELL); i++) for (let k = Math.floor(z0 / ROAD_CELL); k <= Math.floor(z1 / ROAD_CELL); k++) { const key = i * 100003 + k; let l = roadGrid.get(key); if (!l) roadGrid.set(key, l = []); l.push(rect); } }
 // Roads wear out (heavy traffic, weather, blasts) and road crews fix them — see road-wear.js.

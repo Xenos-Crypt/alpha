@@ -23,6 +23,7 @@ export const APPS = {
   cityhall: { name: 'Anthos Gov', icon: '🏛️', pre: true },
   store:    { name: 'Cryptic Store', icon: '🛍️', pre: true },
   settings: { name: 'Settings', icon: '⚙️', pre: true },
+  report:   { name: 'Report', icon: '⚖️', pre: true, about: 'Tell the Lawgiver when something in the world is wrong.' },
   // shown only when they apply (`when`): what used to be a keyboard key only (J, O, K), so a phone can reach it too
   suit:     { name: 'Exosuit', icon: '🦾', pre: true, when: 'suit' },
   system:   { name: 'System', icon: '🔷', pre: true, when: 'system' },
@@ -477,6 +478,28 @@ body.cinema #phoneBtn{visibility:hidden}`;
       body.append(row(`<b>Season</b>`, Object.assign(document.createElement('span'), { textContent: f.season || '' })));
       for (const [s, l] of [['clear', '☀️ Dry spells'], ['rain', '🌧️ Rain'], ['snow', '❄️ Snow']]) { const p = share(s); if (p) body.append(row(`<b>${l}</b>`, Object.assign(document.createElement('span'), { textContent: `${p}% of the time` }))); }
       body.append(Object.assign(document.createElement('p'), { textContent: 'Times are the time in Anthos. The weather turns over quickly here: check before you head out.', style: 'opacity:.6;font-size:12px' }));
+    },
+    // Report: something in the world is wrong (a glitch, something stuck, someone invisible...). It goes to the Lawgiver,
+    // with where you are, like the residents' own petitions (world-watch.js); your reports and their status are listed.
+    report() {
+      const p = ctx.where?.(), at = p ? `${Math.round(p.x)}, ${Math.round(p.z)}` : '?';
+      const body = frame('Report to the Lawgiver', `<p style="opacity:.75;margin-top:-6px">Something in the world isn't right? Say what you saw. It's sent with where you are now (<b>${at}</b>).</p>`);
+      const kind = document.createElement('select');
+      for (const [v, l] of [['glitch', 'Something looks or acts wrong'], ['stuck', 'Something or someone is stuck'], ['invisible', 'Someone or something is invisible'], ['traffic', 'Vehicles or traffic'], ['building', 'A building or road'], ['note', 'Something else']]) { const o = document.createElement('option'); o.value = v; o.textContent = l; kind.append(o); }
+      const t = document.createElement('textarea'); t.rows = 5; t.maxLength = 500; t.placeholder = 'What happened? e.g. "Cars stop at the corner here as if something is in the way."';
+      const msg = document.createElement('p'); msg.style.cssText = 'min-height:1.2em;margin:6px 0';
+      const send = button('Send to the Lawgiver', () => {
+        const words = t.value.trim(); if (words.length < 4) { msg.textContent = 'Write a few words about what you saw first.'; return; }
+        const r = ctx.reportToLawgiver?.(words, kind.value); if (!r) { msg.textContent = 'Could not send it right now. Try again in a moment.'; return; }
+        t.value = ''; msg.textContent = `⚖️ Sent. The Lawgiver will see it (at ${r.x}, ${r.z}).`; ctx.toast?.('⚖️ Your report is on its way to the Lawgiver.'); list();
+      }, 'g');
+      body.append(kind, t, send, msg);
+      const mine = document.createElement('div'); body.append(mine);
+      function list() {
+        const rs = (ctx.myReports?.() || []).slice(0, 15); mine.innerHTML = rs.length ? '<h4 style="margin:10px 0 4px">Your reports</h4>' : '';
+        for (const r of rs) mine.append(row(`<b>${esc(r.title || 'Report')}</b> at ${r.x}, ${r.z}<br><span style="opacity:.75">${esc(r.words || '')}</span><br><small style="opacity:.6">${r.sent ? 'Sent' : 'Waiting to send'} · ${esc(r.status || '')}</small>`));
+      }
+      list();
     },
     notes() { const body = frame('Notes', ''); const t = document.createElement('textarea'); t.rows = 16; t.value = st().notes; t.oninput = () => { S.notes = t.value.slice(0, 5000); save(); }; body.append(t); },
     calc() {
