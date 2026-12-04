@@ -36,6 +36,11 @@ export function moveRect(r, cx, cz, q, dx, dz) {
   r.minX = Math.min(ax, bx) + dx; r.maxX = Math.max(ax, bx) + dx; r.minZ = Math.min(az, bz) + dz; r.maxZ = Math.max(az, bz) + dz;
   return r;
 }
+// a group that only holds a place's pieces: not a mesh, more than one piece, and left where it was made (at the
+// origin, unturned, unscaled), so each piece stands in the world exactly where its own position says
+export function holdsPieces(o) {
+  return !o.isMesh && o.children.length > 1 && o.position.lengthSq() < 1e-6 && o.scale.x === 1 && o.scale.y === 1 && o.scale.z === 1 && Math.abs(o.quaternion.w) > 0.999999;
+}
 const STORE = uid => 'adminEdits:' + uid;
 const MAX_REACH = 400, BIG = 60, FLAT = 0.4;
 
@@ -77,23 +82,35 @@ export function createAdminEdit(ctx) {
     // then every other separate thing standing in the world (a few milliseconds at a time when there's a deadline,
     // so getting ready never freezes the game)
     let done = 0;
+    const look = o => {
+      known.add(o);
+      if (owned.has(o) || o.userData.noEdit || o.userData.isForest || o.isLight || o.isCamera || o.isSprite || o.isPoints) return;
+      if (/vehicle|person|npc|sky|sun|cloud|ocean|sea surface|terrain/i.test(o.name || '')) return;
+      let hasMesh = false; o.traverse(m => { if (m.isMesh) hasMesh = true; }); if (!hasMesh) return;
+      const b = boxOf([o]); if (!b || !isFinite(b.min.x)) return;
+      const sx = b.max.x - b.min.x, sy = b.max.y - b.min.y, sz = b.max.z - b.min.z;
+      const big = Math.max(sx, sz) > BIG;
+      const u = { key: `o:${o.name || o.type}|${roundK((b.min.x + b.max.x) / 2)},${roundK(b.min.y)},${roundK((b.min.z + b.max.z) / 2)}|${roundK(sx)}x${roundK(sy)}x${roundK(sz)}`, type: 'thing', objs: [o], colliders: [], spots: [], bbox: b, flat: sy < FLAT, big };
+      // A whole place built into one group left at the world's origin (the hospital forecourt, the naval base, Anthos
+      // Bay, the leisure park...) is not one thing: picking a chair there took the entire place, or nothing at all
+      // once the place was too big. Its pieces are looked at one by one instead. The group keeps its unit (and key),
+      // so edits saved on it still play back, but it is never picked itself.
+      if (isContainer(o)) { u.container = true; for (const c of o.children) if (c.visible && !known.has(c)) queue.push(c); }
+      addUnit(u); if (!big && !u.flat && !u.container) fresh.push(u);
+    };
+    while (queue.length) { if (++done > 400 && performance.now() > deadline) return false; look(queue.pop()); }
     for (const o of scene.children) {
       if (known.has(o)) continue;
       if (++done > 400 && performance.now() > deadline) return false;   // (at least 400 each time, so it always gets there)
       if (!o.visible) continue;   // (looked at again once it shows)
-      known.add(o);
-      if (owned.has(o) || o.userData.noEdit || o.userData.isForest || o.isLight || o.isCamera || o.isSprite || o.isPoints) continue;
-      if (/vehicle|person|npc|sky|sun|cloud|ocean|sea surface|terrain/i.test(o.name || '')) continue;
-      let hasMesh = false; o.traverse(m => { if (m.isMesh) hasMesh = true; }); if (!hasMesh) continue;
-      const b = boxOf([o]); if (!b || !isFinite(b.min.x)) continue;
-      const sx = b.max.x - b.min.x, sy = b.max.y - b.min.y, sz = b.max.z - b.min.z;
-      const big = Math.max(sx, sz) > BIG;
-      const u = { key: `o:${o.name || o.type}|${roundK((b.min.x + b.max.x) / 2)},${roundK(b.min.y)},${roundK((b.min.z + b.max.z) / 2)}|${roundK(sx)}x${roundK(sy)}x${roundK(sz)}`, type: 'thing', objs: [o], colliders: [], spots: [], bbox: b, flat: sy < FLAT, big };
-      addUnit(u); if (!big && !u.flat) fresh.push(u);
+      look(o);
+      while (queue.length) { if (++done > 400 && performance.now() > deadline) return false; look(queue.pop()); }
     }
     assign();
     return true;
   }
+  const queue = [];   // pieces of place groups still to look at
+  const isContainer = o => holdsPieces(o) && (o.parent === scene || unitOf.get(o.parent)?.container);
   const fresh = [], seen = new WeakSet();
   function assign() {
     // hand each loose invisible wall, seat and prompt to the smallest solid thing it sits inside
@@ -160,7 +177,7 @@ export function createAdminEdit(ctx) {
     else if (u.type === 'person') { const e = u.rec; u.was = { alive: e.alive, respawn: e.respawn }; e.adminGone = true; e.alive = false; e.respawn = Infinity; e.root.visible = false; }
     else {
       u.camB = u.objs.filter(o => ctx.camBlockers().includes(o)); if (u.camB.length) removeFrom(ctx.camBlockers(), new Set(u.camB));
-      for (const o of u.objs) o.removeFromParent();
+      u.homes = u.objs.map(o => o.parent); for (const o of u.objs) o.removeFromParent();   // (remembered: a piece of a place goes back into its place)
       if (u.type === 'building') { u.rec.alive = false; u.rec.adminRemoved = true; }
       if (u.type === 'vehicle') { const i = ctx.vehicles().indexOf(u.rec); if (i >= 0) ctx.vehicles().splice(i, 1); u.rec.disabled = true; }
     }
@@ -173,7 +190,7 @@ export function createAdminEdit(ctx) {
     if (u.type === 'tree') { u.rec.gone = false; ctx.forest().place(u.rec); }
     else if (u.type === 'person') { const e = u.rec; e.adminGone = false; e.alive = u.was?.alive ?? true; e.respawn = u.was?.respawn ?? 0; e.root.visible = true; }
     else {
-      for (const o of u.objs) scene.add(o);
+      u.objs.forEach((o, i) => (u.homes?.[i] || scene).add(o));
       if (u.camB?.length) ctx.camBlockers().push(...u.camB);
       if (u.type === 'building') { u.rec.alive = true; u.rec.adminRemoved = false; }
       if (u.type === 'vehicle') { ctx.vehicles().push(u.rec); u.rec.disabled = false; }
@@ -330,6 +347,7 @@ export function createAdminEdit(ctx) {
       const d = b.distanceToPoint(cam); if (d > MAX_REACH) continue;
       const c = b.getCenter(v3.clone()).project(camera);
       if (u.big) { if (c.z < 1 && Math.abs(c.x) < 2 && Math.abs(c.y) < 2) occl.push(...u.objs); continue; }
+      if (u.container) continue;   // (its pieces are picked, not the group that holds them)
       if (!inR(c)) continue;
       if (u.flat) {   // ground only when the whole of it is in the box
         let all = true; for (const x of [b.min.x, b.max.x]) for (const z of [b.min.z, b.max.z]) if (!inR(v3.set(x, b.max.y, z).project(camera))) all = false;
@@ -351,7 +369,7 @@ export function createAdminEdit(ctx) {
   function pickPoint(x, y) {
     scan(); ray.setFromCamera(new THREE.Vector2(...ndc(x, y)), camera);
     const cam = camera.getWorldPosition(new THREE.Vector3()), objs = [];
-    for (const u of units.values()) if (!u.gone && !u.big && u.type !== 'tree' && u.rec !== ctx.driving()) { const b = unitBox(u); if (b && b.distanceToPoint(cam) < MAX_REACH && ray.ray.intersectsBox(b)) objs.push(...u.objs); }
+    for (const u of units.values()) if (!u.gone && !u.big && !u.container && u.type !== 'tree' && u.rec !== ctx.driving()) { const b = unitBox(u); if (b && b.distanceToPoint(cam) < MAX_REACH && ray.ray.intersectsBox(b)) objs.push(...u.objs); }
     const hit = ray.intersectObjects(objs, true).find(h => h.object.visible);
     let best = null;
     if (hit) { let o = hit.object; while (o && !unitOf.has(o)) o = o.parent; best = o ? unitOf.get(o) : null; }
