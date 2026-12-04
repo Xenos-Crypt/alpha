@@ -257,7 +257,9 @@ export function createAdminEdit(ctx) {
     }
     ctx.changed(objsOf(touched));
   }
-  function save() { if (!uid) return; try { localStorage.setItem(STORE(uid), JSON.stringify({ v: 1, seq: opSeq, ops: ops.map(({ left, made, ...o }) => o) })); } catch { ctx.toast('⚠️ Edit: could not save this change on this device.'); } }
+  // (a person you deleted is gone for this visit only: residents have lives, and a saved delete would take a different
+  // person next time, since people are found again by their place in the list, not by where they are)
+  function save() { if (!uid) return; try { localStorage.setItem(STORE(uid), JSON.stringify({ v: 1, seq: opSeq, ops: ops.map(({ left, made, ...o }) => ({ ...o, keys: o.keys.filter(k => !k.startsWith('p:')) })).filter(o => o.keys.length) })); } catch { ctx.toast('⚠️ Edit: could not save this change on this device.'); } }
   function commit(op) {
     op.id = op.id || 'e' + (opSeq++);
     const out = apply(op); ops.push(op); save();
@@ -270,7 +272,7 @@ export function createAdminEdit(ctx) {
   function load(userId) {
     uid = userId; let saved = null;
     try { saved = JSON.parse(localStorage.getItem(STORE(uid)) || 'null'); } catch { }
-    ops = saved?.ops || []; opSeq = saved?.seq || ops.length + 1;
+    ops = (saved?.ops || []).map(o => ({ ...o, keys: (o.keys || []).filter(k => !k.startsWith('p:')) })).filter(o => o.keys.length); opSeq = saved?.seq || ops.length + 1;   // (people deleted on an earlier visit aren't taken again)
     warm(() => {
       for (const op of ops) { apply(op); if (op.left.length) pending.push(op); }
       retryT = 0; if (pending.length) setTimeout(retry, 4000);
@@ -319,7 +321,7 @@ export function createAdminEdit(ctx) {
     camera.updateMatrixWorld(); const cam = camera.getWorldPosition(new THREE.Vector3());
     const cands = [], occl = [];
     for (const u of units.values()) {
-      if (u.gone || u.rec === ctx.driving()) continue;
+      if (u.gone || u.rec === ctx.driving() || u.type === 'person') continue;   // (people just passing through aren't part of what you crop: pick a person with a plain right-click)
       const b = unitBox(u); if (!b) continue;
       const d = b.distanceToPoint(cam); if (d > MAX_REACH) continue;
       const c = b.getCenter(v3.clone()).project(camera);

@@ -77,6 +77,7 @@ import {buildWilds} from './wilds.js';
 import {buildAccessRoads} from './access-roads.js';
 import {createSolidProps} from './solid-props.js';
 import { createAdminEdit } from './admin-edit.js';
+import { createAdminTools } from './admin-tools.js';
 import {auditScene} from './world-grid.js';
 import {buildBlackMarket, NARROWS, hasTool} from './black-market.js';
 import { createActionMenu } from './action-menu.js';
@@ -2952,7 +2953,7 @@ function takeWorkMachine(v) {   // it leaves its site and becomes an ordinary (s
   v.onSteal?.(v);
 }
 let drivingSchool = null, ridge = null, blackMarket = null, military = null, navyCrew = null, conditions = null, football = null, race = null, doors = null, hills = null, homeBuilder = null, estate = null, roadLinks = null, roadCrew = null, property = null;
-let adminEdit = null, driving = null, inCar = false, wanted = 0, pursuitBackupCooldown = 0, militaryAlert = 0;
+let adminEdit = null, adminTools = null, driving = null, inCar = false, wanted = 0, pursuitBackupCooldown = 0, militaryAlert = 0;
 let lastPlayerGunshot = -Infinity;
 let riding = null;   // a parkPets horse object currently being ridden
 const policeLastSeen = new THREE.Vector3();
@@ -7022,7 +7023,20 @@ function openVehicleShop(title, cats, place, { priceMult = 1, illegal = false } 
     const lic = need && !licences.has(need) ? ` You'll need a ${need === 'pilot' ? "pilot's" : need === 'boat' ? 'boat' : 'driving'} licence to use it legally (City Hall, or your phone).` : '';
     const msg = `${item.icon} Bought: ${e.name} for ${item.price.toLocaleString()} gold. It's parked outside ${title}.${illegal ? ' Keep your head down: the plates are hot.' : ''}${lic}`;
     toast(msg); return { ok: true, msg };
-  }, { tag: illegal ? 'BLACK MARKET' : '' });
+  }, { tag: illegal ? 'BLACK MARKET' : '', preview: (item, colour) => previewVehicle(item.entry, colour) });
+}
+// A vehicle exactly as the shop would sell it, built only to be looked at in the shop's live view: it's taken straight back
+// out of the world (not in the scene, not in the traffic, not anyone's).
+function previewVehicle(e, colour) {
+  const n = vehicles.length; let v;
+  if (e.kind === 'car') v = makeVehicle('car', colour, e.style);
+  else if (e.kind === 'heli') v = makeHelicopter({ name: e.name, color: colour });
+  else if (e.kind === 'spaceship') v = makeSpaceship({ name: e.name, model: e.model, color: colour });
+  else if (e.kind === 'plane') v = makeAircraft({ name: e.name, color: colour, accent: 0x22262b, maxSpeed: e.mph * 0.42, takeoff: e.plane.takeoff, turn: e.plane.turn, jet: e.plane.jet, home: [0, 0] });
+  else v = makeVehicle(e.kind, colour);
+  for (let i = vehicles.length - 1; i >= n; i--) { vehicles[i].group?.removeFromParent(); vehicles.splice(i, 1); }
+  v.group.removeFromParent(); v.group.position.set(0, 0, 0); v.group.rotation.set(0, 0, 0);
+  return v.group;
 }
 const casino = createCasino({ money: () => stats.gold, spend: n => { stats.gold = Math.max(0, stats.gold - n); }, earn: n => { stats.gold += n; }, toast, pause: () => pauseForPanel(), resume: () => { if (!boardOpen && !settingsOpen) requestGameControl(); } });
 const arcade = createArcade({ toast, pause: () => pauseForPanel(), resume: () => { if (!boardOpen && !settingsOpen) requestGameControl(); },
@@ -7933,6 +7947,10 @@ function vehicleMass(v) { return v.kind === 'tank' || v.kind === 'mech' ? 10 : v
 function smashProp(o) {
   if (o.inst >= 0 && o.mesh.isInstancedMesh) { o.mesh.setMatrixAt(o.inst, SMASH_M4); o.mesh.instanceMatrix.needsUpdate = true; } else o.mesh.visible = false;
   solidProps.remove(o);
+  // a post that holds things up (a traffic light's lamps and sign, a street sign) comes down whole, not just its pole
+  if (!o.mesh.isInstancedMesh) { let top = o.mesh; while (top.parent && top.parent !== scene) top = top.parent;
+    if (top !== o.mesh && top.parent === scene) { const sz = top.userData.fixtureSize ??= (() => { const b = new THREE.Box3().setFromObject(top), s = b.getSize(new THREE.Vector3()); return Math.max(s.x, s.z); })();
+      if (sz < 4) { top.visible = false; solidProps.refresh([top], scene, {}); refreshSignals(); } } }
   const m = Array.isArray(o.mesh.material) ? o.mesh.material[0] : o.mesh.material, c = m?.color?.getHex?.() ?? 0x777777;
   burst(new THREE.Vector3(o.x, (o.minY + o.maxY) / 2, o.z), 12, [c, 0x777777, 0x555555], 5, 0.09, 0.45, 9, 1.2);
 }
@@ -7951,9 +7969,14 @@ function smashThings(v, prev, p, vel) {
   // small things on the ground
   if (solidProps.count) for (const o of solidProps.overlap(p, r * 0.8)) {
     if (o.gone) continue;
-    const small = Math.max(o.hx, o.hz) * 2 <= 3.2 && o.maxY - o.minY <= 3.6 && !/rock|boulder|stone|statue|monument|pillar|column/i.test(o.name || '');
+    // a thin post of any height (a traffic light, a lamp post, a sign post) is no match for a car: the post goes down, the
+    // car only slows a little and is barely marked (as in real life: the pole bends and falls, the car drives on)
+    const post = Math.max(o.hx, o.hz) * 2 <= 0.7 && !/statue|monument|pillar|column/i.test(o.name || '');
+    const small = post || Math.max(o.hx, o.hz) * 2 <= 3.2 && o.maxY - o.minY <= 3.6 && !/rock|boulder|stone|statue|monument|pillar|column/i.test(o.name || '');
     smashFrom.set(o.x, p.y + 0.5, o.z);
-    if (small && (speed > 2.5 || mass >= 3)) { smashProp(o); v.speed *= mass >= 3 ? 0.97 : 0.9; if (!v.crashCooldown && speed > 8) damageVehicle(v, speed * 0.25, smashFrom, { tree: null }); if (v === driving && Math.random() < 0.3) raiseWanted(10); }
+    if (post && speed > 0.8) { smashProp(o); v.speed *= mass >= 3 ? 0.97 : 0.85; if (!v.crashCooldown && speed > 15) damageVehicle(v, speed * 0.12, smashFrom, { tree: null }); if (v === driving && Math.random() < 0.3) raiseWanted(10); }
+    else if (post) { p.copy(prev); v.speed = 0; return true; }   // (just touching it at walking pace: it stops you, nothing breaks)
+    else if (small && (speed > 2.5 || mass >= 3)) { smashProp(o); v.speed *= mass >= 3 ? 0.97 : 0.9; if (!v.crashCooldown && speed > 8) damageVehicle(v, speed * 0.25, smashFrom, { tree: null }); if (v === driving && Math.random() < 0.3) raiseWanted(10); }
     else if (!small && mass < 10) return stop(speed, smashFrom, { tree: null });
     else if (!small) smashProp(o);   // a tank flattens it anyway
   }
@@ -9278,15 +9301,54 @@ phone=createPhone({reportToLawgiver:(words,kind)=>worldWatch?.note(words,kind),m
   playerXZ:()=>({x:player.position.x,z:player.position.z,yaw:inCar&&driving?driving.group.rotation.y:player.rotation.y}),
   lensLive:(o,out,fps=30)=>{if(!o){lensLive=null;return;}let last=0;lensLive=covered=>{const t=performance.now();if(t-last<1000/fps-4)return;last=t;phoneLensShot(o,out,covered);};},gameCanvas:()=>renderer.domElement,openTV:()=>movieTv?.show(),
   lens:(o,out,now)=>{if(now)return phoneLensShot(o,out);const opts={...o};lensJob=covered=>phoneLensShot(opts,out,covered);return true;},  snap:()=>{try{renderer.render(scene,camera);const src=renderer.domElement,c=document.createElement('canvas'),w=640,h=Math.round(640*src.height/src.width);c.width=w;c.height=h;c.getContext('2d').drawImage(src,0,0,w,h);return c.toDataURL('image/jpeg',0.82);}catch{return null;}},
-  openMap:()=>worldMap?.show(),callTaxi:()=>cityServices?.callTaxi(player.position.clone()),openCareer:()=>careers?.openCareer(),openCityHall:()=>society?.openHall(),available:k=>k==='suit'?!!military?.owned:k==='system'?!!system?.active():k==='owner'?isOwner():false,toggleSuit:()=>{if(!military?.toggleSuit())toast('Your exosuit can\'t come right now.');},openSystem:()=>system?.toggle(),openWorldIds:()=>{if(isOwner())worldIds?.open();},
+  openMap:()=>worldMap?.show(),callTaxi:()=>cityServices?.callTaxi(player.position.clone()),openCareer:()=>careers?.openCareer(),openCityHall:()=>society?.openHall(),available:k=>k==='suit'?!!military?.owned:k==='system'?!!system?.active():k==='owner'?isOwner():k==='admin'?isAdmin:false,openAdminTools:()=>adminTools?.open(),toggleSuit:()=>{if(!military?.toggleSuit())toast('Your exosuit can\'t come right now.');},openSystem:()=>system?.toggle(),openWorldIds:()=>{if(isOwner())worldIds?.open();},
   calendar:()=>seasons?.calendar,calendarOn:d=>calendarFor(d),weather:()=>WEATHER_LABEL[weatherState],forecast:()=>weatherForecast(),
   notices:()=>notices,unreadNotices:()=>unreadNotices,seenNotices:()=>{unreadNotices=0;noticeBadge();},gameTime:()=>{const h=(dayTime*24+6)%24;return String(Math.floor(h)).padStart(2,'0')+':'+String(Math.floor(h%1*60)).padStart(2,'0');},
   news:()=>(society?.state?.news||[]).map(n=>n.text),quests:()=>system?.quests?.()||[],
   openBanking:()=>{if(!bankPanel?.phone)return false;bankPanel.openPhone();return true;}});
 // The System's voice (system-voice.js): an OpenAI voice, fetched once per line and kept on this device
 systemVoice=createSystemVoice({volume:()=>Math.max(0,Math.min(1,Number(localStorage.getItem('masterVolume')||80)/100)),onSpeak:sec=>systemOrb?.talk(sec+0.3)});
+// The admin's tools (admin-tools.js): the ` key, the System window or the phone. Everything used to test the game.
+function adminToolsSetUp() {
+  const fwd = () => ({ x: -Math.sin(yaw), z: -Math.cos(yaw) });   // the way the camera looks
+  const here = () => inCar && driving ? driving.group.position : player.position;
+  const near = (list, r) => list.filter(o => o.d < r).sort((a, b) => a.d - b.d)[0]?.o;
+  adminTools = createAdminTools({ toast,
+    canOpen: () => isAdmin && soloMode && !phone?.open && !system?.open && !boardOpen && !settingsOpen,
+    pause: () => pauseForPanel(), resume: () => { if (!boardOpen && !settingsOpen) requestGameControl(); },
+    where: here, places: () => townPlaces?.destinations || [],
+    teleport: (x, z) => { if (inCar) exitVehicle(true); const y = groundY(x, z, 2); player.position.set(x, y + 0.05, z); vy = 0; },
+    makeVehicleHere: (kind, colour, style, getIn) => {
+      const p = here(), f = fwd(), v = makeVehicle(kind, colour, style); if (!v) return 'Could not make that vehicle.';
+      const x = p.x + f.x * 6, z = p.z + f.z * 6; v.group.position.set(x, groundY(x, z, p.y + 1) + (v.group.position.y || 0), z); v.group.rotation.y = Math.atan2(f.x, f.z);
+      v.owned = true; v.ai = null; v.speed = 0; if (isRoadVehicle(v) || v.kind === 'bicycle') cityServices?.ownedCars?.push(v);
+      if (getIn) { if (inCar) exitVehicle(true); enterVehicle(v); }
+      return `🚗 Made a ${v.carStyle ? v.carStyle + ' ' : ''}${v.kind} in front of you${getIn ? ', and you\'re in it' : ''}.`;
+    },
+    wantedLevel: () => wanted, setWanted: t => { if (t <= 0) { wanted = 0; return; } wanted = t; pursuitBackupCooldown = 0; policeLastSeen.copy(here()); requestPoliceBackup(); },
+    hour: () => Math.floor((dayTime * 24 + 6) % 24), setHour: h => { dayTime = ((((h - 6 + 0.02) / 24) % 1) + 1) % 1; },   // (a minute past the hour, so it reads as that hour)
+    weather: () => weatherState, setWeather: w => { weatherState = w; weatherT = 900; $('weatherBadge').textContent = WEATHER_LABEL[w]; },
+    crash: () => { const p = here(), v = near(vehicles.filter(v => v !== driving && !v.disabled && !v.exploded && isRoadVehicle(v) && !v.serviceUnit && v.group.visible).map(o => ({ o, d: distXZ(o.group.position, p) })), 120);
+      if (!v) return 'No car near enough to crash.'; explodeVehicle(v, false); return `💥 A car crashed ${Math.round(distXZ(v.group.position, p))} m away. A tow truck will come for the wreck.`; },
+    taxi: () => cityServices?.callTaxi(here().clone()),
+    ambulance: () => { const p = here(), e = near(peds.filter(e => e.alive && !e.hidden && e.ped?.state === 'wander').map(o => ({ o, d: distXZ(o.root.position, p) })), 80);
+      if (!e) return 'Nobody near enough to help.'; e.ped.state = 'down'; e.ped.helperAssigned = true; dispatchAmbulance(e); return `🚑 Someone collapsed ${Math.round(distXZ(e.root.position, p))} m away; an ambulance is coming.`; },
+    tow: () => { const p = here(), v = near(vehicles.filter(v => (v.exploded || v.crashed || v.disabled) && v.group.visible).map(o => ({ o, d: distXZ(o.group.position, p) })), 300);
+      if (!v) return 'No wreck nearby.'; dispatchTowTruck(v); return `🛻 A tow truck is on its way to the wreck ${Math.round(distXZ(v.group.position, p))} m away.`; },
+    heal: () => { stats.hp = maxHp(); stats.energy = 100; stats.hunger = 100; stats.clean = 100; },
+    god: () => adminGod, toggleGod: () => { adminGod = !adminGod; adminMaxed = false; try { localStorage.setItem('adminGod', adminGod ? '1' : '0'); } catch { } },
+    flying: () => adminFlying, toggleFly: () => { if (!adminGod) { adminGod = true; adminMaxed = false; } adminFlying = !adminFlying; vy = 0; },
+    edit: () => adminEdit?.toggle(true), home: () => { if (!adminEstate) return; if (inCar) exitVehicle(true); player.position.set(adminEstate.home.x, CURB, adminEstate.home.z); vy = 0; } });
+}
 // Something was deleted, moved or copied with the admin's Edit power: every part of the game that keeps its own picture
 // of the world catches up at once, so the world behaves the way it now looks.
+// traffic lights: a junction with none of its signals left standing (deleted with Edit, or knocked down by a car) is an
+// ordinary crossroads: nobody waits at a red light that isn't there
+function refreshSignals() {
+  const standing = o => { if (!o.visible) return false; let p = o; while (p.parent) { p = p.parent; if (!p.visible) return false; } return p === scene; };
+  const lit = new Map(); for (const t of trafficLights) if (t.junction) lit.set(t.junction, lit.get(t.junction) || standing(t.root));
+  for (const [j, on] of lit) j.off = !on;
+}
 function adminWorldChanged(objs) {
   const attached = o => { if (!o.visible) return false; let p = o; while (p.parent) p = p.parent; return p === scene; };
   scene.updateMatrixWorld(true);
@@ -9294,9 +9356,7 @@ function adminWorldChanged(objs) {
   solidProps.refresh(objs, scene, { skip: new Set([player, ...vehicles.map(v => v.group)]), groundY: (x, z, y) => groundY(x, z, y), colliders, stairs: stairRamps.map(r => ({ minX: r.x0, maxX: r.x1, minZ: r.z0, maxZ: r.z1 })), seats: sitSpots });
   // the road map cars, taxis and the police steer by: a road strip goes where its piece of road went
   for (const root of objs) root.traverse(m => { if (!m.isMesh) return; for (const r of roadRectsByMesh.get(m) || []) roadIndexRemove(r); roadRectsByMesh.delete(m); if (attached(root)) { const r = roadRectOf(m); if (r) roadIndexAdd(r); } });
-  // traffic lights: a junction with none of its signals left is an ordinary crossroads; nobody waits at a red that isn't there
-  const lit = new Map(); for (const t of trafficLights) if (t.junction) lit.set(t.junction, lit.get(t.junction) || attached(t.root));
-  for (const [j, on] of lit) j.off = !on;
+  refreshSignals();
   // the level crossing: with both barriers gone, traffic no longer stops for it
   xing.removed = xing.arms.length > 0 && xing.arms.every(a => !attached(a.pivot));
 }
@@ -9307,8 +9367,9 @@ adminEdit=createAdminEdit({THREE,scene,camera,canvas:renderer.domElement,toast,
   freeMouse:on=>setFreeMouse(on),userId:()=>soloUserId,driving:()=>driving,
   buildings:()=>buildings,forest:()=>forest,vehicles:()=>vehicles,peds:()=>peds,colliders:()=>colliders,colliderMoved,planeBlocks:()=>planeBlocks,camBlockers:()=>camBlockers,interactables:()=>interactables,sitSpots:()=>sitSpots,
   skip:()=>[player,camera,driving?.group],makeVehicle:(k,c,st)=>makeVehicle(k,c,st),changed:objs=>adminWorldChanged(objs)});
+adminToolsSetUp();
 system=createSystem({systemVoice,mood:(m,s)=>systemOrb?.feel(m,s),onOpen:()=>{systemOrb?.talk(3.5);},userId:()=>soloUserId||'guest',
-  admin:{on:()=>isAdmin,god:()=>adminGod,edit:()=>adminEdit?.toggle(true),goHome:()=>{if(!adminEstate)return;if(inCar)exitVehicle(true);player.position.set(adminEstate.home.x,CURB,adminEstate.home.z);vy=0;toast('🏛 Home: Xenos Estate.');},toggleGod:()=>{adminGod=!adminGod;adminMaxed=false;try{localStorage.setItem('adminGod',adminGod?'1':'0');}catch{}toast(adminGod?'🛠 God mode on.':'🛠 God mode off: you can get hurt, hungry and tired again.');},revive:async()=>{await supabase.rpc('story_run_revive');},levelUp:()=>{gainXp(Math.max(1,xpToNext()-prog.xp));},
+  admin:{on:()=>isAdmin,god:()=>adminGod,edit:()=>adminEdit?.toggle(true),tools:()=>adminTools?.open(),goHome:()=>{if(!adminEstate)return;if(inCar)exitVehicle(true);player.position.set(adminEstate.home.x,CURB,adminEstate.home.z);vy=0;toast('🏛 Home: Xenos Estate.');},toggleGod:()=>{adminGod=!adminGod;adminMaxed=false;try{localStorage.setItem('adminGod',adminGod?'1':'0');}catch{}toast(adminGod?'🛠 God mode on.':'🛠 God mode off: you can get hurt, hungry and tired again.');},revive:async()=>{await supabase.rpc('story_run_revive');},levelUp:()=>{gainXp(Math.max(1,xpToNext()-prog.xp));},
     questions:async()=>{const r=await supabase.rpc('dev_queries_open');if(r.error)throw r.error;return r.data||[];}},
   // the opening plays like a film: the camera moves through the home, the player can't control anything,
   // and when it ends the player is standing where the last shot was (at the bathroom mirror), not outside

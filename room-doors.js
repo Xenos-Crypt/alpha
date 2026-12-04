@@ -9,7 +9,7 @@ export function createRoomDoors({ scene, colliders, interactables }) {
   const mat = (c, o = {}) => { const k = c + JSON.stringify(o); if (!mats.has(k)) { const m = new THREE.MeshStandardMaterial({ color: c, roughness: o.rough ?? 0.6, metalness: o.metal ?? 0 }); if (o.opacity != null) { m.transparent = true; m.opacity = o.opacity; m.depthWrite = false; } mats.set(k, m); } return mats.get(k); };
   const brass = mat(0xd4af37, { metal: 0.8, rough: 0.3 });
   const doors = [];
-  function add({ a, b, y = 0, h = 2.2, color = 0x6b4a2f, glass = false, open = false }) {
+  function add({ a, b, y = 0, h = 2.2, color = 0x6b4a2f, glass = false, open = false, panels = true }) {
     const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz), ang = Math.atan2(-dz, dx);   // the leaf runs along +x of its hinge group
     const pair = len > 1.6, leafLen = pair ? len / 2 : len;
     const leaves = [];
@@ -18,7 +18,7 @@ export function createRoomDoors({ scene, colliders, interactables }) {
       const leafM = glass ? mat(0x9fd3ff, { opacity: 0.4, rough: 0.05, metal: 0.3 }) : mat(color);
       const leaf = new THREE.Mesh(geo, leafM); leaf.scale.set(leafLen - 0.04, h - 0.03, 0.05); leaf.position.set(leafLen / 2, h / 2, 0); leaf.castShadow = true; g.add(leaf);
       if (glass) { const fr = new THREE.Mesh(geo, mat(0x2a2e33, { metal: 0.6 })); fr.scale.set(leafLen - 0.02, 0.06, 0.06); fr.position.set(leafLen / 2, 0.03, 0); g.add(fr); }
-      else for (const [py, ph] of [[h * 0.27, h * 0.36], [h * 0.72, h * 0.36]]) { const p = new THREE.Mesh(geo, mat(new THREE.Color(color).multiplyScalar(0.8).getHex())); p.scale.set(leafLen * 0.7, ph, 0.07); p.position.set(leafLen / 2, py, 0); g.add(p); }   // panels
+      else if (panels) for (const [py, ph] of [[h * 0.27, h * 0.36], [h * 0.72, h * 0.36]]) { const p = new THREE.Mesh(geo, mat(new THREE.Color(color).multiplyScalar(0.8).getHex())); p.scale.set(leafLen * 0.7, ph, 0.07); p.position.set(leafLen / 2, py, 0); g.add(p); }   // panels
       const handle = new THREE.Mesh(geo, brass); handle.scale.set(0.12, 0.03, 0.12); handle.position.set(leafLen - 0.1, 1.0, 0); g.add(handle);
       leaves.push({ g, base: g.rotation.y });
     };
