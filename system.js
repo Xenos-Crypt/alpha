@@ -316,6 +316,7 @@ body.cinema #hud,body.cinema #hotbar,body.cinema #inventoryBtn,body.cinema #nyCo
       add(ctx.admin.god?.() ? 'Admin: god mode ON' : 'Admin: god mode OFF', () => { ctx.admin.toggleGod?.(); showWindow(); });
       add('Admin: +1 level', () => { ctx.admin.levelUp(); showWindow(); });
       add('Admin: go to my mansion', () => { close(); ctx.admin.goHome?.(); });
+      if (ctx.admin.edit) add('Admin: Edit power (B)', () => { close(); setTimeout(() => ctx.admin.edit(), 0); });
       add('Admin: new quests now', async () => { st.day = null; await refreshDay(); showWindow(); });
       add('Admin: AI questions', () => adminQuestions());
     }

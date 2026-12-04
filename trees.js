@@ -227,9 +227,9 @@ export function createForest(scene, { onAdd, onFall, onRegrow } = {}) {
     if (!lists.has(key)) lists.set(key, []);
     const g = 0.85 + rnd() * 0.3, s = scale * (0.85 + rnd() * 0.3);
     const t = { x, y, z, s, r: rnd() * Math.PI * 2, tint: COLOURED[kind] ? new THREE.Color(g, g, g) : new THREE.Color(g, 0.9 + rnd() * 0.2, g),   // (blossom and red/copper leaves only vary in brightness, not towards green)
-                kind, species: species || kind, owner: owner || 'WLD', hp: 100, tilt: 0, fallDir: 0, down: 0, meshes: [], i: -1 };
+                kind, variant: v, species: species || kind, owner: owner || 'WLD', hp: 100, tilt: 0, fallDir: 0, down: 0, meshes: [], i: -1 };
     lists.get(key).push(t); all.push(t);
-    const k = cellKey(x, z); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(t);
+    const k = cellKey(x, z); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(t); t.cell = k;
     onAdd?.(t);
     dirty = true; return t;
   }
@@ -237,7 +237,8 @@ export function createForest(scene, { onAdd, onFall, onRegrow } = {}) {
   function matrixOf(t) {   // standing, or tipped over towards fallDir by `tilt` radians, pivoting at the base
     q.setFromAxisAngle(up, t.r);
     if (t.tilt > 0) { axis.set(Math.cos(t.fallDir), 0, -Math.sin(t.fallDir)); qt.setFromAxisAngle(axis, t.tilt); q.premultiply(qt); }
-    return m4.compose(pos.set(t.x, t.y, t.z), q, sc.set(t.s, t.s, t.s));
+    const s = t.gone ? 0 : t.s;   // (a tree the admin removed is drawn at nothing)
+    return m4.compose(pos.set(t.x, t.y, t.z), q, sc.set(s, s, s));
   }
   function flush() {
     if (!dirty) return;
@@ -256,13 +257,13 @@ export function createForest(scene, { onAdd, onFall, onRegrow } = {}) {
   function nearest(x, z, maxD = 1.6) {
     let best = null, bd = maxD;
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const t of grid.get(cellKey(x + a * CELL, z + b * CELL)) || []) {
-      if (t.hp <= 0) continue; const d = Math.hypot(t.x - x, t.z - z); if (d < bd) { bd = d; best = t; }
+      if (t.hp <= 0 || t.gone) continue; const d = Math.hypot(t.x - x, t.z - z); if (d < bd) { bd = d; best = t; }
     }
     return best;
   }
   // a hit at `speed` m/s coming from (fromX, fromZ): returns { before, after, fell }
   function damage(t, speed, fromX = t.x - 1, fromZ = t.z) {
-    if (!t || t.hp <= 0 || speed < 2) return null;
+    if (!t || t.hp <= 0 || t.gone || speed < 2) return null;
     const before = t.hp;
     t.hp = Math.max(0, t.hp - speed * 2.4 / ((STURDY[t.kind] || 1) * Math.max(0.6, t.s)));
     if (t.hp <= 0) { t.fallDir = Math.atan2(t.x - fromX, t.z - fromZ); t.falling = true; t.down = 0; moving.add(t); onFall?.(t); }
@@ -278,7 +279,13 @@ export function createForest(scene, { onAdd, onFall, onRegrow } = {}) {
       if (t.meshes.length) { const m = matrixOf(t); for (const im of t.meshes) { im.setMatrixAt(t.i, m); im.instanceMatrix.needsUpdate = true; } }
     }
   }
-  return { add, flush, update, nearest, damage, trees: all, get count() { return all.length; } };
+  // after a tree has been moved, turned or removed (admin Edit): redraw it where it is now, and file it under its new spot
+  function place(t) {
+    const k = cellKey(t.x, t.z);
+    if (k !== t.cell) { const l = grid.get(t.cell); if (l) { const i = l.indexOf(t); if (i >= 0) l.splice(i, 1); } if (!grid.has(k)) grid.set(k, []); grid.get(k).push(t); t.cell = k; }
+    if (t.meshes.length) { const m = matrixOf(t); for (const im of t.meshes) { im.setMatrixAt(t.i, m); im.instanceMatrix.needsUpdate = true; } }
+  }
+  return { add, flush, update, nearest, damage, place, trees: all, get count() { return all.length; } };
 }
 export function pickKind(x, z) {   // a natural mix: mostly broadleaf, some pines and birches
   const h = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
