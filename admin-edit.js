@@ -36,6 +36,7 @@ export function moveRect(r, cx, cz, q, dx, dz) {
   r.minX = Math.min(ax, bx) + dx; r.maxX = Math.max(ax, bx) + dx; r.minZ = Math.min(az, bz) + dz; r.maxZ = Math.max(az, bz) + dz;
   return r;
 }
+import { createWorking, MOVES, TRIGGERS, SPEEDS } from './admin-working.js';
 const STORE = uid => 'adminEdits:' + uid;
 const MAX_REACH = 400, BIG = 60, FLAT = 0.4;
 
@@ -43,6 +44,10 @@ export function createAdminEdit(ctx) {
   const { THREE, scene, camera, canvas } = ctx;
   const UP = new THREE.Vector3(0, 1, 0), box = new THREE.Box3(), v3 = new THREE.Vector3(), qY = new THREE.Quaternion();
   let active = false, uid = null, ops = [], opSeq = 1;
+  // how things work (Edit > Working): moving things (admin-working.js), and the two kinds of door
+  const working = createWorking({ THREE, colliders: ctx.colliders(), interactables: ctx.interactables(), near: (x, y, z, r) => ctx.near?.(x, y, z, r), changed: objs => ctx.changed(objs), toast: ctx.toast });
+  const roomDoorOf = u => u.type === 'thing' ? ctx.roomDoors?.()?.doorOf?.(u.objs[0]) : null, entranceOf = u => u.type === 'thing' ? ctx.entranceDoors?.()?.doorOf?.(u.objs[0]) : null;
+  const canWork = u => u.type === 'thing' || u.type === 'building';
   // ---- the index: every editable thing in the world as a "unit" ------------------------------------------------
   const units = new Map();          // key -> unit
   const unitOf = new WeakMap();     // top-level object or record -> unit
@@ -137,7 +142,8 @@ export function createAdminEdit(ctx) {
     o.updateMatrix(); o.updateMatrixWorld(true);
   }
   // turn a unit q quarter-turns about (cx, cz), then shift it by (dx, dz): its model, its walls, its seats
-  function transform(u, cx, cz, q, dx, dz) {
+  function transform(u, cx, cz, q, dx, dz) { working.hold(u); transform0(u, cx, cz, q, dx, dz); working.resume(u); }
+  function transform0(u, cx, cz, q, dx, dz) {
     if (u.type === 'tree') {
       const t = u.rec, [x, z] = rotXZ(t.x, t.z, cx, cz, q); t.x = x + dx; t.z = z + dz; t.r += ROT_Q(q) * Math.PI / 2;
       ctx.forest().place(t);
@@ -152,7 +158,7 @@ export function createAdminEdit(ctx) {
   }
   function removeFrom(arr, set) { for (let i = arr.length - 1; i >= 0; i--) if (set.has(arr[i])) arr.splice(i, 1); }
   function remove(u) {
-    if (u.gone) return; u.gone = true;
+    if (u.gone) return; u.gone = true; working.hold(u);
     const cols = new Set(u.colliders); removeFrom(ctx.colliders(), cols);
     if (u.blocks?.length) removeFrom(ctx.planeBlocks(), new Set(u.blocks));
     if (u.spots.length) { const s = new Set(u.spots); removeFrom(ctx.interactables(), s); removeFrom(ctx.sitSpots(), s); }
@@ -170,6 +176,7 @@ export function createAdminEdit(ctx) {
     ctx.colliders().push(...u.colliders.filter(c => !(u.type === 'tree' && u.rec.hp <= 0)));
     if (u.blocks?.length) ctx.planeBlocks().push(...u.blocks);
     for (const s of u.spots) (s.pos ? ctx.interactables() : ctx.sitSpots()).push(s);
+    working.resume(u);
     if (u.type === 'tree') { u.rec.gone = false; ctx.forest().place(u.rec); }
     else if (u.type === 'person') { const e = u.rec; e.adminGone = false; e.alive = u.was?.alive ?? true; e.respawn = u.was?.respawn ?? 0; e.root.visible = true; }
     else {
@@ -235,6 +242,7 @@ export function createAdminEdit(ctx) {
       if (op.t === 'del') { remove(u); out.push(u); note(u, 'removed by the admin', true); }
       else if (op.t === 'move') { transform(u, op.cx, op.cz, op.q, op.dx, op.dz); out.push(u); note(u, `${op.dx || op.dz ? 'moved' : 'turned'} by the admin${op.q ? ` (turned ${ROT_Q(op.q) * 90}°)` : ''}, now at ${where(u)}`); }
       else if (op.t === 'copy') { const n = cloneUnit(u, op.id + '|' + k); if (n) { transform(n, op.cx, op.cz, op.q, op.dx, op.dz); out.push(n); note(u, `copied by the admin to ${where(n)}`); } }
+      else if (op.t === 'work') { const was = setWork(u, op.how, op); (op.prev ||= {})[k] ??= was; out.push(u); note(u, `made to work differently by the admin: ${workWords(u, op.how)}`); }
     }
     if (op.t === 'copy') for (const k of [...op.left]) {   // a vehicle copied from traffic that isn't here this time: build it again
       const r = op.recipes?.[k]; if (!r) continue;
@@ -248,12 +256,37 @@ export function createAdminEdit(ctx) {
     return out;
   }
   const objsOf = list => list.flatMap(u => u.objs || []);
+  // set how one thing works; returns how it worked before (to undo). how: { move, way, side, by, speed, door: { way, by },
+  // entrance: { style, locked } }; op.ox, op.oz: "outwards" (towards where the admin stood when they set it)
+  function setWork(u, how, op) {
+    const rd = roomDoorOf(u), ed = entranceOf(u);
+    if (rd) {
+      const was = { door: { swing: rd.swing, by: rd.by } };
+      if (how.door) { let swing = how.door.swing; if (!swing && how.door.way) { const p = pivotOf([u]); const s = ctx.roomDoors().swingFor(rd, p.x + op.ox * 5, p.z + op.oz * 5); swing = how.door.way === 'out' ? s : -s; } ctx.roomDoors().setWorking(rd, { swing, by: how.door.by }); }
+      return was;
+    }
+    if (ed) {
+      const was = { entrance: { style: ed.style, locked: ed.locked } };
+      if (how.entrance) { ctx.entranceDoors().restyle(ed, how.entrance.style); ctx.entranceDoors().lock(ed, how.entrance.locked); }
+      return was;
+    }
+    if (!canWork(u)) return null;
+    const was = working.howOf(u);
+    working.set(u, how.move ? { ...how, ox: how.ox ?? op.ox, oz: how.oz ?? op.oz } : { move: 'none' });
+    return was || { move: 'none' };
+  }
+  function workWords(u, how) {
+    if (roomDoorOf(u)) return how.door ? `opens ${how.door.way === 'in' ? 'inwards' : 'outwards'}, ${how.door.by === 'auto' ? 'by itself' : how.door.by === 'locked' ? 'locked' : 'with E'}` : 'a door';
+    if (entranceOf(u)) return how.entrance ? `${how.entrance.style} door${how.entrance.locked ? ', locked' : ''}` : 'a door';
+    return `${(MOVES[how.move] || 'still').toLowerCase()}${how.move === 'swing' ? `, ${how.way === 'in' ? 'inwards' : 'outwards'}` : ''}${how.move === 'slide' || how.move === 'swing' ? `, ${how.side}` : ''}${how.by && how.move !== 'none' ? `, ${TRIGGERS[how.by].toLowerCase()}` : ''}`;
+  }
   function undoOp(op) {
     const keys = op.t === 'copy' ? op.keys.map(k => op.id + '|' + k) : op.keys, touched = keys.map(k => units.get(k)).filter(Boolean);
     for (const k of keys) {
       const u = units.get(k); if (!u) continue;
       if (op.t === 'del') { restore(u); note(u, 'put back by the admin', false); }
       else if (op.t === 'move') { transform(u, op.cx + op.dx, op.cz + op.dz, -op.q, -op.dx, -op.dz); note(u, `moved back by the admin, now at ${where(u)}`); }
+      else if (op.t === 'work') { setWork(u, op.prev?.[k] || { move: 'none' }, op); note(u, 'put back to how it worked before, by the admin'); }
       else if (op.t === 'copy') {   // a copy is taken out for good
         remove(u); units.delete(k); note(u, 'removed by the admin (an undone copy)', true);
         if (u.type === 'building') { const i = ctx.buildings().indexOf(u.rec); if (i >= 0) ctx.buildings().splice(i, 1); }
@@ -371,6 +404,7 @@ export function createAdminEdit(ctx) {
     item('Paste', 'Ctrl+V', () => startPlace('paste'), !!clip);
     item('Duplicate', 'Ctrl+D', () => { doCopy(); startPlace('paste'); }, has && !people);
     item('Rotate 90°', 'R', () => rotateSel(), has);
+    item('Working… (how it works)', '', () => showWorking(x, y), has && sel.some(u => canWork(u)));
     item('Delete', 'Del', doDelete, has, 'danger');
     item('Undo', 'Ctrl+Z', doUndo, ops.length > 0);
     item('Undo all my edits', '', () => { if (confirmAll()) undoAll(); }, ops.length > 0, 'danger');
@@ -380,6 +414,45 @@ export function createAdminEdit(ctx) {
     menu.style.left = Math.min(x + 4, innerWidth - w - 8) + 'px'; menu.style.top = Math.min(y + 4, innerHeight - h - 8) + 'px';
   }
   const hideMenu = () => { menu.style.display = 'none'; };
+  // ---- Working: how the selected things work ----
+  const work = document.createElement('div'); work.id = 'editWork'; document.body.append(work);
+  css.textContent += `#editWork{position:fixed;z-index:62;background:rgba(22,24,30,.97);border:1px solid #3a3f4b;border-radius:10px;padding:10px 12px;width:min(340px,92vw);max-height:80vh;overflow:auto;font:14px system-ui,sans-serif;color:#eee;display:none;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+#editWork h4{margin:8px 0 4px;color:#ffd43b;font-size:13px}#editWork label{display:block;padding:3px 0;cursor:pointer}#editWork .row{display:flex;gap:6px;flex-wrap:wrap}
+#editWork select{background:#0f151c;color:#fff;border:1px solid #3a5069;border-radius:6px;padding:4px}#editWork .btns{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
+#editWork button{background:#24364a;border:1px solid #3a5069;color:#fff;border-radius:8px;padding:6px 12px;font:inherit;cursor:pointer}#editWork button.go{background:#2f8f5a;border-color:#3fae6a}#editWork .note{font-size:12px;opacity:.7}`;
+  const radios = (name, opts, cur) => Object.entries(opts).map(([v, l]) => `<label><input type="radio" name="${name}" value="${v}" ${String(v) === String(cur) ? 'checked' : ''}> ${l}</label>`).join('');
+  function showWorking(x, y) {
+    const doors = sel.filter(u => roomDoorOf(u)), ents = sel.filter(u => entranceOf(u)), things = sel.filter(u => canWork(u) && !roomDoorOf(u) && !entranceOf(u));
+    const now = things.length ? working.howOf(things[0]) || { move: 'none' } : null, rd = doors.length ? roomDoorOf(doors[0]) : null, ed = ents.length ? entranceOf(ents[0]) : null;
+    let h = '<div class="note">How the selected things work. "Inwards" and "outwards", "left" and "right" are as you see it from where you stand now.</div>';
+    if (things.length) h += `<h4>${describe(things)}: what it does</h4>${radios('move', MOVES, now.move)}
+      <div data-for="swing"><h4>Which way it swings</h4><div class="row">${radios('way', { out: 'Outwards (towards you)', in: 'Inwards (away from you)' }, now.way || 'out')}</div></div>
+      <div data-for="swing slide"><h4>Hinge / slides to</h4><div class="row">${radios('side', { left: 'The left', right: 'The right' }, now.side || 'left')}</div></div>
+      <div data-for="rise sink swing slide"><h4>What sets it going</h4>${radios('by', { press: TRIGGERS.press, auto: TRIGGERS.auto }, now.by || 'press')}</div>
+      <div data-for="rise sink swing slide spin float"><h4>Speed</h4><div class="row">${radios('speed', SPEEDS, now.speed || 1)}</div></div>`;
+    if (doors.length) h += `<h4>${doors.length === 1 ? 'The door' : doors.length + ' doors'}: opens</h4><div class="row">${radios('dway', { out: 'Outwards (towards you)', in: 'Inwards (away from you)' }, 'out')}</div>
+      <h4>Opened by</h4>${radios('dby', { press: 'Press E', auto: 'Opens by itself as you come up to it', locked: 'Locked' }, rd.by)}`;
+    if (ents.length) h += `<h4>${ents.length === 1 ? 'The entrance door' : ents.length + ' entrance doors'}</h4><label>Kind <select name="estyle">${['swing', 'sliding', 'revolving', 'shutter'].map(v => `<option value="${v}" ${v === ed.style ? 'selected' : ''}>${{ swing: 'Hinged (swings open outwards)', sliding: 'Sliding glass', revolving: 'Revolving', shutter: 'Roller shutter (opening hours)' }[v]}</option>`).join('')}</select></label>
+      <label><input type="checkbox" name="elock" ${ed.locked ? 'checked' : ''}> Locked (nobody can go in through it)</label>`;
+    h += '<div class="btns"><button type="button" data-a="cancel">Cancel</button><button type="button" class="go" data-a="apply">Make it work like this</button></div>';
+    work.innerHTML = h; work.style.display = 'block';
+    const val = n => work.querySelector(`[name=${n}]:checked`)?.value;
+    const sync = () => { const mv = val('move'); for (const el of work.querySelectorAll('[data-for]')) el.style.display = el.dataset.for.split(' ').includes(mv) ? '' : 'none'; };
+    work.onchange = sync; sync();
+    work.style.left = Math.max(8, Math.min(x + 4, innerWidth - work.offsetWidth - 8)) + 'px'; work.style.top = Math.max(8, Math.min(y + 4, innerHeight - work.offsetHeight - 8)) + 'px';
+    work.onclick = e => {
+      const a = e.target.closest('button')?.dataset.a; if (!a) return; e.stopPropagation();
+      if (a === 'cancel') { work.style.display = 'none'; return; }
+      const cam = camera.getWorldPosition(new THREE.Vector3()), pv = pivotOf(sel); let ox = cam.x - pv.x, oz = cam.z - pv.z; const l = Math.hypot(ox, oz) || 1; ox /= l; oz /= l;
+      const how = {};
+      if (things.length) Object.assign(how, { move: val('move'), way: val('way'), side: val('side'), by: val('by'), speed: +val('speed') || 1 });
+      if (doors.length) how.door = { way: val('dway'), by: val('dby') };
+      if (ents.length) how.entrance = { style: work.querySelector('[name=estyle]').value, locked: work.querySelector('[name=elock]').checked };
+      const list = [...things, ...doors, ...ents];
+      commit({ t: 'work', keys: list.map(u => u.key), how, ox: +ox.toFixed(3), oz: +oz.toFixed(3) });
+      work.style.display = 'none'; ctx.toast(`⚙️ ${describe(list)}: ${workWords(list[0], how)}.`);
+    };
+  }
   // (asked on the page itself, not with a browser dialog, which would freeze the game)
   let armed = 0; const confirmAll = () => { if (Date.now() - armed < 4000) { armed = 0; return true; } armed = Date.now(); ctx.toast(`Undo all ${ops.length} changes? Choose "Undo all my edits" again within 4 seconds to confirm.`); setTimeout(() => showMenu(mouse.x, mouse.y), 0); return false; };
   function select(list) { sel = list.filter(u => !u.gone); outline(); setBar(sel.length ? `EDIT · ${describe(sel)} selected · right-click for the menu` : 'EDIT · hold right-click and drag to crop · B to leave'); }
@@ -455,7 +528,7 @@ export function createAdminEdit(ctx) {
   const onCanvas = e => e.target === canvas || e.target === document.body || e.target === document.documentElement;
   addEventListener('mousedown', e => {
     if (!active) return;
-    if (menu.contains(e.target)) return;
+    if (menu.contains(e.target) || work.contains(e.target)) return;
     if (!onCanvas(e)) return;
     e.preventDefault(); e.stopImmediatePropagation();
     hideMenu();
@@ -470,7 +543,7 @@ export function createAdminEdit(ctx) {
   }, true);
   addEventListener('mouseup', e => {
     if (!active) return;
-    if (menu.contains(e.target)) return;
+    if (menu.contains(e.target) || work.contains(e.target)) return;
     if (drag && e.button === 2) {
       e.preventDefault(); e.stopImmediatePropagation();
       const d = drag; drag = null; crop.style.display = 'none';
@@ -481,7 +554,7 @@ export function createAdminEdit(ctx) {
   }, true);
   // (keep the game's own click handlers out of it while editing; pointer events are only stopped, not cancelled,
   // because cancelling a pointerdown would stop the browser sending the mousedown the crop box needs)
-  for (const ev of ['click', 'dblclick', 'contextmenu', 'pointerdown', 'pointerup']) addEventListener(ev, e => { if (active && onCanvas(e) && !menu.contains(e.target)) { if (!ev.startsWith('pointer')) e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  for (const ev of ['click', 'dblclick', 'contextmenu', 'pointerdown', 'pointerup']) addEventListener(ev, e => { if (active && onCanvas(e) && !menu.contains(e.target) && !work.contains(e.target)) { if (!ev.startsWith('pointer')) e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   addEventListener('keydown', e => {
     if (e.target?.closest?.('input, textarea, select, [contenteditable]')) return;
     if (e.code === 'KeyB' && !e.repeat && !e.ctrlKey && !e.metaKey && (active || ctx.canStart())) { e.preventDefault(); e.stopImmediatePropagation(); toggle(); return; }
@@ -494,7 +567,7 @@ export function createAdminEdit(ctx) {
       else if (k === 'Escape') { take(); endPlace(false); }
       return;
     }
-    if (k === 'Escape') { take(); hideMenu(); select([]); }
+    if (k === 'Escape') { take(); hideMenu(); work.style.display = 'none'; select([]); }
     else if ((k === 'Delete' || k === 'Backspace') && sel.length) { take(); hideMenu(); doDelete(); }
     else if (ctrl && k === 'KeyC') { take(); doCopy(); }
     else if (ctrl && k === 'KeyX') { take(); hideMenu(); doCut(); }
@@ -510,7 +583,7 @@ export function createAdminEdit(ctx) {
     if (on === active) return;
     active = on;
     if (on) { if (!uid) uid = ctx.userId(); scan(); ctx.freeMouse(true); const hint = document.getElementById('mouseHint'); if (hint) hint.style.display = 'none'; bar.style.display = 'block'; select([]); ctx.toast('✏️ Edit on: hold right-click and drag to crop what you want. B to leave.'); }
-    else { if (placing) endPlace(false); drag = null; crop.style.display = 'none'; hideMenu(); sel = []; outline(); bar.style.display = 'none'; ctx.freeMouse(false); ctx.toast('✏️ Edit off.'); }
+    else { if (placing) endPlace(false); drag = null; crop.style.display = 'none'; hideMenu(); work.style.display = 'none'; sel = []; outline(); bar.style.display = 'none'; ctx.freeMouse(false); ctx.toast('✏️ Edit off.'); }
   }
-  return { toggle, load, get active() { return active; }, get changes() { return ops.length; } };
+  return { toggle, load, update: dt => working.update(dt), get active() { return active; }, get changes() { return ops.length; } };
 }
