@@ -133,20 +133,20 @@ export function createRecovery(ctx) {
   const routeTo = (from, to) => { const pts = ctx.roadRoute?.(from, to); return pts?.length ? pts : [to.clone()]; };
   const go = (j, pts) => { j.route = { pts, i: 0 }; };
   function dispatch(wreck) {
-    if (!wreck || wreck.towDispatched || wreck.carriedBy) return;
+    if (!wreck || wreck.towDispatched || wreck.carriedBy || wreck.towUnreachable) return;
     wreck.towDispatched = true;
     const dest = wreck.group.position.clone();
     let t = parked.find(p => !p.towState && !p.carrying && !p.stolenFlag && vehicles.includes(p) && SLOTS.some(s => s.distanceTo(p.group.position) < 2));
     if (t) { parked.splice(parked.indexOf(t), 1); t.slot = SLOTS.find(s => s.distanceTo(t.group.position) < 2); }
     else { t = makeTowTruck(0xf2b707, true); t.group.position.copy(GATE); t.slot = null; }   // all the yard's trucks are out: one comes in off the road
-    t.ai = null; t.noSteal = true; t.taskDriven = true; t.speed = 0;
+    t.ai = null; t.taskDriven = true; t.speed = 0;
     const j = { t, wreck, phase: 'out', dest, timer: 0 };
     go(j, [GATE.clone(), OUTSIDE.clone(), ...routeTo(OUTSIDE, dest)]);
     jobs.push(j);
-    toast('🚛 Westhaven Recovery has sent a truck for the wreck.');
+    if (!ctx.nearPlayer || ctx.nearPlayer(dest)) toast('🚛 Westhaven Recovery has sent a truck for the wreck.');   // (not for every crash across the map)
   }
   function finish(j, i) {   // parked again in the yard (or gone back out on the road, if it came in from outside)
-    const t = j.t; t.taskDriven = false; t.noSteal = false; t.speed = 0; jobs.splice(i, 1);
+    const t = j.t; t.taskDriven = false; t.speed = 0; jobs.splice(i, 1);
     if (t.slot) { t.group.position.copy(t.slot); parked.push(t); }   // (nose in, like it drove in)
     else { scene.remove(t.group); const k = vehicles.indexOf(t); if (k >= 0) vehicles.splice(k, 1); }
   }
@@ -201,17 +201,28 @@ export function createRecovery(ctx) {
     // AI trucks
     for (let i = jobs.length - 1; i >= 0; i--) {
       const j = jobs[i], t = j.t, p = t.group.position;
+      if (t === s.driving || t.stolen) {   // someone's taken the truck: the job's off; another truck comes for the wreck (unless it's on this one)
+        t.taskDriven = false; jobs.splice(i, 1);
+        if (!t.carrying && (vehicles.includes(j.wreck))) { j.wreck.towDispatched = false; dispatch(j.wreck); }
+        continue;
+      }
       if (j.phase === 'out') {
         const lost = !vehicles.includes(j.wreck) && !j.wreck.carriedBy;   // it's gone (someone else took it)
         if (lost) { j.phase = 'home'; go(j, [...routeTo(p, OUTSIDE), GATE.clone(), BAY.clone()]); j.empty = true; continue; }
         const near = p.distanceTo(j.dest) < 9;
-        if (!near && !ctx.followRoute(t, j.route, dt, 11, true)) continue;
-        if (!near) { go(j, [j.dest.clone()]); if (p.distanceTo(j.dest) > 9) continue; }   // the last bit, off the road to where it lies
+        if (!near && !ctx.followRoute(t, j.route, dt, j.lastLeg ? 5 : 11, true)) continue;
+        if (!near) {
+          // the end of the road: the last bit off it to where the wreck lies, if nothing's in the way (or it's close
+          // enough to winch it over from here); if it's somewhere a truck can't get to, it leaves it and goes back
+          const d = p.distanceTo(j.dest), reach = d <= 25 || (!j.lastLeg && (!ctx.openLine || ctx.openLine(p, j.dest)));
+          if (!reach) { j.wreck.towUnreachable = true; j.phase = 'home'; j.empty = true; go(j, [...routeTo(p, OUTSIDE), GATE.clone(), BAY.clone()]); continue; }
+          if (!j.lastLeg && d > 9) { j.lastLeg = true; go(j, [j.dest.clone()]); continue; }
+        }
         t.speed = 0; j.phase = 'load'; t.group.rotation.y = Math.atan2(p.x - j.dest.x, p.z - j.dest.z); startLoad(t, j.wreck);
       } else if (j.phase === 'load') {
         if (t.towState || !t.carrying) continue;
         j.phase = 'home'; go(j, [...routeTo(p, OUTSIDE), GATE.clone(), BAY.clone()]);
-        toast('🚛 Wreck winched on and strapped down. The recovery truck is taking it back to the yard.');
+        if (!ctx.nearPlayer || ctx.nearPlayer(p)) toast('🚛 Wreck winched on and strapped down. The recovery truck is taking it back to the yard.');
       } else if (j.phase === 'home') {
         if (!ctx.followRoute(t, j.route, dt, 11, true)) continue;
         t.speed = 0;
