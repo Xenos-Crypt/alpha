@@ -22,6 +22,13 @@ export function setupMobileControls(ctx){
  #mobileSpecial{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:54px;height:48px}#mobileSpecial.locked{border-style:dashed;opacity:.7}
  #mobileSwitch{position:absolute;left:50%;top:10px;transform:translateX(-50%);width:46px;height:44px}
  #mobileGateInfo{position:absolute;left:calc(50% + 58px);top:10px;width:44px;height:44px}
+ /* On a phone the Phone, Inventory and Voice buttons sat under the look-around touch area (z-index 25) and behind the
+    Power buttons, so a tap turned the camera instead of opening them. They sit as icons in a row under the top bar, above the controls (!important: the inventory button has inline styles). */
+ .mobile-game #phoneBtn,.mobile-game #inventoryBtn,.mobile-game #voiceBtn{z-index:26!important;top:calc(max(10px,env(safe-area-inset-top)) + 46px)!important;width:40px!important;height:40px!important;padding:0!important;font-size:0!important;display:flex!important;align-items:center!important;justify-content:center!important;touch-action:manipulation!important}
+ .mobile-game #voiceBtn{right:max(12px,env(safe-area-inset-right))!important}
+ .mobile-game #inventoryBtn{right:calc(max(12px,env(safe-area-inset-right)) + 44px)!important}
+ .mobile-game #phoneBtn{right:calc(max(12px,env(safe-area-inset-right)) + 88px)!important;width:auto!important;min-width:40px!important;padding:0 6px!important}
+ .mobile-game #phoneBtn::before{content:'📱';font-size:20px}.mobile-game #inventoryBtn::before{content:'🎒';font-size:20px}.mobile-game #voiceBtn::before{content:'🎙️';font-size:20px}
  #mobileTop{position:absolute;right:max(12px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));display:flex;gap:5px}
  #mobileRun{position:absolute;right:196px;bottom:16px;width:52px;height:52px}#mobileControls.run-toggle #mobileRun{right:auto;left:55px;bottom:145px}
  #mobileDirections{position:absolute;left:22px;bottom:20px;display:grid;grid-template-columns:repeat(3,44px);gap:5px}#mobileDirections button{height:44px}#mobileForward{grid-column:2}#mobileLeft{grid-row:2;grid-column:1}#mobileBackward{grid-row:2;grid-column:2}#mobileRight{grid-row:2;grid-column:3}
