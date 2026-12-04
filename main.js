@@ -8848,7 +8848,13 @@ interactables.push({pos:companion.home.clone(),r:3,label:'Adopt companion dog',a
 harbourBridge=buildBridge({scene,box,colliders,planeBlocks,makeTex,camBlockers});
 townPlaces.destinations.push({name:'Harbour bridge',x:220,z:85});
 transport=buildTransport({fare:(n,what)=>payFare(n,what),fares:FARES,scene,box,makeTex,sitSpots,interactables,makePerson:makeHumanoid,animatePerson:(h,moving,dt)=>animateHumanoid(h,null,moving,false,true,dt),toast,
- tramTravelLimit(p,dir,distance,s){return junctionControl.limitTravel(p,dir,distance,{kind:'tram',length:s.length});},
+ tramTravelLimit(p,dir,distance,s){
+  // a tram obeys its signals, and like a real tram driver it also brakes for anything standing on its track ahead
+  // (a car stopped across the rails, a broken-down van): it used to run straight on and shove the car aside.
+  let allowed=s.name==='Tram'?junctionControl.limitTravel(p,dir,distance,{kind:'tram',length:s.length}):distance;
+  for(const v of vehicles){if(v.disabled||v.displayCar||v.carriedBy||Math.abs(v.group.position.y-p.y)>2)continue;const q=v.group.position,ahead=(q.x-p.x)*dir.x;
+   if(ahead<=0||Math.abs(q.z-p.z)>1.35+(v.width||2)/2)continue;allowed=Math.min(allowed,Math.max(0,ahead-s.length/2-(v.length||4.4)/2-2));}
+  return allowed;},
  canBoard:()=>!navy?.rider&&!intercityRail?.rider&&!adventureServices?.parachuting&&!inCar&&!sitting&&!action&&!swimming,firstPerson:()=>cameraView==='first',board(){action=null;vy=0;pvel.set(0,0,0);},
  carry(pos){player.position.copy(pos);},leave(pos){player.position.copy(pos);player.position.y=groundY(pos.x,pos.z);collide(player.position,.4);vy=0;pvel.set(0,0,0);}
 });
