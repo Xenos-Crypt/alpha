@@ -23,6 +23,10 @@ export const APPS = {
   cityhall: { name: 'Anthos Gov', icon: '🏛️', pre: true },
   store:    { name: 'Cryptic Store', icon: '🛍️', pre: true },
   settings: { name: 'Settings', icon: '⚙️', pre: true },
+  // shown only when they apply (`when`): what used to be a keyboard key only (J, O, K), so a phone can reach it too
+  suit:     { name: 'Exosuit', icon: '🦾', pre: true, when: 'suit' },
+  system:   { name: 'System', icon: '🔷', pre: true, when: 'system' },
+  ids:      { name: 'World IDs', icon: '🆔', pre: true, when: 'owner' },
   news:     { name: 'Anthos News', icon: '📰', price: 0, about: 'Read today\'s news from around the city.' },
   calendar: { name: 'Calendar', icon: '📅', price: 0, about: 'The month at a glance, with holidays and your own events.' },
   tube:     { name: 'CrypticTube', icon: '▶️', price: 0, about: 'Watch videos and programmes.' },
@@ -64,11 +68,12 @@ export function createPhone(ctx) {
   const fresh = () => ({ installed: [], photos: [], videos: [], posts: [], notes: '', events: [], laptop: false, steps: 0, msgs: {}, unread: {} });
   const st = () => (S ||= { ...fresh(), ...(load() || {}) });
   const save = () => { try { localStorage.setItem('cryptic:' + uid(), JSON.stringify(S)); } catch { if (S.photos.length > 5) { S.photos.splice(0, 5); save(); } } };
-  const has = id => APPS[id]?.pre || st().installed.includes(id);
+  const has = id => (APPS[id]?.pre || st().installed.includes(id)) && (!APPS[id]?.when || !!ctx.available?.(APPS[id].when));
 
   // ---------------- the device ----------------
   const css = document.createElement('style');
   css.textContent = `#crypticPhone{position:fixed;right:18px;bottom:18px;z-index:58;width:min(320px,calc(100vw - 24px));height:min(640px,calc(100vh - 24px));border-radius:34px;background:#0c0d10;padding:12px;box-shadow:0 20px 60px #000a,0 0 0 2px #2a2d33;display:flex;flex-direction:column}
+@media (max-height:500px){#crypticPhone{width:min(560px,calc(100vw - 24px));height:calc(var(--visible-height,100vh) - 20px);bottom:10px;right:max(10px,env(safe-area-inset-right));border-radius:22px;padding:8px}#crypticPhone .scr{border-radius:16px}#crypticPhone .grid{grid-template-columns:repeat(6,1fr)}}   /* a phone held sideways: use the height there is, and widen instead (the status bar was cut off at the top) */
 #crypticPhone[hidden]{display:none}#crypticPhone.laptop{left:50%;top:50%;right:auto;bottom:auto;transform:translate(-50%,-50%);width:min(980px,calc(100vw - 24px));height:min(620px,calc(100vh - 24px));border-radius:14px;padding:16px 16px 26px}
 #crypticPhone .scr{flex:1;border-radius:24px;overflow:hidden;background:linear-gradient(160deg,#16324f,#0b1726 60%,#1d1135);color:#eef3fa;font:14px/1.45 system-ui;position:relative;display:flex;flex-direction:column}
 #crypticPhone.laptop .scr{border-radius:6px}
@@ -269,6 +274,9 @@ body.cinema #phoneBtn{visibility:hidden}`;
 
     career() { close(); ctx.openCareer(); },
     cityhall() { close(); ctx.openCityHall(); },
+    suit() { close(); ctx.toggleSuit?.(); },          // J on a keyboard
+    system() { close(); ctx.openSystem?.(); },        // O
+    ids() { close(); ctx.openWorldIds?.(); },         // K (the owner's ID viewer)
     // Taxi: books like a real ride app. Choose where you're going, see the fixed price and how soon the nearest car can
     // get you, book it, then watch it come on the live map (from above, north up) with your driver, the car and its
     // plate. Cancel free until the driver's nearly there. Get in and it takes you straight there.
