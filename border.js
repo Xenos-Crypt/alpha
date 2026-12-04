@@ -114,7 +114,7 @@ export function buildBorder({ scene, groundY, makePerson, animatePerson, interac
     gate.flag = B(1.8, 1.1, 0.03, -(GATE_W / 2 + 4) + 0.95, 8.3, 6, mat(0x2d5d3a, { side: THREE.DoubleSide }));
     for (const sx of [-1, 1]) { const h = soldier(); h.root.position.set(sx * 3, 0, 3.2); g.add(h.root); guards.push({ h, face: true, group: g }); }
     // patrols walk along the inside of the fence, following the curve
-    for (const sx of [-1, 1]) { const h = soldier(); scene.add(h.root); guards.push({ h, patrol: { a0: gate.a + sx * (GATE_W / 2 + 4) / R, a1: gate.a + sx * 75 / R, t: rnd() }, anchor: g }); }
+    for (const sx of [-1, 1]) { const h = soldier(); scene.add(h.root); const a0 = gate.a + sx * (GATE_W / 2 + 4) / R, [px, pz] = onRim(a0, R - 2.5); h.root.position.set(px, gy(px, pz), pz); guards.push({ h, patrol: { a0, a1: gate.a + sx * 75 / R, t: rnd() }, anchor: g }); }
     const talk = new THREE.Vector3(0, 0, 4.2).applyAxisAngle(Y, g.rotation.y).add(g.position);
     interactables.push({ pos: talk, r: 4, label: 'Talk to the border guard', action: () => toast(lines[lineI++ % lines.length]) });
     gate.group = g;

@@ -73,7 +73,7 @@ export function buildUniversity(ctx) {
   if (makePerson) {
     const routes = [[cx - 2, -125, cx - 2, -230], [cx + 2, -232, cx + 2, -128], [cx - 26, -190, cx + 26, -190], [cx + 25, -192, cx - 25, -192], [cx - 1.5, -140, cx - 1.5, -235], [cx + 18, -150, cx - 18, -150]];
     routes.forEach((r, i) => { const h = makePerson({ outfit: [0x2980b9, 0xc0392b, 0x16a085, 0x8e44ad, 0xf39c12, 0x2c3e50][i], hair: [0x2b1d14, 0xc9a26a, 0x111111, 0x5a3b22, 0x8a3b1f, 0x111111][i], pants: 0x2d3142 });
-      const bag = new THREE.Mesh(boxGeo, mat(0x333333)); bag.scale.set(0.35, 0.4, 0.15); bag.position.set(0, 1.35, -0.25); h.rig.add(bag); students.push({ h, r, t: i * 5 }); });
+      const bag = new THREE.Mesh(boxGeo, mat(0x333333)); bag.scale.set(0.35, 0.4, 0.15); bag.position.set(0, 1.35, -0.25); h.rig.add(bag); h.root.position.set(r[0], 0.05, r[1]); students.push({ h, r, t: i * 5 }); });
   }
   let clock = 0;
   let placedOnce = false;
