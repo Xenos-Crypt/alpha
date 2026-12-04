@@ -237,7 +237,7 @@ export function buildResortBeach(ctx, { x0 = 60, x1 = 300, z0 = 187, shore = 250
   const kayaks = [[90, 272, 0xff922b], [205, 278, 0x22b8cf], [258, 268, 0xfab005]].map(([x, z, c], i) => { const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 2.6, 4, 8).rotateX(Math.PI / 2).scale(1, 0.4, 1), mat(c)); root.add(b); const h = K.person(x, z, 0, {}); return { b, h, x, z, ph: i * 2 }; });
   const paddlers = [[130, 264], [245, 266]].map(([x, z], i) => { const b = board(0xffffff); b.scale.set(1.2, 1, 1.4); root.add(b); const h = K.person(x, z, 0, { outfit: 0xf783ac }); return { b, h, x, z, ph: i * 3 }; });
   const banana = new THREE.Group(); { const tube = new THREE.Mesh(new THREE.CapsuleGeometry(0.45, 5, 4, 10).rotateX(Math.PI / 2), mat(0xffd43b, { rough: 0.5 })); banana.add(tube); root.add(banana); }
-  const bananaRiders = [0, 1, 2].map(i => K.person(0, 0, 0, { outfit: [0xe03131, 0x1971c2, 0x2f9e44][i] }));
+  const bananaRiders = [0, 1, 2].map(i => K.person(220, 320 + (i - 1) * 1.6, 0, { outfit: [0xe03131, 0x1971c2, 0x2f9e44][i] }));   // on the banana boat's start, not at 0,0
   const swimmers = [];
   for (let i = 0; i < 12; i++) { const x = 115 + i * 10, z = shore + 4 + (i % 3) * 2.5; if (x > 140 && x < 160) continue; const h = K.person(x, z, Math.PI, { child: i % 4 === 0 }); if (h) swimmers.push({ h, x, z, ph: i }); }
 

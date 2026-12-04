@@ -588,6 +588,51 @@ function sweepCollide(from, p, r) {
   for (let i = 0; i < n; i++) { p.x += dx / n; p.z += dz / n; if (collide(p, r)) hit = true; }
   return hit;
 }
+// A vehicle's footprint in its own frame (half length, half width, roof height), measured once from its model
+// with it turned straight, so a bus blocks like a bus and a bike like a bike.
+const _fpBox = new THREE.Box3(), _fpPos = new THREE.Vector3(), _fpQuat = new THREE.Quaternion();
+function vehicleFootprint(v) {
+  if (v._fp) return v._fp;
+  const g = v.group; _fpPos.copy(g.position); _fpQuat.copy(g.quaternion);
+  g.position.set(0, 0, 0); g.quaternion.identity(); g.updateMatrixWorld(true);
+  // measured from the model's own parts (not riders, carried things or effects added later)
+  _fpBox.makeEmpty(); g.traverse(o => { if (o.isMesh && o.visible && o.geometry && !/person|npc|rider|driver/i.test(o.name || '')) { o.geometry.boundingBox || o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld); if (bb.max.y - bb.min.y > 0.03) _fpBox.union(bb); /* flat shadows and decals don't count */ } });
+  g.position.copy(_fpPos); g.quaternion.copy(_fpQuat); g.updateMatrixWorld(true);
+  if (_fpBox.isEmpty()) return { cx: 0, cz: 0, hx: 0.9, hz: (v.length || 4.2) / 2, top: 1.6 };   // (model not built yet: measure again later)
+  const hx = (_fpBox.max.x - _fpBox.min.x) / 2, hz = (_fpBox.max.z - _fpBox.min.z) / 2;
+  if (!(hx > 0.05 && hz > 0.05 && hx < 40 && hz < 40)) return v._fp = { cx: 0, cz: 0, hx: 0.9, hz: (v.length || 4.2) / 2, top: 1.6 };
+  return v._fp = { cx: (_fpBox.max.x + _fpBox.min.x) / 2, cz: (_fpBox.max.z + _fpBox.min.z) / 2, hx: hx * 0.95, hz: hz * 0.95, bottom: _fpBox.min.y, top: _fpBox.max.y };
+}
+var vehiclesSolid = false;   // set when the player first moves (var: read while the world is still being built)
+const _vpw = new THREE.Vector3(), _vpE = new THREE.Euler();
+function vehiclePushOne(v, g, p, r) {
+  if (!g.visible || !g.parent) return false;
+  const w = g.parent === scene ? g.position : g.getWorldPosition(_vpw);
+  if (Math.abs(w.x - p.x) > 25 || Math.abs(w.z - p.z) > 25) return false;
+  const fp = vehicleFootprint(v), y0 = w.y + Math.max(-0.5, fp.bottom ?? 0);
+  if (p.y > w.y + fp.top - 0.35 || p.y < y0 - 1.6) return false;   // standing on its roof, or well below it
+  const ry = g.parent === scene ? g.rotation.y : _vpE.setFromQuaternion(g.getWorldQuaternion(_fpQuat), 'YXZ').y;
+  const c = Math.cos(ry), sn = Math.sin(ry);
+  // the player's position in the vehicle's own frame
+  const dx = p.x - w.x, dz = p.z - w.z, lx = dx * c - dz * sn - fp.cx, lz = dx * sn + dz * c - fp.cz;
+  if (Math.abs(lx) >= fp.hx + r || Math.abs(lz) >= fp.hz + r) return false;
+  const qx = clamp(lx, -fp.hx, fp.hx), qz = clamp(lz, -fp.hz, fp.hz);
+  let ox = lx - qx, oz = lz - qz, d = Math.hypot(ox, oz), mx, mz;
+  if (d > 1e-4) { if (d >= r) return false; mx = ox / d * (r - d); mz = oz / d * (r - d); }
+  else {   // inside the box: out by the nearest side
+    const px = fp.hx + r - Math.abs(lx), pz = fp.hz + r - Math.abs(lz);
+    if (px < pz) { mx = (lx < 0 ? -1 : 1) * px; mz = 0; } else { mx = 0; mz = (lz < 0 ? -1 : 1) * pz; }
+  }
+  // back to the world
+  p.x += mx * c + mz * sn; p.z += -mx * sn + mz * c;
+  return true;
+}
+function vehiclesPushPlayer(p, r) {
+  let hit = false;
+  for (const v of vehicles) { if (v === driving || v.carriedBy || v.stolenBy === 'gone' || v.exploded && !v.group.visible) continue; if (vehiclePushOne(v, v.group, p, r)) hit = true; }
+  for (const m of workMachines) { if (m.stolen || vehicles.includes(m)) continue; if (vehiclePushOne(m, m.group, p, r)) hit = true; }
+  return hit;
+}
 function collide(p, r) {
   let hit = false;
   for (const c of collidersAround(p.x, p.z, r * 3 + 1.5)) {   // only the walls near here, not every wall in the world (wide enough for where a push could move you)
@@ -607,6 +652,9 @@ function collide(p, r) {
       p.x += opts[0][0]; p.z += opts[0][1];
     }
   }
+  // vehicles are solid to walk into too: parked, driving or wrecked, you go round them (or climb on top), not through
+  // (once you're in the game, not while the world is being built; not while riding a bus, taxi, train or anything else)
+  if (p === player.position && vehiclesSolid && !sitting && !inCar && !passengerNow() && vehiclesPushPlayer(p, r)) hit = true;
   // everything visible that stands on the ground is solid to walk into (solid-props.js)
   if (p === player.position && solidProps.count && !sitting && !inCar && solidProps.push(p, r)) hit = true;
   // The world ends at the rim of the Aegis Shield dome, where the border fence is.
@@ -5329,6 +5377,8 @@ function aimShot(range) {
   return target.sub(origin).normalize();
 }
 
+// riding as a passenger in something else's vehicle (bus, taxi, train, tram, lift, ship, flight)
+function passengerNow() { return !!(busRide || helipads?.flying || skyCity?.rider || navy?.rider || intercityRail?.rider || cityServices?.rider || spaceCentre?.rider || metro?.rider || transport?.rider); }
 function canAct() { return !busRide && !helipads?.flying && !skyCity?.rider && !navy?.rider && !intercityRail?.rider && !cityServices?.rider && !spaceCentre?.rider && !metro?.rider && !transport?.rider && !swimming && !sitting && !action && !inCar && !riding && playerStun <= 0 && locked; }
 
 // ---- M1: 4-hit combo, the last hit is a heavy knockback with an impact frame ----
@@ -7683,6 +7733,7 @@ function updateSwimming(dt) {
   if(!isSeaWater(player.position.x,player.position.z)){swimming=false;waterExhausted=false;P.rig.rotation.x=0;player.position.y=groundY(player.position.x,player.position.z);onGround=true;toast('Back on dry ground.');}
 }
 function updatePlayer(dt) {
+  vehiclesSolid = true;
  if(adventureServices?.parachuting){const p=player.position;const input=locked?inputDir():new THREE.Vector3();p.addScaledVector(input,5*dt);p.addScaledVector(pvel,dt);pvel.multiplyScalar(Math.max(0,1-dt*2));p.y-=3.8*dt;const floor=groundY(p.x,p.z,p.y);if(p.y-floor<3)collide(p,.4);if(p.y<=floor+.2){p.y=floor;vy=0;onGround=true;adventureServices.land();}animateHumanoid(P,'fall',false,false,false,dt);return;}
 
   if(navy?.rider||intercityRail?.rider||helipads?.flying||busRide||skyCity?.rider){animateHumanoid(P,'sit',false,false,true,dt);return;}

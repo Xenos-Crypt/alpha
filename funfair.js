@@ -194,6 +194,14 @@ export function buildFunfair(ctx) {
     loops.forEach((pts, i) => { for (let k = 0; k < 3; k++) { const h = ctx.makePerson({ outfit: [0xc0392b, 0x2980b9, 0x8e44ad, 0x16a085, 0xf39c12, 0x2c3e50][(i * 3 + k) % 6], hair: [0x2b1d14, 0xc9a26a, 0x111111, 0x5a3b22][(i + k) % 4], pants: 0x2d3142 }); crowd.push({ h, pts, t: k * 9 + i * 4 });
       if (k !== 1) { const kid = ctx.makePerson({ child: true, outfit: [0xff6b9d, 0x4dabf7, 0xffd43b, 0x69db7c][(i + k) % 4], hair: [0x2b1d14, 0x111111, 0xc9a26a][(i + k) % 3], skin: [0xffdcc0, 0x8d5a3b, 0xd9a07a][(i + k) % 3], pants: 0x3b5bdb }); crowd.push({ h: kid, pts, t: k * 9 + i * 4 - 1.1 }); } } });
   }
+  // where a walker is on their loop; also run once when they're made, so nobody stands at 0,0 until you come near
+  function placeWalker(c) {
+    const n = c.pts.length, segs = c.pts.map((a, i) => { const b = c.pts[(i + 1) % n]; return Math.hypot(b[0] - a[0], b[1] - a[1]); }), total = segs.reduce((x, y) => x + y, 0);
+    let d = ((c.t % total) + total) % total, i = 0; while (d > segs[i] && i < n - 1) { d -= segs[i]; i++; }
+    const a = c.pts[i], b = c.pts[(i + 1) % n], u = d / segs[i];
+    c.h.root.position.set(a[0] + (b[0] - a[0]) * u, 0.05, a[1] + (b[1] - a[1]) * u); c.h.root.rotation.y = Math.atan2(b[0] - a[0], b[1] - a[1]);
+  }
+  crowd.forEach(placeWalker);
 
   // ---------------- riding ----------------
   let riding = null, clock = 0;
@@ -255,10 +263,7 @@ export function buildFunfair(ctx) {
     bulbMats.forEach((m, i) => { m.emissiveIntensity = night ? ((k + i) % bulbMats.length < 3 ? 2.6 : 0.6) : 0.5; });
     // the crowd
     for (const c of crowd) { c.t += dt * 1.3;   // metres walked round the loop
-      const n = c.pts.length, segs = c.pts.map((a, i) => { const b = c.pts[(i + 1) % n]; return Math.hypot(b[0] - a[0], b[1] - a[1]); }), total = segs.reduce((x, y) => x + y, 0);
-      let d = c.t % total, i = 0; while (d > segs[i]) { d -= segs[i]; i++; }
-      const a = c.pts[i], b = c.pts[(i + 1) % n], u = d / segs[i];
-      c.h.root.position.set(a[0] + (b[0] - a[0]) * u, 0.05, a[1] + (b[1] - a[1]) * u); c.h.root.rotation.y = Math.atan2(b[0] - a[0], b[1] - a[1]); ctx.animatePerson?.(c.h, true, dt); }
+      placeWalker(c); ctx.animatePerson?.(c.h, true, dt); }
     // the rider
     if (riding) { riding.t += dt;
       if (!ctx.isSeated(riding.spot)) { riding = null; }

@@ -111,7 +111,7 @@ export function buildSupermarket(ctx) {
     for (const z of tills) { const h = makePerson({ outfit: 0x0f5132, hair: [0x2b1d14, 0xc9a26a, 0x111111][tills.indexOf(z)], pants: 0x222222 }); h.root.position.set(S.x0 + 7, 0, z + 0.9); h.root.rotation.y = Math.PI; people.push({ h, still: true }); }
     const trolleyMesh = () => { const g = new THREE.Group(); const wire = mat(0xb8bcc2, { metal: 0.8, rough: 0.3 }); for (const [w, hh, d, x, y, z] of [[0.6, 0.5, 0.9, 0, 0.75, 0.3], [0.62, 0.03, 0.03, 0, 1.05, 0.8]]) { const m = new THREE.Mesh(boxGeo, wire); m.scale.set(w, hh, d); m.position.set(x, y, z); g.add(m); } scene.add(g); return g; };
     const routes = [[S.x0 + 12, cz - 7.5, S.x1 - 7, cz - 7.5], [S.x1 - 7, cz + 2.5, S.x0 + 12, cz + 2.5], [S.x0 + 12, cz + 7.5, S.x1 - 7, cz + 7.5], [S.x0 + 6, S.z0 + 6.5, S.x0 + 14, S.z1 - 6]];
-    routes.forEach((r, i) => { const h = makePerson({ outfit: [0xc0392b, 0x2980b9, 0x8e44ad, 0x16a085][i], hair: [0x5a3b22, 0x111111, 0xc9a26a, 0x2b1d14][i], pants: 0x2d3142 }); people.push({ h, r, t: i * 3.7, trolley: i < 3 ? trolleyMesh() : null }); });
+    routes.forEach((r, i) => { const h = makePerson({ outfit: [0xc0392b, 0x2980b9, 0x8e44ad, 0x16a085][i], hair: [0x5a3b22, 0x111111, 0xc9a26a, 0x2b1d14][i], pants: 0x2d3142 }); h.root.position.set(r[0], 0, r[1]); people.push({ h, r, t: i * 3.7, trolley: i < 3 ? trolleyMesh() : null }); });
   }
   // ---- per frame: doors slide open when someone is near, shoppers potter about ----
   let clock = 0;
