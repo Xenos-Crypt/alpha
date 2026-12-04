@@ -2,7 +2,18 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
-## 2026-12-04 (later) — Ashford School: a door that leads somewhere, and a hall you actually stand in
+## 2026-12-04 (afternoon) — Edit picks the chair, not the whole hospital
+
+**Owner's live report (screenshot at the St. Mary main entrance):** *"Tried using edit on the chairs and it worked, then stopped working… it wouldn't even pick a chair, even grass and ground don't work."*
+
+**Cause:** Edit (`admin-edit.js`) takes every top-level object in the scene as one thing. Many places are built into a single group left at the origin: the hospital forecourt (`civic-upgrades.js`), the port and naval base, Anthos Bay, the leisure park, the Frontier districts, the maple fields, 112 groups in all. Right-clicking a bench, a wheelchair, the lawn or a canopy column at the hospital selected the same 54 × 48 × 55 m object: the whole forecourt. Groups over 60 m wide (about 50 of them, holding about 20,000 pieces) counted as "too big" and could not be picked at all. Elsewhere (a street bench is its own object) Edit worked, which is why it seemed to work and then stop.
+
+**Decision:** a group that only holds a place's pieces (not a mesh, more than one piece, at the origin, unturned and unscaled: `holdsPieces()`) is now looked into, and each piece becomes its own pickable thing. The group keeps its unit and key, so an edit saved on a whole group still replays, but the group itself is never picked. A deleted piece goes back into its own group on undo.
+
+**Tested:** `npm test` 73/73 (new test for `holdsPieces`); no page errors. Headless, Edit on at the hospital entrance, right-click: bench, wheelchair, lawn bed and canopy column each selected the whole 54 × 48 × 55 m forecourt before; after, the bench alone (2 × 1 × 1), the wheelchair (1 × 1 × 1), the lawn bed (22 × 5) and the column. Delete → bench gone; Ctrl+Z → back in its group; delete → reload → replayed (still gone). An old-style saved delete of the whole forecourt group still replays. Cold scan when switching Edit on: 822 ms on main, about 880–940 ms now (33,946 → 41,358 units); normally the index warms in the background after load.
+
+**Noted for later:** the hospital's kit people (sitters, nurses) are separate scene objects that move, but Edit caches their outline where they stood when indexed.
+
 
 **Owner's live report:** *"At coordinates -41,62 the school building Ashford: look at the doors, it's behind a wall, and inside is nothing."* Three causes, all on the way from the street into a civic building:
 - **Inside was nothing.** Buildings with no room layout of their own (police, hospitals, clinics, schools, fire stations: about 28 buildings) use the shared civic hall at (-5000, 0, 0). Its floor was made with `box()`, which also makes the box a wall collider, so the whole 26 × 20 m floor was a solid block. You arrived at z 8, the collision code found you inside the block and pushed you to its nearest edge, z 10.6, which is outside the hall's front wall. You stood behind a blank wall with sky behind you. The floor is no longer a collider (`main.js`, `buildCivicInterior`).
