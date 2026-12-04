@@ -9310,7 +9310,7 @@ function phoneLensShot({ selfie = false, turn = 0, tilt = 0, zoom = 1 } = {}, ou
   } catch { return false; }
   finally { player.visible = vis; r.setScissorTest(false); r.getSize(_lensSize); r.setViewport(0, 0, _lensSize.x, _lensSize.y); if (restore) try { r.render(scene, camera); } catch { } }
 }
-phone=createPhone({reportToLawgiver:(words,kind)=>worldWatch?.note(words,kind),myReports:()=>(worldWatch?.list||[]).filter(r=>r.cat==='note'),contacts:()=>phoneContacts(),sendMessage:(c,text)=>phoneSend(c,text),where:()=>player.position,userId:()=>soloUserId||registryUserId||'guest',stats,toast,pause:()=>pauseForPanel(),resume:()=>requestGameControl(),premium:()=>isAdmin,
+phone=createPhone({reportToLawgiver:(words,kind,photos)=>worldWatch?.note(words,kind,photos),myReports:()=>(worldWatch?.list||[]).filter(r=>r.cat==='note'),contacts:()=>phoneContacts(),sendMessage:(c,text)=>phoneSend(c,text),where:()=>player.position,userId:()=>soloUserId||registryUserId||'guest',stats,toast,pause:()=>pauseForPanel(),resume:()=>requestGameControl(),premium:()=>isAdmin,
   torch:{on:()=>flashlightOn,toggle:()=>toggleFlashlight()},
   // the Security app (phone-security.js): the city's people, your bank account, the police
   citizens:()=>society?.citizens||[],whereIs:c=>{const e=c&&c.id<peds.length?peds[c.id]:null;return e&&e.alive!==false&&!e.hidden?e.root.position.clone():null;},
@@ -9437,7 +9437,7 @@ worldWatch=createWorldWatch({idOf:o=>worldIds?.idOf(o),nearestId:(p,codes)=>worl
   buildings:()=>buildings,roadRects:()=>roadRectList,condition:b=>conditionOf(b),nameOf:e=>society?.citizenOf(e)?.name.split(' ')[0],say:(e,t)=>society?.say(e,t),
   unstick:e=>{const s=e.ped;s.node=nearestCorner(e.root.position,s.bounds);s.prev=null;e.root.position.copy(cornerPos(s.node));e.root.position.y=groundY(e.root.position.x,e.root.position.z);s.target=cornerPos(nextCorner(s.node,null,s.bounds));s.state='wander';},
   // every report is also kept in Supabase (world_bugs, through world_petition_add in supabase-setup.sql), where the Lawgiver's run reads it
-  keep:async batch=>{if(!navigator.onLine)return false;const{data,error}=await supabase.rpc('world_petition_add',{p:batch.map(r=>({key:r.key,cat:r.cat,title:r.title,x:r.x,z:r.z,count:r.count,words:r.words,who:(r.who||[]).join(', '),status:r.status,ids:r.ids||[]}))});return !error&&data>0;},
+  keep:async batch=>{if(!navigator.onLine)return false;const{data,error}=await supabase.rpc('world_petition_add',{p:batch.map(r=>({key:r.key,cat:r.cat,title:r.title,x:r.x,z:r.z,count:r.count,words:r.words,who:(r.who||[]).join(', '),status:r.status,ids:r.ids||[],...(r.photos?.length&&!r.photosKept?{photos:r.photos}:{})}))});return !error&&data>0;},
   playerName:()=>playerUsername,
   onNew:(r,name)=>society?.petitionFiled(r,name)});
 worldExpansion=buildWorldExpansion({...regionalTransportContext,civicBuildings,fence:fenceRect,talk:(name,text)=>npcConversations.show(name,text),playerPosition:()=>player.position,makeMonster,light:addTrafficLight,tree:addTree,seat:(x,z)=>addBench(x,z,Math.PI),heal(){stats.hp=maxHp();toast('Medical treatment complete.');},food:()=>buyFood(15,20),reportIntrusion(){if(militaryAlert<=0)toast('Restricted military area: stop for arrest.');militaryAlert=45;raiseWanted(45);},civilians:()=>peds,killCivilian(e){e.alive=false;e.hp=0;e.respawn=30;e.ped.state='down';}});

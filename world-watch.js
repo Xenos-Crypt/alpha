@@ -136,21 +136,35 @@ export function createWorldWatch(ctx) {
   }
   // ---- sending reports to the Lawgiver ------------------------------------------------------------------
   let sending = false;
+  // (a report's pictures go only to the Lawgiver's store (ctx.keep), one report with pictures at a time; once they're
+  // kept, only small thumbnails stay on this device)
+  const waitingPics = r => r.photos?.length && !r.photosKept;
   async function upload() {
-    const batch = list.filter(r => !r.sent).slice(0, 20);
+    const fresh = list.filter(r => !r.sent && !waitingPics(r)).slice(0, 20), withPics = list.find(waitingPics);
+    const batch = withPics ? [...fresh.slice(0, 19), withPics] : fresh, post = batch.filter(r => !r.sent);
     if (!batch.length || sending || !navigator.onLine) return;
     sending = true;
     try {
-      const res = await fetch('/api/world-report', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ reports: batch.map(({ key, cat, title, x, z, count, fixed, who, words, status, first, last, ids, reporters }) => ({ key, cat, title, x, z, count, fixed, who, words, status, first, last, ids, reporters })) }) });
+      let ok = false;
+      if (post.length) { try { ok = (await fetch('/api/world-report', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ reports: post.map(({ key, cat, title, x, z, count, fixed, who, words, status, first, last, ids, reporters, photos }) => ({ key, cat, title, x, z, count, fixed, who, words, status, first, last, ids, reporters, pictures: photos?.length || 0 })) }) })).ok; } catch { } }
       let kept = false; try { kept = !!(await ctx.keep?.(batch)); } catch { }
-      if (res.ok || kept) { for (const r of batch) r.sent = true; save(); }
+      if (ok || kept) for (const r of post) r.sent = true;
+      if (kept) for (const r of batch) if (waitingPics(r)) { r.photosKept = true; r.sent = true; delete r.photos; }
+      save();
     } catch { } finally { sending = false; }
   }
+  // a small copy of a picture, for your own list of reports
+  function thumbOf(src, done) { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = 128; c.height = Math.round(128 * im.naturalHeight / im.naturalWidth) || 84; c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); done(c.toDataURL('image/jpeg', 0.6)); }; im.onerror = () => done(null); im.src = src; }
   let t = 0, slow = 0, up = 30;
   setTimeout(findFlaws, 6000);
   return {
     list, report,
-    note(text, kind = 'note') { const r = report('note', ctx.playerPosition(), { words: String(text).slice(0, 500) }); r.key += ':' + Date.now(); r.title = kind && kind !== 'note' ? 'Player report: ' + kind : 'Player report'; r.who = [ctx.playerName?.() || 'The newcomer']; save(); upload(); return r; },
+    note(text, kind = 'note', photos = []) {
+      const r = report('note', ctx.playerPosition(), { words: String(text).slice(0, 500) }); r.key += ':' + Date.now(); r.title = kind && kind !== 'note' ? 'Player report: ' + kind : 'Player report'; r.who = [ctx.playerName?.() || 'The newcomer'];
+      const pics = (photos || []).filter(p => typeof p === 'string' && p.startsWith('data:image/jpeg;base64,') && p.length < 200000).slice(0, 3);
+      if (pics.length) { r.photos = pics; r.thumbs = []; pics.forEach((p, i) => thumbOf(p, t => { if (t) { r.thumbs[i] = t; save(); } })); }
+      save(); upload(); return r;
+    },
     get flawCount() { return flaws ? flaws.length : null; },
     update(dt) {
       for (const k of [...marks]) { k.t -= dt; k.m.scale.setScalar(1 + (1.6 - k.t)); k.m.material.opacity = Math.max(0, k.t / 1.6); if (k.t <= 0) { ctx.scene.remove(k.m); k.m.material.dispose(); marks.splice(marks.indexOf(k), 1); } }
