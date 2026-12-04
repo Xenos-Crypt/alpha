@@ -50,3 +50,19 @@ test('every shape and size fits its land, and on a Maple Fields plot', () => {
     if (wingOf(s)) { assert.ok(L.wing.x0 >= L.hx0 && L.wing.x1 <= L.hx1 + 1e-9); assert.ok(L.dc - 0.65 >= L.wing.x0 && L.dc + 0.65 <= L.wing.x1 && L.dc >= L.hx0 + 4, 'the way into the wing misses the bathroom'); }
   }
 });
+
+test('the front door goes where you choose, the width you choose, and the windows keep clear of it', async () => {
+  const { doorOf, layout, clampSpec, DOOR_STYLES, DOOR_SPOTS } = await import('./house-builder.js');
+  const base = clampSpec({ ...DESIGNS[0], w: 12 });
+  assert.equal(base.doorStyle, 'panel'); assert.equal(base.doorPos, 'centre');   // old houses keep a single door in the middle
+  assert.deepEqual(doorOf(base), { w: 1.2, c: 6 });
+  const left = doorOf({ ...base, doorPos: 'left' }), right = doorOf({ ...base, doorPos: 'right' }), dbl = doorOf({ ...base, doorStyle: 'double' });
+  assert.ok(left.c > 6 && right.c < 6, 'left as you face the house is the far end of its own x'); assert.equal(dbl.w, 2);
+  for (const s of Object.keys(DOOR_STYLES)) for (const pos of Object.keys(DOOR_SPOTS)) for (const w of [8, 14, 20]) {
+    const d = doorOf({ ...base, w, doorStyle: s, doorPos: pos });
+    assert.ok(d.c - d.w / 2 >= 0.9 - 1e-9 && d.c + d.w / 2 <= w - 0.9 + 1e-9, 'the doorway stays inside the front wall with a corner either side');
+  }
+  const p = { x0: -15, x1: 15, z0: -20, z1: 20 }, L = layout(p, { ...base, doorPos: 'left' });
+  assert.equal(L.doorX, L.hx0 + left.c);   // the path, porch and fence gap all go to the door
+  assert.equal(clampSpec({ ...base, doorStyle: 'nonsense', doorPos: 'up' }).doorStyle, 'panel');
+});

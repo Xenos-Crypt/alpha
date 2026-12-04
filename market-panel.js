@@ -2,6 +2,9 @@
 // Items: { id, name, icon, category, price, stats: { label: 0..100 }, desc, colours?: [hex], tag? }
 // Filters: category chips, "sort by" (price or any stat), a max-price slider and a minimum
 // for any stat. Each card shows stat bars and a Buy button (with colour choice if offered).
+// open(..., { preview(item, colour) }) adds a live 3D view at the top (preview-stage.js): tap a card or one of its colours
+// and you see that one, in that colour, turning on a turntable (drag it to turn it yourself).
+import { createPreviewStage } from './preview-stage.js';
 export function createMarketPanel({ money, toast, pause, resume }) {
   const root = document.createElement('section');
   root.id = 'marketPanel'; root.hidden = true;
@@ -20,6 +23,9 @@ export function createMarketPanel({ money, toast, pause, resume }) {
     #marketPanel select,#marketPanel input[type=range]{accent-color:#ffd23f}
     #marketPanel select{background:#1f2a36;color:#fff;border:1px solid #33475a;border-radius:8px;padding:5px;min-height:32px}
     #marketPanel .grid{flex:1;min-height:0;overflow:auto;grid-auto-rows:max-content;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;align-content:start;padding-bottom:8px}
+    #marketPanel .live{display:flex;gap:12px;align-items:stretch;height:min(240px,32vh);flex:none}#marketPanel .live .view{flex:1;min-width:0;background:#1b2733;border-radius:12px;overflow:hidden}
+    #marketPanel .live .about{width:min(240px,38%);display:flex;flex-direction:column;justify-content:center;gap:4px;font-size:13px;color:#cfd8e0}#marketPanel .live .about b{font-size:17px;color:#fff}
+    #marketPanel .card.sel{border-color:#ffd23f;box-shadow:0 0 0 1px #ffd23f inset}#marketPanel .card{cursor:default}
     #marketPanel .card{background:#16212c;border:1px solid #2a3a4a;border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:6px}
     #marketPanel .card h3{margin:0;font-size:15px}#marketPanel .card .cat{font-size:11px;opacity:.7;text-transform:uppercase;letter-spacing:.06em}
     #marketPanel .card .desc{font-size:12px;opacity:.8}
@@ -41,6 +47,7 @@ export function createMarketPanel({ money, toast, pause, resume }) {
     }
     #marketPanel button.short{opacity:.75;background:#5a2a2a}#marketPanel .notice{margin:8px 16px 0;padding:10px 14px;border-radius:10px;font-size:14px;background:#1d3b2a;border:1px solid #3fae6a}#marketPanel .notice.bad{background:#3b1d1d;border-color:#d0504a}
   </style><div class="wrap"><header><h2></h2><span class="tag" hidden></span><span class="gold"></span><button class="close" type="button">Close</button></header><div class="notice" role="status" aria-live="polite" hidden></div>
+  <div class="live" hidden><div class="view"></div><div class="about"></div></div>
   <div class="chips"></div>
   <div class="filters"><label>Sort by <select class="sort"></select></label><label>Max price <input class="max" type="range"><span class="maxv"></span></label><label>At least <select class="minStat"></select><input class="min" type="range" min="0" max="100" step="5" value="0"><span class="minv">0</span></label></div>
   <div class="grid"></div></div>`;
@@ -48,11 +55,21 @@ export function createMarketPanel({ money, toast, pause, resume }) {
   const $ = s => root.querySelector(s);
   $('.close').onclick = close;
   addEventListener('keydown', e => { if (!root.hidden && e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close(); } }, true);
-  let items = [], onBuy = null, cat = 'All', statNames = [];
+  let items = [], onBuy = null, cat = 'All', statNames = [], previewOf = null, picked = null, stage = null;
+  // the live view: the picked item, in its picked colour
+  function showPicked() {
+    if (!previewOf || !picked) return;
+    stage ||= createPreviewStage(); if (!stage.canvas?.isConnected) stage.attach($('.live .view'));
+    let obj = null; try { obj = previewOf(picked, colourOf.get(picked.id)); } catch (e) { console.warn('[market preview]', e); }
+    stage.show(obj);
+    $('.live .about').innerHTML = `<span>${picked.icon || ''} ${picked.category}</span><b>${picked.name}</b><span>${picked.price.toLocaleString()} gold</span><span style="opacity:.7">Drag the picture to turn it. Tap another car or a colour to see it.</span>`;
+  }
+  function pick(i) { picked = i; showPicked(); for (const c of root.querySelectorAll('.card')) c.classList.toggle('sel', c.dataset.id === String(i.id)); }
   const colourOf = new Map();
   function notice(msg, bad = false) { const n = $('.notice'); if (!n) return; n.hidden = !msg; n.textContent = msg || ''; n.classList.toggle('bad', !!bad); }
-  function open(title, list, buy, { tag = '', categories = null } = {}) {
-    items = list; onBuy = buy; cat = 'All'; notice('');
+  function open(title, list, buy, { tag = '', categories = null, preview = null } = {}) {
+    items = list; onBuy = buy; cat = 'All'; notice(''); previewOf = preview; picked = null;
+    $('.live').hidden = !preview;
     $('h2').textContent = title; const t = $('.tag'); t.hidden = !tag; t.textContent = tag;
     statNames = [...new Set(list.flatMap(i => Object.keys(i.stats || {})))];
     const cats = categories || ['All', ...new Set(list.map(i => i.category))];
@@ -64,6 +81,7 @@ export function createMarketPanel({ money, toast, pause, resume }) {
     const m = $('.max'); m.min = 0; m.max = maxP; m.step = Math.max(10, Math.round(maxP / 100)); m.value = maxP;
     for (const el of ['.sort', '.max', '.minStat', '.min']) $(el).oninput = render;
     render(); root.hidden = false; pause?.();
+    if (preview && list.length) pick(list[0]);
   }
   function render() {
     for (const c of root.querySelectorAll('.chip')) c.classList.toggle('on', c.textContent === cat);
@@ -75,13 +93,14 @@ export function createMarketPanel({ money, toast, pause, resume }) {
     const grid = $('.grid');
     if (!list.length) { grid.innerHTML = '<div class="empty">Nothing matches those filters. Try a higher max price or a lower minimum.</div>'; return; }
     grid.replaceChildren(...list.map(i => {
-      const c = document.createElement('div'); c.className = 'card';
+      const c = document.createElement('div'); c.className = 'card' + (picked === i ? ' sel' : ''); c.dataset.id = i.id;
+      if (previewOf) { c.style.cursor = 'pointer'; c.onclick = e => { if (!e.target.closest('button')) pick(i); }; }
       c.innerHTML = `<div class="cat">${i.icon || ''} ${i.category}</div><h3>${i.name}</h3>${i.desc ? `<div class="desc">${i.desc}</div>` : ''}` +
         Object.entries(i.stats || {}).map(([k, v]) => `<div class="bar"><span>${k}</span><i><b style="width:${v}%"></b></i><span>${v}</span></div>`).join('');
       if (i.colours?.length) {
         const sw = document.createElement('div'); sw.className = 'sw';
         if (!colourOf.has(i.id)) colourOf.set(i.id, i.colours[0]);
-        for (const col of i.colours) { const s = document.createElement('span'); s.style.background = '#' + col.toString(16).padStart(6, '0'); s.classList.toggle('on', colourOf.get(i.id) === col); s.onclick = () => { colourOf.set(i.id, col); render(); }; sw.append(s); }
+        for (const col of i.colours) { const s = document.createElement('span'); s.style.background = '#' + col.toString(16).padStart(6, '0'); s.classList.toggle('on', colourOf.get(i.id) === col); s.onclick = e => { e.stopPropagation(); colourOf.set(i.id, col); render(); if (previewOf) pick(i); }; sw.append(s); }
         c.append(sw);
       }
       const row = document.createElement('div'); row.className = 'buy';
@@ -98,6 +117,6 @@ export function createMarketPanel({ money, toast, pause, resume }) {
       row.append(btn); c.append(row); return c;
     }));
   }
-  function close() { if (root.hidden) return; root.hidden = true; resume?.(); }
+  function close() { if (root.hidden) return; root.hidden = true; stage?.release(); stage = null; resume?.(); }
   return { open, close, get isOpen() { return !root.hidden; } };
 }

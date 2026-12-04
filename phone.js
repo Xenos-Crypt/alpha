@@ -24,6 +24,7 @@ export const APPS = {
   store:    { name: 'Cryptic Store', icon: '🛍️', pre: true },
   settings: { name: 'Settings', icon: '⚙️', pre: true },
   report:   { name: 'Report', icon: '⚖️', pre: true, about: 'Tell the Lawgiver when something in the world is wrong.' },
+  admin:    { name: 'Admin', icon: '🛠', pre: true, when: 'admin' },
   // shown only when they apply (`when`): what used to be a keyboard key only (J, O, K), so a phone can reach it too
   suit:     { name: 'Exosuit', icon: '🦾', pre: true, when: 'suit' },
   system:   { name: 'System', icon: '🔷', pre: true, when: 'system' },
@@ -277,6 +278,7 @@ body.cinema #phoneBtn{visibility:hidden}`;
     cityhall() { close(); ctx.openCityHall(); },
     suit() { close(); ctx.toggleSuit?.(); },          // J on a keyboard
     system() { close(); ctx.openSystem?.(); },        // O
+    admin() { close(); ctx.openAdminTools?.(); },     // ` (the admin's tools)
     ids() { close(); ctx.openWorldIds?.(); },         // K (the owner's ID viewer)
     // Taxi: books like a real ride app. Choose where you're going, see the fixed price and how soon the nearest car can
     // get you, book it, then watch it come on the live map (from above, north up) with your driver, the car and its
