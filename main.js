@@ -76,6 +76,7 @@ import {buildDeepCity} from './deep-city.js';
 import {buildWilds} from './wilds.js';
 import {buildAccessRoads} from './access-roads.js';
 import {createSolidProps} from './solid-props.js';
+import { createAdminEdit } from './admin-edit.js';
 import {auditScene} from './world-grid.js';
 import {buildBlackMarket, NARROWS, hasTool} from './black-market.js';
 import { createActionMenu } from './action-menu.js';
@@ -2859,6 +2860,7 @@ async function boot() {
   await visualAssetsReady;
   fixMirroredSigns(); setTimeout(()=>fixMirroredSigns(),20000);   // signs read the right way round from both sides
   setTimeout(()=>rebuildSolidProps(),20000);   // once the world has finished building
+  if(isAdmin&&soloMode)setTimeout(()=>adminEdit?.load(soloUserId),1000);   // the admin's own changes to the world (admin-edit.js), as they left them
   // ?audit: list every place in the world where two things overlap (world-grid.js). Changes nothing.
   if(new URLSearchParams(location.search).has('audit'))setTimeout(()=>{
     const skip=new Set([player,...vehicles.map(v=>v.group),...(transport?.services||[]).map(s=>s.g),transport?.airport?.g].filter(Boolean));
@@ -2950,7 +2952,7 @@ function takeWorkMachine(v) {   // it leaves its site and becomes an ordinary (s
   v.onSteal?.(v);
 }
 let drivingSchool = null, ridge = null, blackMarket = null, military = null, navyCrew = null, conditions = null, football = null, race = null, doors = null, hills = null, homeBuilder = null, estate = null, roadLinks = null, roadCrew = null, property = null;
-let driving = null, inCar = false, wanted = 0, pursuitBackupCooldown = 0, militaryAlert = 0;
+let adminEdit = null, driving = null, inCar = false, wanted = 0, pursuitBackupCooldown = 0, militaryAlert = 0;
 let lastPlayerGunshot = -Infinity;
 let riding = null;   // a parkPets horse object currently being ridden
 const policeLastSeen = new THREE.Vector3();
@@ -9281,8 +9283,15 @@ phone=createPhone({contacts:()=>phoneContacts(),sendMessage:(c,text)=>phoneSend(
   openBanking:()=>{if(!bankPanel?.phone)return false;bankPanel.openPhone();return true;}});
 // The System's voice (system-voice.js): an OpenAI voice, fetched once per line and kept on this device
 systemVoice=createSystemVoice({volume:()=>Math.max(0,Math.min(1,Number(localStorage.getItem('masterVolume')||80)/100)),onSpeak:sec=>systemOrb?.talk(sec+0.3)});
+// The admin's Edit power (admin-edit.js): B, then right-drag a crop box over the world to move, copy or delete what's in it
+adminEdit=createAdminEdit({THREE,scene,camera,canvas:renderer.domElement,toast,
+  canStart:()=>isAdmin&&soloMode&&!mobileControls?.mobile&&locked&&!boardOpen&&!settingsOpen&&!phone?.open&&!system?.open,
+  why:()=>!isAdmin?'Only the admin has the Edit power.':!soloMode?'Edit works in your own game, not in an online room.':mobileControls?.mobile?'Edit needs a laptop or a mouse.':'Close what is open first, then press B.',
+  freeMouse:on=>setFreeMouse(on),userId:()=>soloUserId,driving:()=>driving,
+  buildings:()=>buildings,forest:()=>forest,vehicles:()=>vehicles,peds:()=>peds,colliders:()=>colliders,colliderMoved,planeBlocks:()=>planeBlocks,camBlockers:()=>camBlockers,interactables:()=>interactables,sitSpots:()=>sitSpots,
+  skip:()=>[player,camera,driving?.group],makeVehicle:(k,c,st)=>makeVehicle(k,c,st),rebuildSolid:()=>rebuildSolidProps()});
 system=createSystem({systemVoice,mood:(m,s)=>systemOrb?.feel(m,s),onOpen:()=>{systemOrb?.talk(3.5);},userId:()=>soloUserId||'guest',
-  admin:{on:()=>isAdmin,god:()=>adminGod,goHome:()=>{if(!adminEstate)return;if(inCar)exitVehicle(true);player.position.set(adminEstate.home.x,CURB,adminEstate.home.z);vy=0;toast('🏛 Home: Xenos Estate.');},toggleGod:()=>{adminGod=!adminGod;adminMaxed=false;try{localStorage.setItem('adminGod',adminGod?'1':'0');}catch{}toast(adminGod?'🛠 God mode on.':'🛠 God mode off: you can get hurt, hungry and tired again.');},revive:async()=>{await supabase.rpc('story_run_revive');},levelUp:()=>{gainXp(Math.max(1,xpToNext()-prog.xp));},
+  admin:{on:()=>isAdmin,god:()=>adminGod,edit:()=>adminEdit?.toggle(true),goHome:()=>{if(!adminEstate)return;if(inCar)exitVehicle(true);player.position.set(adminEstate.home.x,CURB,adminEstate.home.z);vy=0;toast('🏛 Home: Xenos Estate.');},toggleGod:()=>{adminGod=!adminGod;adminMaxed=false;try{localStorage.setItem('adminGod',adminGod?'1':'0');}catch{}toast(adminGod?'🛠 God mode on.':'🛠 God mode off: you can get hurt, hungry and tired again.');},revive:async()=>{await supabase.rpc('story_run_revive');},levelUp:()=>{gainXp(Math.max(1,xpToNext()-prog.xp));},
     questions:async()=>{const r=await supabase.rpc('dev_queries_open');if(r.error)throw r.error;return r.data||[];}},
   // the opening plays like a film: the camera moves through the home, the player can't control anything,
   // and when it ends the player is standing where the last shot was (at the bathroom mirror), not outside

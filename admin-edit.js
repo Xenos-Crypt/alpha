@@ -1,0 +1,500 @@
+// ADMIN EDIT: the admin's power to change the world in place, on a laptop.
+//
+// Press B (or "Admin: Edit power" in the System window) and the mouse is set free. Then:
+//   - hold the RIGHT mouse button and drag: a crop box is drawn on the screen. Let go and everything inside it is
+//     selected (yellow outlines). A plain right-click selects the one thing under the cursor.
+//   - a menu comes up where you let go: Move, Copy, Cut, Paste, Duplicate, Rotate 90°, Delete, Undo, Deselect.
+//   - Move / Paste / Duplicate: the things follow the mouse; left-click puts them down, R turns them 90° while you
+//     place them, right-click or Esc cancels.
+//   - shortcuts: M move, Ctrl+C copy, Ctrl+X cut, Ctrl+V paste, Ctrl+D duplicate, R rotate, Delete, Ctrl+Z undo,
+//     Esc deselect. B leaves Edit (the camera works again; WASD keeps working while you edit).
+//
+// What gets picked up:
+//   - a city building as one piece (its walls, its invisible walls and its no-fly box together), a tree, a vehicle,
+//     a person, and every other separate thing in the world (a bench, a bin, a wall, a kiosk...).
+//   - flat ground (roads, pavements, lawns, floors) only when the crop box covers all of it, so cropping a car
+//     doesn't take the road with it.
+//   - only what you can see: things hidden far behind the nearest walls in the box are left alone.
+//   - anything's invisible wall, its seats and the prompts on it move (or go) with it.
+//   - the big merged areas (whole estates drawn as one piece) and the ground itself are too big to pick up.
+//
+// Every change is saved (on this device, for this account) and played back when the game loads, so the world stays
+// the way you left it. Things are found again by where and what they were when the world was built. Parked vehicles
+// come back where you left them; traffic and people go on with their lives.
+export const ROT_Q = q => ((q % 4) + 4) % 4;
+// a point turned q quarter-turns about (cx, cz), the same way a Y rotation of q × 90° turns a model
+export function rotXZ(x, z, cx, cz, q) {
+  const dx = x - cx, dz = z - cz;
+  switch (ROT_Q(q)) { case 1: return [cx + dz, cz - dx]; case 2: return [cx - dx, cz - dz]; case 3: return [cx - dz, cz + dx]; default: return [x, z]; }
+}
+// an axis-aligned box on the ground (a collider) turned about a pivot and then shifted: still axis-aligned, as
+// long as the turn is a whole number of quarter-turns
+export function moveRect(r, cx, cz, q, dx, dz) {
+  if (r.circleRadius != null) { const [x, z] = rotXZ(r.circleX, r.circleZ, cx, cz, q); r.circleX = x + dx; r.circleZ = z + dz; }
+  if (r.minX == null) return r;
+  const [ax, az] = rotXZ(r.minX, r.minZ, cx, cz, q), [bx, bz] = rotXZ(r.maxX, r.maxZ, cx, cz, q);
+  r.minX = Math.min(ax, bx) + dx; r.maxX = Math.max(ax, bx) + dx; r.minZ = Math.min(az, bz) + dz; r.maxZ = Math.max(az, bz) + dz;
+  return r;
+}
+const STORE = uid => 'adminEdits:' + uid;
+const MAX_REACH = 400, BIG = 60, FLAT = 0.4;
+
+export function createAdminEdit(ctx) {
+  const { THREE, scene, camera, canvas } = ctx;
+  const UP = new THREE.Vector3(0, 1, 0), box = new THREE.Box3(), v3 = new THREE.Vector3(), qY = new THREE.Quaternion();
+  let active = false, uid = null, ops = [], opSeq = 1;
+  // ---- the index: every editable thing in the world as a "unit" ------------------------------------------------
+  const units = new Map();          // key -> unit
+  const unitOf = new WeakMap();     // top-level object or record -> unit
+  const known = new WeakSet();      // scene children already looked at
+  const owned = new WeakSet();      // objects that belong to a record unit (building meshes, vehicle groups...)
+  const assigned = new WeakSet();   // colliders / spots already given to a unit
+  let grid = new Map();             // 4 m cells -> loose solid units (for handing out colliders)
+  const CELL = 4, gk = (i, k) => i * 100003 + k;
+  const helpers = new THREE.Group(); helpers.userData.noEdit = true; helpers.name = 'admin edit outlines'; scene.add(helpers);
+
+  const roundK = (n, f = 10) => Math.round(n * f);
+  function keyFree(k) { if (!units.has(k)) return k; let n = 2; while (units.has(k + '#' + n)) n++; return k + '#' + n; }
+  function addUnit(u) { u.key = keyFree(u.key); units.set(u.key, u); for (const o of u.objs || []) unitOf.set(o, u); if (u.rec) unitOf.set(u.rec, u); return u; }
+  function boxOf(objs) { box.makeEmpty(); for (const o of objs) { o.updateWorldMatrix(true, true); box.expandByObject(o); } return box.isEmpty() ? null : box.clone(); }
+  function centre(b) { return { x: (b.min.x + b.max.x) / 2, y: b.min.y, z: (b.min.z + b.max.z) / 2 }; }
+
+  function scan(deadline = Infinity) {
+    // records first, so their pieces aren't also taken as loose things
+    for (const b of ctx.buildings()) if (!unitOf.has(b) && b.meshes?.length && b.alive !== false) {
+      for (const m of b.meshes) owned.add(m);
+      const u = addUnit({ key: `b:${Math.round(b.x)},${Math.round(b.z)},${Math.round(b.w)}x${Math.round(b.d)}`, type: 'building', rec: b, objs: b.meshes.slice(), colliders: [b.collider, ...(b.extraColliders || [])].filter(Boolean), blocks: (b.blocks || []).slice(), spots: [] });
+      u.colliders.forEach(c => assigned.add(c)); u.bbox = boxOf(u.objs); if (!u.bbox) units.delete(u.key);
+    }
+    for (const t of ctx.forest().trees) if (!unitOf.has(t) && !t.gone) {
+      const u = addUnit({ key: `t:${roundK(t.x)},${roundK(t.z)}`, type: 'tree', rec: t, objs: [], colliders: t.collider ? [t.collider] : [], spots: [] });
+      if (t.collider) assigned.add(t.collider);
+      const h = 7 * t.s; u.bbox = new THREE.Box3(new THREE.Vector3(t.x - 2 * t.s, t.y, t.z - 2 * t.s), new THREE.Vector3(t.x + 2 * t.s, t.y + h, t.z + 2 * t.s));
+    }
+    for (const v of ctx.vehicles()) if (!unitOf.has(v) && v.group) { owned.add(v.group); const p = v.group.position; addUnit({ key: `v:${v.kind}:${Math.round(p.x)},${Math.round(p.z)}`, type: 'vehicle', rec: v, objs: [v.group], colliders: [], spots: [], moving: true }); }
+    ctx.peds().forEach((e, i) => { if (!unitOf.has(e) && e.root) { owned.add(e.root); addUnit({ key: `p:${i}`, type: 'person', rec: e, objs: [e.root], colliders: [], spots: [], moving: true }); } });
+    for (const o of ctx.skip()) if (o) owned.add(o);
+    // then every other separate thing standing in the world (a few milliseconds at a time when there's a deadline,
+    // so getting ready never freezes the game)
+    let done = 0;
+    for (const o of scene.children) {
+      if (known.has(o)) continue;
+      if (++done > 400 && performance.now() > deadline) return false;   // (at least 400 each time, so it always gets there)
+      if (!o.visible) continue;   // (looked at again once it shows)
+      known.add(o);
+      if (owned.has(o) || o.userData.noEdit || o.userData.isForest || o.isLight || o.isCamera || o.isSprite || o.isPoints) continue;
+      if (/vehicle|person|npc|sky|sun|cloud|ocean|sea surface|terrain/i.test(o.name || '')) continue;
+      let hasMesh = false; o.traverse(m => { if (m.isMesh) hasMesh = true; }); if (!hasMesh) continue;
+      const b = boxOf([o]); if (!b || !isFinite(b.min.x)) continue;
+      const sx = b.max.x - b.min.x, sy = b.max.y - b.min.y, sz = b.max.z - b.min.z;
+      const big = Math.max(sx, sz) > BIG;
+      const u = { key: `o:${o.name || o.type}|${roundK((b.min.x + b.max.x) / 2)},${roundK(b.min.y)},${roundK((b.min.z + b.max.z) / 2)}|${roundK(sx)}x${roundK(sy)}x${roundK(sz)}`, type: 'thing', objs: [o], colliders: [], spots: [], bbox: b, flat: sy < FLAT, big };
+      addUnit(u); if (!big && !u.flat) fresh.push(u);
+    }
+    assign();
+    return true;
+  }
+  const fresh = [], seen = new WeakSet();
+  function assign() {
+    // hand each loose invisible wall, seat and prompt to the smallest solid thing it sits inside
+    for (const u of fresh.splice(0)) { const b = u.bbox; for (let i = Math.floor(b.min.x / CELL); i <= Math.floor(b.max.x / CELL); i++) for (let k = Math.floor(b.min.z / CELL); k <= Math.floor(b.max.z / CELL); k++) { const kk = gk(i, k); if (!grid.has(kk)) grid.set(kk, []); grid.get(kk).push(u); } }
+    const owner = (x0, z0, x1, z1, y, tol) => {
+      let best = null, ba = Infinity;
+      for (const u of grid.get(gk(Math.floor((x0 + x1) / 2 / CELL), Math.floor((z0 + z1) / 2 / CELL))) || []) {
+        if (u.gone) continue; const b = u.bbox;
+        if (x0 < b.min.x - tol || x1 > b.max.x + tol || z0 < b.min.z - tol || z1 > b.max.z + tol) continue;
+        if (y != null && (y < b.min.y - 1.5 || y > b.max.y + 0.5)) continue;
+        const a = (b.max.x - b.min.x) * (b.max.z - b.min.z); if (a < ba) { ba = a; best = u; }
+      }
+      return best;
+    };
+    for (const c of ctx.colliders()) {
+      if (assigned.has(c) || seen.has(c)) continue; seen.add(c);   // (each wall is looked at once)
+      const r = c.circleRadius != null ? { minX: c.circleX - c.circleRadius, maxX: c.circleX + c.circleRadius, minZ: c.circleZ - c.circleRadius, maxZ: c.circleZ + c.circleRadius } : c;
+      if (r.minX == null) continue;
+      const u = owner(r.minX, r.minZ, r.maxX, r.maxZ, null, 0.3); if (u) { assigned.add(c); u.colliders.push(c); }
+    }
+    for (const b of units.values()) if (b.type === 'building' && !b.spotsDone) {   // a building's seats and prompts: anything inside its footprint
+      b.spotsDone = true; const r = b.rec, hw = r.w / 2 + 0.5, hd = r.d / 2 + 0.5;
+      for (const it of ctx.interactables()) if (!assigned.has(it) && it.pos && Math.abs(it.pos.x - r.x) < hw && Math.abs(it.pos.z - r.z) < hd) { assigned.add(it); b.spots.push(it); }
+      for (const s of ctx.sitSpots()) if (!assigned.has(s) && Math.abs(s.x - r.x) < hw && Math.abs(s.z - r.z) < hd) { assigned.add(s); b.spots.push(s); }
+    }
+    for (const it of ctx.interactables()) if (!assigned.has(it) && !seen.has(it) && it.pos) { seen.add(it); const u = owner(it.pos.x, it.pos.z, it.pos.x, it.pos.z, it.pos.y, 1); if (u) { assigned.add(it); u.spots.push(it); } }
+    for (const s of ctx.sitSpots()) if (!assigned.has(s) && !seen.has(s) && s.x != null) { seen.add(s); const u = owner(s.x, s.z, s.x, s.z, s.seatY, 1); if (u) { assigned.add(s); u.spots.push(s); } }
+  }
+  const unitBox = u => {
+    if (u.type === 'tree') return u.bbox;
+    if (u.moving || !u.bbox) u.bbox = boxOf(u.objs);
+    return u.bbox;
+  };
+
+  // ---- changing things ---------------------------------------------------------------------------------------
+  function spotPos(s) { return s.pos ? s.pos : s; }
+  function moveObj(o, cx, cz, q, dx, dz) {
+    const [x, z] = rotXZ(o.position.x, o.position.z, cx, cz, q);
+    o.position.x = x + dx; o.position.z = z + dz;
+    if (ROT_Q(q)) { qY.setFromAxisAngle(UP, ROT_Q(q) * Math.PI / 2); o.quaternion.premultiply(qY); }
+    o.updateMatrix(); o.updateMatrixWorld(true);
+  }
+  // turn a unit q quarter-turns about (cx, cz), then shift it by (dx, dz): its model, its walls, its seats
+  function transform(u, cx, cz, q, dx, dz) {
+    if (u.type === 'tree') {
+      const t = u.rec, [x, z] = rotXZ(t.x, t.z, cx, cz, q); t.x = x + dx; t.z = z + dz; t.r += ROT_Q(q) * Math.PI / 2;
+      ctx.forest().place(t);
+    } else for (const o of u.objs) moveObj(o, cx, cz, q, dx, dz);
+    for (const c of u.colliders) moveRect(c, cx, cz, q, dx, dz);
+    for (const b of u.blocks || []) moveRect(b, cx, cz, q, dx, dz);
+    for (const s of u.spots) { const p = spotPos(s), [x, z] = rotXZ(p.x, p.z, cx, cz, q); p.x = x + dx; p.z = z + dz; if (s.yaw != null) s.yaw -= ROT_Q(q) * Math.PI / 2; }
+    if (u.type === 'building') { const b = u.rec, [x, z] = rotXZ(b.x, b.z, cx, cz, q); b.x = x + dx; b.z = z + dz; if (ROT_Q(q) % 2) [b.w, b.d] = [b.d, b.w]; }
+    if (u.bbox && u.type !== 'tree' && !u.moving) { const r = { minX: u.bbox.min.x, maxX: u.bbox.max.x, minZ: u.bbox.min.z, maxZ: u.bbox.max.z }; moveRect(r, cx, cz, q, dx, dz); u.bbox.min.x = r.minX; u.bbox.max.x = r.maxX; u.bbox.min.z = r.minZ; u.bbox.max.z = r.maxZ; }
+    if (u.type === 'tree') u.bbox.translate(v3.set(u.rec.x - (u.bbox.min.x + u.bbox.max.x) / 2, 0, u.rec.z - (u.bbox.min.z + u.bbox.max.z) / 2));
+    ctx.colliderMoved();
+  }
+  function removeFrom(arr, set) { for (let i = arr.length - 1; i >= 0; i--) if (set.has(arr[i])) arr.splice(i, 1); }
+  function remove(u) {
+    if (u.gone) return; u.gone = true;
+    const cols = new Set(u.colliders); removeFrom(ctx.colliders(), cols);
+    if (u.blocks?.length) removeFrom(ctx.planeBlocks(), new Set(u.blocks));
+    if (u.spots.length) { const s = new Set(u.spots); removeFrom(ctx.interactables(), s); removeFrom(ctx.sitSpots(), s); }
+    if (u.type === 'tree') { u.rec.gone = true; ctx.forest().place(u.rec); }
+    else if (u.type === 'person') { const e = u.rec; u.was = { alive: e.alive, respawn: e.respawn }; e.adminGone = true; e.alive = false; e.respawn = Infinity; e.root.visible = false; }
+    else {
+      u.camB = u.objs.filter(o => ctx.camBlockers().includes(o)); if (u.camB.length) removeFrom(ctx.camBlockers(), new Set(u.camB));
+      for (const o of u.objs) o.removeFromParent();
+      if (u.type === 'building') { u.rec.alive = false; u.rec.adminRemoved = true; }
+      if (u.type === 'vehicle') { const i = ctx.vehicles().indexOf(u.rec); if (i >= 0) ctx.vehicles().splice(i, 1); u.rec.disabled = true; }
+    }
+  }
+  function restore(u) {
+    if (!u.gone) return; u.gone = false;
+    ctx.colliders().push(...u.colliders.filter(c => !(u.type === 'tree' && u.rec.hp <= 0)));
+    if (u.blocks?.length) ctx.planeBlocks().push(...u.blocks);
+    for (const s of u.spots) (s.pos ? ctx.interactables() : ctx.sitSpots()).push(s);
+    if (u.type === 'tree') { u.rec.gone = false; ctx.forest().place(u.rec); }
+    else if (u.type === 'person') { const e = u.rec; e.adminGone = false; e.alive = u.was?.alive ?? true; e.respawn = u.was?.respawn ?? 0; e.root.visible = true; }
+    else {
+      for (const o of u.objs) scene.add(o);
+      if (u.camB?.length) ctx.camBlockers().push(...u.camB);
+      if (u.type === 'building') { u.rec.alive = true; u.rec.adminRemoved = false; }
+      if (u.type === 'vehicle') { ctx.vehicles().push(u.rec); u.rec.disabled = false; }
+    }
+  }
+  // a fresh copy of a unit, in the same place (moved afterwards)
+  const copyRect = c => { const n = { ...c }; delete n._n; delete n._s; delete n.tree; return n; };
+  function cloneObj(o) { const c = o.clone(true); c.visible = true; scene.add(c); return c; }
+  function cloneUnit(u, key) {
+    let n;
+    if (u.type === 'tree') {
+      const t = u.rec, f = ctx.forest(), nt = f.add(t.x, t.y, t.z, { kind: t.kind, variant: t.variant, species: t.species, owner: t.owner });
+      nt.s = t.s; nt.r = t.r; nt.tint = t.tint.clone(); nt.y = t.y;
+      if (nt.collider) { const h = 0.3 * Math.max(0.8, nt.s); Object.assign(nt.collider, { minX: nt.x - h, maxX: nt.x + h, minZ: nt.z - h, maxZ: nt.z + h }); }
+      f.flush();
+      n = { key, type: 'tree', rec: nt, objs: [], colliders: nt.collider ? [nt.collider] : [], spots: [], bbox: u.bbox.clone() };
+      if (nt.collider) assigned.add(nt.collider);
+    } else if (u.type === 'vehicle') {
+      const v = u.rec, g = cloneObj(v.group), map = new Map(); const a = [], b = []; v.group.traverse(o => a.push(o)); g.traverse(o => b.push(o)); a.forEach((o, i) => map.set(o, b[i]));
+      const nv = {}; for (const [k, val] of Object.entries(v)) nv[k] = map.has(val) ? map.get(val) : Array.isArray(val) && val.some(x => map.has(x)) ? val.map(x => map.get(x) ?? x) : val;
+      Object.assign(nv, { group: g, speed: 0, ai: null, driver: null, passengers: null, disabled: false, stolen: false, stolenBy: null, owned: false, health: 100, taskDriven: false, _fp: undefined, exploded: false, carriedBy: null, adminCopy: true });
+      ctx.vehicles().push(nv); owned.add(g);
+      n = { key, type: 'vehicle', rec: nv, objs: [g], colliders: [], spots: [], moving: true };
+    } else if (u.type === 'person') return null;   // a person can't be copied
+    else {
+      const objs = u.objs.map(cloneObj); objs.forEach(o => owned.add(o));
+      const cols = u.colliders.map(copyRect); ctx.colliders().push(...cols); cols.forEach(c => assigned.add(c));
+      const spots = u.spots.filter(s => !s.pos).map(s => ({ ...s })); ctx.sitSpots().push(...spots); spots.forEach(s => assigned.add(s));   // seats come along; a prompt's action belongs to its own place, so it doesn't
+      const cam = u.objs.map((o, i) => ctx.camBlockers().includes(o) ? objs[i] : null).filter(Boolean); ctx.camBlockers().push(...cam);
+      n = { key, type: u.type, objs, colliders: cols, spots, bbox: u.bbox?.clone(), flat: u.flat };
+      if (u.type === 'building') {
+        const b = u.rec, blocks = (b.blocks || []).map(copyRect); ctx.planeBlocks().push(...blocks);
+        const nb = { ...b, meshes: objs, collider: cols[0] || null, extraColliders: cols.slice(1), blocks, alive: true, damage: 0, adminCopy: true };
+        ctx.buildings().push(nb); n.rec = nb; n.blocks = blocks; n.spotsDone = true;
+      }
+    }
+    ctx.colliderMoved();
+    return addUnit(n);
+  }
+  // a vehicle copy that can be remade even when the one it was copied from is gone (traffic drives off)
+  function vehicleRecipe(v) {
+    const count = new Map(); v.group.traverse(m => { if (!m.isMesh || !m.material?.color || m.material.transparent) return; const c = m.material.color, l = c.r + c.g + c.b; if (l < 0.35 || Math.abs(c.r - c.g) + Math.abs(c.g - c.b) < 0.05 && l < 1.2) return; const h = c.getHex(); count.set(h, (count.get(h) || 0) + 1); });
+    const color = [...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0x888888;
+    return { kind: v.kind, style: v.carStyle, color };
+  }
+
+  // ---- operations (live, and played back on load) ---------------------------------------------------------------
+  // op = { t:'del'|'move'|'copy', keys, cx, cz, q, dx, dz, id, recipes }
+  function apply(op) {
+    const out = [];
+    op.left = [];
+    for (const k of op.keys) {
+      const u = units.get(k);
+      if (!u) { op.left.push(k); continue; }
+      if (op.t === 'del') { remove(u); out.push(u); }
+      else if (op.t === 'move') { transform(u, op.cx, op.cz, op.q, op.dx, op.dz); out.push(u); }
+      else if (op.t === 'copy') { const n = cloneUnit(u, op.id + '|' + k); if (n) { transform(n, op.cx, op.cz, op.q, op.dx, op.dz); out.push(n); } }
+    }
+    if (op.t === 'copy') for (const k of [...op.left]) {   // a vehicle copied from traffic that isn't here this time: build it again
+      const r = op.recipes?.[k]; if (!r) continue;
+      const v = ctx.makeVehicle(r.kind, r.color, r.style); if (!v) continue;
+      v.group.position.set(r.x, r.y, r.z); v.group.rotation.y = r.ry; v.speed = 0; v.ai = null; v.adminCopy = true; v.group.updateMatrixWorld(true); owned.add(v.group);
+      out.push(addUnit({ key: op.id + '|' + k, type: 'vehicle', rec: v, objs: [v.group], colliders: [], spots: [], moving: true }));
+      op.left.splice(op.left.indexOf(k), 1);
+    }
+    op.made = out;
+    if (out.length) ctx.rebuildSolid();
+    return out;
+  }
+  function undoOp(op) {
+    const keys = op.t === 'copy' ? op.keys.map(k => op.id + '|' + k) : op.keys;
+    for (const k of keys) {
+      const u = units.get(k); if (!u) continue;
+      if (op.t === 'del') restore(u);
+      else if (op.t === 'move') transform(u, op.cx + op.dx, op.cz + op.dz, -op.q, -op.dx, -op.dz);
+      else if (op.t === 'copy') {   // a copy is taken out for good
+        remove(u); units.delete(k);
+        if (u.type === 'building') { const i = ctx.buildings().indexOf(u.rec); if (i >= 0) ctx.buildings().splice(i, 1); }
+      }
+    }
+    ctx.rebuildSolid();
+  }
+  function save() { if (!uid) return; try { localStorage.setItem(STORE(uid), JSON.stringify({ v: 1, seq: opSeq, ops: ops.map(({ left, made, ...o }) => o) })); } catch { ctx.toast('⚠️ Edit: could not save this change on this device.'); } }
+  function commit(op) {
+    op.id = op.id || 'e' + (opSeq++);
+    const out = apply(op); ops.push(op); save();
+    return out;
+  }
+  // ---- loading: play every saved change back once the world exists (and again for things built later) --------
+  let pending = [], retryT = 0;
+  // get the index ready in the background (8 ms at a time), then call done
+  function warm(done) { if (scan(performance.now() + 8)) { done?.(); } else setTimeout(() => warm(done), 30); }
+  function load(userId) {
+    uid = userId; let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(STORE(uid)) || 'null'); } catch { }
+    ops = saved?.ops || []; opSeq = saved?.seq || ops.length + 1;
+    warm(() => {
+      for (const op of ops) { apply(op); if (op.left.length) pending.push(op); }
+      retryT = 0; if (pending.length) setTimeout(retry, 4000);
+    });
+  }
+  function retry() {
+    retryT += 4; scan();
+    for (const op of pending) { const keys = op.keys; op.keys = op.left; apply(op); op.keys = keys; }
+    pending = pending.filter(op => op.left.length);
+    if (pending.length && retryT < 90) setTimeout(retry, 4000);
+  }
+
+  // ---- the screen side: crop box, outlines, menu -----------------------------------------------------------------
+  const css = document.createElement('style');
+  css.textContent = `#editCrop{position:fixed;border:1.5px dashed #ffd43b;background:rgba(255,212,59,.12);pointer-events:none;z-index:60;display:none}
+#editBar{position:fixed;top:8px;left:50%;transform:translateX(-50%);background:rgba(20,22,28,.85);color:#ffd43b;font:600 13px system-ui,sans-serif;padding:6px 12px;border-radius:8px;z-index:60;display:none;pointer-events:none;white-space:nowrap}
+#editMenu{position:fixed;z-index:61;background:rgba(22,24,30,.96);border:1px solid #3a3f4b;border-radius:10px;padding:6px;min-width:190px;font:14px system-ui,sans-serif;color:#eee;display:none;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+#editMenu .hd{font-size:12px;color:#aab;padding:4px 8px 6px;border-bottom:1px solid #333;margin-bottom:4px;max-width:240px}
+#editMenu button{display:flex;justify-content:space-between;gap:16px;width:100%;background:none;border:0;color:inherit;font:inherit;text-align:left;padding:6px 8px;border-radius:6px;cursor:pointer}
+#editMenu button:hover:not(:disabled){background:#2f3542}#editMenu button:disabled{opacity:.38;cursor:default}#editMenu button kbd{font:12px system-ui;color:#99a}
+#editMenu button.danger{color:#ff8787}`;
+  document.head.append(css);
+  const crop = document.createElement('div'); crop.id = 'editCrop';
+  const bar = document.createElement('div'); bar.id = 'editBar';
+  const menu = document.createElement('div'); menu.id = 'editMenu';
+  document.body.append(crop, bar, menu);
+  const setBar = t => { bar.textContent = t; };
+
+  let sel = [], clip = null, drag = null, placing = null;
+  function outline() {
+    for (const h of helpers.children.slice()) { h.removeFromParent(); h.geometry?.dispose(); }
+    const list = placing ? placing.units : sel;
+    for (const u of list.slice(0, 600)) { const b = placing?.ghost ? placing.ghostBox(u) : unitBox(u); if (b) helpers.add(new THREE.Box3Helper(b, placing ? 0x74c0fc : 0xffd43b)); }
+  }
+  const describe = list => {
+    const n = {}; for (const u of list) n[u.type] = (n[u.type] || 0) + 1;
+    const word = { building: ['building', 'buildings'], tree: ['tree', 'trees'], vehicle: ['vehicle', 'vehicles'], person: ['person', 'people'], thing: ['thing', 'things'] };
+    return Object.entries(n).map(([k, c]) => `${c} ${word[k][c === 1 ? 0 : 1]}`).join(', ');
+  };
+  function ndc(x, y) { const r = canvas.getBoundingClientRect(); return [((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1]; }
+  const ray = new THREE.Raycaster();
+  function pickRect(x0, y0, x1, y1) {
+    scan();
+    const [ax, ay] = ndc(Math.min(x0, x1), Math.max(y0, y1)), [bx, by] = ndc(Math.max(x0, x1), Math.min(y0, y1));
+    const inR = p => p.z < 1 && p.x >= ax && p.x <= bx && p.y >= ay && p.y <= by;
+    camera.updateMatrixWorld(); const cam = camera.getWorldPosition(new THREE.Vector3());
+    const cands = [], occl = [];
+    for (const u of units.values()) {
+      if (u.gone || u.rec === ctx.driving()) continue;
+      const b = unitBox(u); if (!b) continue;
+      const d = b.distanceToPoint(cam); if (d > MAX_REACH) continue;
+      const c = b.getCenter(v3.clone()).project(camera);
+      if (u.big) { if (c.z < 1 && Math.abs(c.x) < 2 && Math.abs(c.y) < 2) occl.push(...u.objs); continue; }
+      if (!inR(c)) continue;
+      if (u.flat) {   // ground only when the whole of it is in the box
+        let all = true; for (const x of [b.min.x, b.max.x]) for (const z of [b.min.z, b.max.z]) if (!inR(v3.set(x, b.max.y, z).project(camera))) all = false;
+        if (!all) { occl.push(...u.objs); continue; }
+      }
+      cands.push({ u, d });
+    }
+    if (!cands.length) return [];
+    // what's visible in the box: rays across it; anything further back than the furthest thing they hit is hidden
+    const objs = [...cands.flatMap(c => c.u.type === 'tree' ? [] : c.u.objs), ...occl];
+    let far = 0, any = false;
+    for (let i = 0; i <= 6; i++) for (let k = 0; k <= 6; k++) {
+      ray.setFromCamera({ x: ax + (bx - ax) * i / 6, y: ay + (by - ay) * k / 6 }, camera);
+      const hit = ray.intersectObjects(objs, true).find(h => h.object.visible); if (hit) { any = true; far = Math.max(far, hit.distance); }
+    }
+    const limit = any ? far + 6 : Infinity;
+    return cands.filter(c => c.d <= limit || c.u.type === 'tree' && c.d <= limit + 10).map(c => c.u);
+  }
+  function pickPoint(x, y) {
+    scan(); ray.setFromCamera(new THREE.Vector2(...ndc(x, y)), camera);
+    const cam = camera.getWorldPosition(new THREE.Vector3()), objs = [];
+    for (const u of units.values()) if (!u.gone && !u.big && u.type !== 'tree' && u.rec !== ctx.driving()) { const b = unitBox(u); if (b && b.distanceToPoint(cam) < MAX_REACH && ray.ray.intersectsBox(b)) objs.push(...u.objs); }
+    const hit = ray.intersectObjects(objs, true).find(h => h.object.visible);
+    let best = null;
+    if (hit) { let o = hit.object; while (o && !unitOf.has(o)) o = o.parent; best = o ? unitOf.get(o) : null; }
+    // a tree (drawn in batches): the nearest trunk along the ray, if it's nearer than what was hit
+    let tb = null, td = hit ? hit.distance : MAX_REACH;
+    for (const u of units.values()) if (u.type === 'tree' && !u.gone && ray.ray.intersectsBox(u.bbox)) { const d = u.bbox.distanceToPoint(cam); if (d < td) { td = d; tb = u; } }
+    return tb || best;
+  }
+  function showMenu(x, y) {
+    const has = sel.length > 0, people = sel.length && sel.every(u => u.type === 'person');
+    menu.innerHTML = '';
+    const hd = document.createElement('div'); hd.className = 'hd'; hd.textContent = has ? `Selected: ${describe(sel)}` : clip ? 'Nothing selected · paste here?' : 'Nothing here to select'; menu.append(hd);
+    const item = (label, key, go, on = true, cls = '') => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.disabled = !on; b.innerHTML = `<span>${label}</span><kbd>${key}</kbd>`; b.onclick = e => { e.stopPropagation(); hideMenu(); go(); }; menu.append(b); };
+    item('Move', 'M', () => startPlace('move'), has);
+    item('Copy', 'Ctrl+C', doCopy, has && !people);
+    item('Cut', 'Ctrl+X', doCut, has && !people);
+    item('Paste', 'Ctrl+V', () => startPlace('paste'), !!clip);
+    item('Duplicate', 'Ctrl+D', () => { doCopy(); startPlace('paste'); }, has && !people);
+    item('Rotate 90°', 'R', () => rotateSel(), has);
+    item('Delete', 'Del', doDelete, has, 'danger');
+    item('Undo', 'Ctrl+Z', doUndo, ops.length > 0);
+    item('Deselect', 'Esc', () => select([]), has);
+    menu.style.display = 'block';
+    const w = menu.offsetWidth, h = menu.offsetHeight;
+    menu.style.left = Math.min(x + 4, innerWidth - w - 8) + 'px'; menu.style.top = Math.min(y + 4, innerHeight - h - 8) + 'px';
+  }
+  const hideMenu = () => { menu.style.display = 'none'; };
+  function select(list) { sel = list.filter(u => !u.gone); outline(); setBar(sel.length ? `EDIT · ${describe(sel)} selected · right-click for the menu` : 'EDIT · hold right-click and drag to crop · B to leave'); }
+  const pivotOf = list => { const b = new THREE.Box3(); for (const u of list) { const x = unitBox(u); if (x) b.union(x); } return b.isEmpty() ? null : { x: (b.min.x + b.max.x) / 2, z: (b.min.z + b.max.z) / 2, y: b.min.y }; };
+  function doCopy() { if (!sel.length) return; const units = sel.filter(u => u.type !== 'person'); clip = { units, pivot: pivotOf(units) }; ctx.toast(`📋 Copied ${describe(units)}.`); }
+  function doCut() { if (!sel.length) return; doCopy(); commit({ t: 'del', keys: clip.units.map(u => u.key) }); select([]); ctx.toast('✂️ Cut. Paste (Ctrl+V) to put it somewhere else.'); }
+  function doDelete() { if (!sel.length) return; const n = describe(sel); commit({ t: 'del', keys: sel.map(u => u.key) }); select([]); ctx.toast(`🗑 Deleted ${n}.`); }
+  function rotateSel() { if (!sel.length) return; const p = pivotOf(sel); commit({ t: 'move', keys: sel.map(u => u.key), cx: p.x, cz: p.z, q: 1, dx: 0, dz: 0 }); outline(); }
+  function doUndo() {
+    const op = ops.pop(); if (!op) return ctx.toast('Nothing to undo.');
+    undoOp(op); save(); select(sel.filter(u => !u.gone));
+    ctx.toast(`↩️ Undone: ${op.t === 'del' ? 'delete' : op.t === 'copy' ? 'paste' : 'move'}.`);
+  }
+  // ---- placing (Move, Paste, Duplicate): the things follow the mouse until you click ----------------------------
+  const plane = new THREE.Plane(), hitP = new THREE.Vector3();
+  function groundAt(x, y, py) { ray.setFromCamera(new THREE.Vector2(...ndc(x, y)), camera); plane.set(UP, -py); return ray.ray.intersectPlane(plane, hitP) ? hitP.clone() : null; }
+  let mouse = { x: innerWidth / 2, y: innerHeight / 2 };
+  function startPlace(kind) {
+    const list = kind === 'move' ? sel.slice() : clip?.units.slice(); if (!list?.length) return;
+    const pivot = kind === 'move' ? pivotOf(list) : clip.pivot; if (!pivot) return;
+    placing = { kind, units: list, pivot, q: 0, dx: 0, dz: 0, ghost: kind === 'paste' };
+    if (kind === 'move') placing.orig = list.map(u => u.type === 'tree' ? { x: u.rec.x, z: u.rec.z, r: u.rec.r } : u.objs.map(o => ({ p: o.position.clone(), q: o.quaternion.clone() })));
+    // a pasted copy is shown as outlines until it's put down
+    placing.base = list.map(u => unitBox(u)?.clone());
+    placing.ghostBox = u => { const i = placing.units.indexOf(u), b = placing.base[i]; if (!b) return null; const r = { minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: b.max.z }; moveRect(r, pivot.x, pivot.z, placing.q, placing.dx, placing.dz); return new THREE.Box3(new THREE.Vector3(r.minX, b.min.y, r.minZ), new THREE.Vector3(r.maxX, b.max.y, r.maxZ)); };
+    setBar(`EDIT · ${kind === 'move' ? 'moving' : 'placing'} ${describe(list)} · left-click to put down · R to turn · right-click or Esc to cancel`);
+    followMouse();
+  }
+  function previewMove() {   // the real things, moved for now (walls and seats follow when they're put down)
+    const p = placing; p.units.forEach((u, i) => {
+      const o0 = p.orig[i];
+      if (u.type === 'tree') { const t = u.rec, [x, z] = rotXZ(o0.x, o0.z, p.pivot.x, p.pivot.z, p.q); t.x = x + p.dx; t.z = z + p.dz; t.r = o0.r + ROT_Q(p.q) * Math.PI / 2; ctx.forest().place(t); return; }
+      u.objs.forEach((o, k) => { o.position.copy(o0[k].p); o.quaternion.copy(o0[k].q); moveObj(o, p.pivot.x, p.pivot.z, p.q, p.dx, p.dz); });
+    });
+  }
+  function resetMove(p) {
+    p.units.forEach((u, i) => {
+      const o0 = p.orig[i];
+      if (u.type === 'tree') { Object.assign(u.rec, { x: o0.x, z: o0.z, r: o0.r }); ctx.forest().place(u.rec); return; }
+      u.objs.forEach((o, k) => { o.position.copy(o0[k].p); o.quaternion.copy(o0[k].q); o.updateMatrix(); o.updateMatrixWorld(true); });
+    });
+  }
+  function followMouse() {
+    if (!placing) return;
+    const g = groundAt(mouse.x, mouse.y, placing.pivot.y);
+    if (g) { placing.dx = Math.round((g.x - placing.pivot.x) * 2) / 2; placing.dz = Math.round((g.z - placing.pivot.z) * 2) / 2; }
+    if (placing.kind === 'move') previewMove();
+    outline();
+  }
+  function endPlace(put) {
+    const p = placing; if (!p) return; placing = null;
+    if (p.kind === 'move') resetMove(p);
+    if (put && (p.dx || p.dz || p.q)) {
+      const keys = p.units.map(u => u.key), base = { keys, cx: p.pivot.x, cz: p.pivot.z, q: p.q, dx: p.dx, dz: p.dz };
+      if (p.kind === 'move') { commit({ t: 'move', ...base }); select(p.units); }
+      else {
+        // vehicles copied from traffic also keep how to build them again, in case the original isn't there next time
+        const recipes = {}; for (const u of p.units) if (u.type === 'vehicle') { const g = u.rec.group, [x, z] = rotXZ(g.position.x, g.position.z, p.pivot.x, p.pivot.z, p.q); recipes[u.key] = { ...vehicleRecipe(u.rec), x: x + p.dx, y: g.position.y, z: z + p.dz, ry: g.rotation.y + ROT_Q(p.q) * Math.PI / 2 }; }
+        const made = commit({ t: 'copy', ...base, recipes });
+        select(made); ctx.toast(`📌 Placed ${describe(made)}.`);
+      }
+    } else if (put && p.kind === 'paste') { const made = commit({ t: 'copy', keys: p.units.map(u => u.key), cx: p.pivot.x, cz: p.pivot.z, q: 0, dx: 0, dz: 0 }); select(made); }
+    else select(sel);
+  }
+
+  // ---- input (only while Edit is on) ------------------------------------------------------------------------------
+  const onCanvas = e => e.target === canvas || e.target === document.body || e.target === document.documentElement;
+  addEventListener('mousedown', e => {
+    if (!active) return;
+    if (menu.contains(e.target)) return;
+    if (!onCanvas(e)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    hideMenu();
+    if (placing) { endPlace(e.button === 0); return; }
+    if (e.button === 2) { drag = { x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY }; }
+    else if (e.button === 0) select([]);
+  }, true);
+  addEventListener('mousemove', e => {
+    if (!active) return; mouse = { x: e.clientX, y: e.clientY };
+    if (drag) { drag.x1 = e.clientX; drag.y1 = e.clientY; const w = Math.abs(drag.x1 - drag.x0), h = Math.abs(drag.y1 - drag.y0); if (w + h > 6) Object.assign(crop.style, { display: 'block', left: Math.min(drag.x0, drag.x1) + 'px', top: Math.min(drag.y0, drag.y1) + 'px', width: w + 'px', height: h + 'px' }); }
+    if (placing) followMouse();
+  }, true);
+  addEventListener('mouseup', e => {
+    if (!active) return;
+    if (menu.contains(e.target)) return;
+    if (drag && e.button === 2) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      const d = drag; drag = null; crop.style.display = 'none';
+      if (Math.abs(d.x1 - d.x0) + Math.abs(d.y1 - d.y0) > 6) select(pickRect(d.x0, d.y0, d.x1, d.y1));
+      else { const u = pickPoint(d.x0, d.y0); if (u && !sel.includes(u)) select([u]); else if (!u && !sel.length) select([]); }
+      showMenu(e.clientX, e.clientY);
+    } else if (onCanvas(e)) e.stopImmediatePropagation();
+  }, true);
+  // (keep the game's own click handlers out of it while editing; pointer events are only stopped, not cancelled,
+  // because cancelling a pointerdown would stop the browser sending the mousedown the crop box needs)
+  for (const ev of ['click', 'dblclick', 'contextmenu', 'pointerdown', 'pointerup']) addEventListener(ev, e => { if (active && onCanvas(e) && !menu.contains(e.target)) { if (!ev.startsWith('pointer')) e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  addEventListener('keydown', e => {
+    if (e.target?.closest?.('input, textarea, select, [contenteditable]')) return;
+    if (e.code === 'KeyB' && !e.repeat && !e.ctrlKey && !e.metaKey && (active || ctx.canStart())) { e.preventDefault(); e.stopImmediatePropagation(); toggle(); return; }
+    if (!active) return;
+    const ctrl = e.ctrlKey || e.metaKey, k = e.code;
+    const take = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+    if (k === 'KeyL') { take(); ctx.toast('Press B to leave Edit, then L works again.'); return; }   // the mouse has to stay free while editing
+    if (placing) {
+      if (k === 'KeyR' && !ctrl) { take(); placing.q = ROT_Q(placing.q + 1); followMouse(); }
+      else if (k === 'Escape') { take(); endPlace(false); }
+      return;
+    }
+    if (k === 'Escape') { take(); hideMenu(); select([]); }
+    else if ((k === 'Delete' || k === 'Backspace') && sel.length) { take(); hideMenu(); doDelete(); }
+    else if (ctrl && k === 'KeyC') { take(); doCopy(); }
+    else if (ctrl && k === 'KeyX') { take(); hideMenu(); doCut(); }
+    else if (ctrl && k === 'KeyV') { take(); hideMenu(); startPlace('paste'); }
+    else if (ctrl && k === 'KeyD') { take(); hideMenu(); doCopy(); startPlace('paste'); }
+    else if (ctrl && k === 'KeyZ') { take(); hideMenu(); doUndo(); }
+    else if (!ctrl && k === 'KeyM' && sel.length) { take(); hideMenu(); startPlace('move'); }
+    else if (!ctrl && k === 'KeyR' && sel.length) { take(); hideMenu(); rotateSel(); }
+  }, true);
+
+  function toggle(on = !active) {
+    if (on && !ctx.canStart()) { ctx.toast(ctx.why?.() || 'Edit works for the admin, in your own game, with a mouse.'); return; }
+    if (on === active) return;
+    active = on;
+    if (on) { if (!uid) uid = ctx.userId(); scan(); ctx.freeMouse(true); const hint = document.getElementById('mouseHint'); if (hint) hint.style.display = 'none'; bar.style.display = 'block'; select([]); ctx.toast('✏️ Edit on: hold right-click and drag to crop what you want. B to leave.'); }
+    else { if (placing) endPlace(false); drag = null; crop.style.display = 'none'; hideMenu(); sel = []; outline(); bar.style.display = 'none'; ctx.freeMouse(false); ctx.toast('✏️ Edit off.'); }
+  }
+  return { toggle, load, get active() { return active; }, get changes() { return ops.length; } };
+}
