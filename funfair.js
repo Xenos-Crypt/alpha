@@ -222,10 +222,12 @@ export function buildFunfair(ctx) {
   interactables.push({ pos: new THREE.Vector3(HS.x, 0, HS.z - 3.6), r: 2.0, label: `Ride the helter-skelter (${HS.price} gold)`, action: () => { let st = 0; board('slide', () => { st = Math.min(1, (riding?.t ?? 0) / HS.len); const a = st * Math.PI * 2 * 3, y = HS.h - 0.3 - st * (HS.h - 1.0); return { x: HS.x + Math.cos(a) * 3.0, y, z: HS.z + Math.sin(a) * 3.0, yaw: -a + Math.PI }; }, HS.len); } });
   interactables.push({ pos: new THREE.Vector3(GT.x, 0, GT.z - 7.8), r: 2.2, label: `Ride the ghost train (${GT.price} gold)`, action: () => { ghostT = 0; board('ghost', () => { const p = ghostPath(ghostT); return { x: p.x, y: 0.75, z: p.z, yaw: p.yaw }; }, GT.len); } });
 
+  let placedOnce = false;
   function update(dt, playerPos, night) {
     clock += dt;
     const near = Math.hypot(playerPos.x - 300, playerPos.z + 700) < 320;
-    if (!near && !riding) return;
+    const first = !placedOnce; placedOnce = true;   // (the first call always runs once, wherever you are: until it does, its riders and walkers stand where they were made, at (0, 0), in the middle of the junction by Ashford Park)
+    if (!near && !riding && !first) return;
     // Ferris wheel
     wheelAngle += dt * Math.PI * 2 / W.turn; wheel.rotation.z = -wheelAngle;
     for (let i = 0; i < 16; i++) { gondolas[i].position.copy(gondolaPos(i)); gondolas[i].rotation.z = Math.sin(clock * 0.9 + i) * 0.04; }   // gondolas stay upright

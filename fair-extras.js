@@ -279,10 +279,12 @@ export function buildFairExtras(ctx) {
 
   // ---------------- update ----------------
   let clock = 0;
+  let placedOnce = false;
   function update(dt, playerPos, night) {
     clock += dt;
     const near = Math.hypot(playerPos.x - 380, playerPos.z + 690) < 360;
-    if (!near && !rider && !coasterRider) return;
+    const first = !placedOnce; placedOnce = true;   // (the first call always runs once, wherever you are: until it does, its riders and walkers stand where they were made, at (0, 0), in the middle of the junction by Ashford Park)
+    if (!near && !rider && !coasterRider && !first) return;
     coasterTick(dt);
     // pirate ship: swings up higher and higher, then settles, on a cycle
     shipT += dt; { const c = shipT % 34, amp = c < 26 ? Math.min(1, c / 12) * 1.1 : Math.max(0, 1 - (c - 26) / 8) * 1.1; shipA = amp * Math.sin(shipT * Math.PI * 2 / 5.2); ship.rotation.z = shipA; }

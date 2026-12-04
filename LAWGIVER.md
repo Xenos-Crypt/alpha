@@ -2,6 +2,22 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-03 (evening) — Nothing waits in the Ashford Park junction any more; staff chairs hold one person
+
+**Decision (owner's live reports):**
+- *"That junction by the park and the charging station is lots of stuff pumped into one place."* Six modules (`funfair.js`, `fair-extras.js`, `university.js`, `supermarket.js`, `resort-beach.js`, `border.js`) make their walkers, riders and the banana boat at (0, 0, 0) and only move them into place in `update()`, which returns early while the player is far away. Until you went there, about 70 people, a red ride car and the yellow banana boat stood piled in the middle of the junction at (0, 0), between Ashford Park (-20, 20) and the charging station (20, 20). Each `update()` now always runs its first pass, wherever you are, so everything starts where it belongs.
+- *"In buildings the people are sitting on each other."* Interior staff (`interiors.js` `L.worker`) sit in office chairs that are also sit spots, and `seated-residents.js` sat a resident in the same chair from 9 to 5 (and you could sit there too). A chair a member of staff sits in is now marked `taken`; residents and the player skip it.
+
+**Tested:** headless, sim running: people standing at exactly (0, 0) 70 → 0; street-level screenshot of the junction before (banana boat and red ride car with a rider in the carriageway) and after (clear). Coincident people in staff chairs 24 → 1. `npm test` 68/68, no page errors.
+
+**Also logged (merged earlier today, #149):** sleeping rough on an outdoor bench: free, energy to 60, hungrier and grubbier, no healing. A broke player locked out of his flat otherwise had no way to regain energy. Rejected: free beds or cheaper hotels.
+
+**Problems noted for later:**
+- 162 pairs of leisure-kit people (`leisure-kit.js` person) stand in exactly the same spot outdoors, mostly at the leisure park (500, -1000), (550, -850): check their placement.
+- The prison's 8 perimeter guards are made two per corner at the same point (-986/-773, 488/671).
+- The "ASHFORD PARK" sign at the park corner reads backwards from the junction side.
+- One staff chair still doubled (a worker placed before its chair is registered).
+
 ## 2026-12-03 (later) — Junctions no longer starve cars while someone waits at the crossing (PR #150, merged)
 
 **Decision:** In `junction-control.js`, a road that has waited 60 s without a proper green (at least 4 s) now gets its full green, then the cross road, before crossing calls are served again. A person standing at a crossing (a resident at the kerb, or the player) kept calling the pedestrian phase and the clear phase handed it straight back, so cars there never got a green and traffic jammed (owner's report).
