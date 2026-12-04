@@ -354,7 +354,7 @@ export function buildMilitary(ctx) {
       }
     }
   }
-  return { update, takeOff, toggleSuit: () => wearing ? takeOff() : callSuit(), get wearing() { return wearing; }, jets };
+  return { update, takeOff, toggleSuit: () => wearing ? takeOff() : callSuit(), get wearing() { return wearing; }, get owned() { return owned; }, jets };
 }
 
 // Navy sailors and an officer at the naval dock.
