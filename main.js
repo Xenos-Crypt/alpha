@@ -652,6 +652,14 @@ const RIVERSIDE_Z0 = 640, RIVERSIDE_Z1 = 780, RIVERSIDE_X0 = -80, RIVERSIDE_X1 =
 const CAPITAL_X0 = 120, CAPITAL_X1 = 440, CAPITAL_Z0 = 680, CAPITAL_Z1 = 920;
 // Bascule lift section of the river bridge — raises for ship traffic.
 const GAP0 = 400, GAP1 = 416, GAP_JUMP_SPEED = 18;
+// The deck is 0.55 m up; the streets at each end are not. Each end gets an approach ramp (about 4.5 %, like a real
+// bridge approach) instead of the half-metre wall-like step you met coming off Riverside's streets or the Ashford road.
+const BRIDGE_RAMP_A = { z0: BRIDGE_Z0 - 4, z1: BRIDGE_Z0 + 8, y0: 0.02 }, BRIDGE_RAMP_R = { z0: BRIDGE_Z1 - 8, z1: BRIDGE_Z1 + 4, y1: 0.08 };
+function bridgeRamp(z, h) {
+  if (z < BRIDGE_RAMP_A.z1) return BRIDGE_RAMP_A.y0 + (BRIDGE_Y - BRIDGE_RAMP_A.y0) * Math.max(0, (z - BRIDGE_RAMP_A.z0) / (BRIDGE_RAMP_A.z1 - BRIDGE_RAMP_A.z0));
+  if (z > BRIDGE_RAMP_R.z0) return BRIDGE_Y + (BRIDGE_RAMP_R.y1 - BRIDGE_Y) * Math.min(1, (z - BRIDGE_RAMP_R.z0) / (BRIDGE_RAMP_R.z1 - BRIDGE_RAMP_R.z0));
+  return h;
+}
 const liftPlaneBlocks=[];
 let bridgeLeafNorth = null, bridgeLeafSouth = null, bridgeLiftAngle = 0, bridgeLiftState = 'down', bridgeLiftT = 20;
 const bridgePostLights = [], bridgeWarnStrips = [];
@@ -699,7 +707,7 @@ function groundY(x, z, bodyY = null) {
   for (const r of stairRamps) {
     if (x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) return r.y0 + (z - r.z0) / (r.z1 - r.z0) * (r.y1 - r.y0);
   }
-  if(x>BRIDGE_X-BRIDGE_HALF_W&&x<BRIDGE_X+BRIDGE_HALF_W&&z>BRIDGE_Z0-4&&z<BRIDGE_Z1+4)return liftBridgeSurface(z,bridgeLiftAngle,BRIDGE_Y,GAP0,GAP1).height??-2;
+  if(x>BRIDGE_X-BRIDGE_HALF_W&&x<BRIDGE_X+BRIDGE_HALF_W&&z>BRIDGE_Z0-4&&z<BRIDGE_Z1+4)return bridgeRamp(z,liftBridgeSurface(z,bridgeLiftAngle,BRIDGE_Y,GAP0,GAP1).height??-2);
   const regionFloor=regionalEnvironment?.groundAt(x,z);if(regionFloor!=null)return regionFloor;
   if (x >= RIVERSIDE_X0 && x <= RIVERSIDE_X1 && z >= RIVERSIDE_Z0 && z <= RIVERSIDE_Z1) {   // Riverside, across the bridge
     const lx2 = ((x % 40) + 40) % 40, lz2 = ((z % 40) + 40) % 40;
@@ -3153,8 +3161,14 @@ function signboard(text, x, y, z, width = 10, colour = '#15364a') {
   // The middle stretch is a real bascule lift (two leaves on four posts) that
   // raises for ship traffic — see updateBridgeLift(). Everything outside the
   // gap is a normal fixed deck.
-  box(BRIDGE_HALF_W * 2, 0.6, GAP0 - BRIDGE_Z0, BRIDGE_X, BRIDGE_Y - 0.3, (BRIDGE_Z0 + GAP0) / 2, 0x5c5c5c, false);
-  box(BRIDGE_HALF_W * 2, 0.6, BRIDGE_Z1 - GAP1, BRIDGE_X, BRIDGE_Y - 0.3, (GAP1 + BRIDGE_Z1) / 2, 0x5c5c5c, false);
+  box(BRIDGE_HALF_W * 2, 0.6, GAP0 - BRIDGE_RAMP_A.z1, BRIDGE_X, BRIDGE_Y - 0.3, (BRIDGE_RAMP_A.z1 + GAP0) / 2, 0x5c5c5c, false);
+  box(BRIDGE_HALF_W * 2, 0.6, BRIDGE_RAMP_R.z0 - GAP1, BRIDGE_X, BRIDGE_Y - 0.3, (GAP1 + BRIDGE_RAMP_R.z0) / 2, 0x5c5c5c, false);
+  // the two approach ramps (deck and both railings), sloping down to the street at each end
+  for (const [z0, z1, y0, y1] of [[BRIDGE_RAMP_A.z0, BRIDGE_RAMP_A.z1, BRIDGE_RAMP_A.y0, BRIDGE_Y], [BRIDGE_RAMP_R.z0, BRIDGE_RAMP_R.z1, BRIDGE_Y, BRIDGE_RAMP_R.y1]]) {
+    const run = z1 - z0, rise = y1 - y0, tilt = -Math.atan2(rise, run), len = Math.hypot(run, rise), mid = (z0 + z1) / 2, top = (y0 + y1) / 2;
+    const slab = box(BRIDGE_HALF_W * 2, 0.6, len, BRIDGE_X, top - 0.3, mid, 0x5c5c5c, false); slab.rotation.x = tilt;
+    for (const side of [-1, 1]) { const rail = box(0.3, 1.1, len, BRIDGE_X + side * (BRIDGE_HALF_W - 0.2), top + 0.55, mid, 0x3a3f45, false); rail.rotation.x = tilt; }
+  }
   const leafLen = (GAP1 - GAP0) / 2, leafGeo = new THREE.BoxGeometry(BRIDGE_HALF_W * 2, 0.6, leafLen), leafMat = new THREE.MeshStandardMaterial({ color: 0x5c5c5c });
   bridgeLeafNorth = new THREE.Group(); bridgeLeafNorth.position.set(BRIDGE_X, BRIDGE_Y - 0.3, GAP0); scene.add(bridgeLeafNorth);
   const leafNorthMesh = new THREE.Mesh(leafGeo, leafMat); leafNorthMesh.position.z = leafLen / 2; bridgeLeafNorth.add(leafNorthMesh);
@@ -3178,7 +3192,7 @@ function signboard(text, x, y, z, width = 10, colour = '#15364a') {
     // (the west railing stops where the road to Poison Land's island branches off: poison-land.js)
     const runs = side < 0 ? [[BRIDGE_Z0, POISON_SPUR.z - POISON_SPUR.half], [POISON_SPUR.z + POISON_SPUR.half, BRIDGE_Z1]] : [[BRIDGE_Z0, BRIDGE_Z1]];
     for (const [z0, z1] of runs) {
-      box(0.3, 1.1, z1 - z0, BRIDGE_X + side * (BRIDGE_HALF_W - 0.2), BRIDGE_Y + 0.55, (z0 + z1) / 2, 0x3a3f45, false);
+      { const a = Math.max(z0, BRIDGE_RAMP_A.z1), b = Math.min(z1, BRIDGE_RAMP_R.z0); if (b > a) box(0.3, 1.1, b - a, BRIDGE_X + side * (BRIDGE_HALF_W - 0.2), BRIDGE_Y + 0.55, (a + b) / 2, 0x3a3f45, false); }   // (the ramps have their own sloping railings)
       // Thin collider strip along each railing so you can't walk/drive off the edge into the water.
       colliders.push({ minX: BRIDGE_X + side * (BRIDGE_HALF_W - 0.1) - 0.2, maxX: BRIDGE_X + side * (BRIDGE_HALF_W - 0.1) + 0.2, minZ: z0, maxZ: z1 });
     }
