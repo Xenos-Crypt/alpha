@@ -2,6 +2,16 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-04 (evening) — Office staff sit on their chairs
+
+**Owner's live report (screenshot of office staff):** *"Why are they sitting like that rather than actually sitting?"*
+
+**Cause (`interiors.js` `L.worker`):** seated staff were placed with their own height sum (`seatY + 0.1 - 0.88`), not the chair's sit spot that the player and residents use (root = sit height − 0.98). And they were never animated as sitting: only their arms moved, so a realistic body played its standing clip. Measured in an office: four seated workers stood in `Idle_Loop` with their feet 0.23 m below the floor, sunk through the chair (or, in the sitting pose, a quarter of a metre above the seat).
+
+**Decision:** a seated worker takes the sit spot of the chair it is given (the same one marked `taken`) and sits at its height. A seat without a spot uses its top + 0.46 m. Each frame it is posed `sit` (interiors' `animatePerson` now passes a pose), and its task (`type`, `talk`) picks the sitting clip. Arm motions still play on top.
+
+**Tested:** `npm test` 73/73, no page errors. Office interior, before → after: clip `Idle_Loop` → `Sitting_Talking_Loop`; lowest point of the body −0.23 m → 0.52 m (the office chair's seat top); screenshots show them standing in the chairs before and seated at the desks after.
+
 ## 2026-12-04 (late afternoon) — Reloading inside a building carries on inside it
 
 **Owner's live report (screenshot of a roofless room floating in white):** at the Presidential Residence, a game update reloaded the page; afterwards the lift and everything except sitting were dead, the upper floors would not hold him, and he flew out of the room into the empty space around it.

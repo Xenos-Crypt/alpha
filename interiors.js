@@ -259,11 +259,15 @@ export function buildInteriors({ scene, colliders, camBlockers = [], sitSpots, m
     L.worker = (x, z, rot, { sit = true, seatY = 0.58, outfit = 0x3b4a5a, pants = 0x2a2f36, hair = [0x2b1d14, 0x5a3d26, 0x1a1a1a, 0xc9a24a, 0x8a3b1f][L.workers.length % 5], skin = [0xffdcc0, 0xd9a07a, 0x8d5a3b, 0xf0c8a0, 0x6b4430][(L.workers.length * 3) % 5], task = 'type' } = {}) => {
       if (!makePerson) return;
       const h = makePerson({ outfit, pants, hair, skin });
-      h.root.position.set(x0 + x, y0 + (sit ? seatY + 0.1 - 0.88 : 0.1), z0 + z); h.root.rotation.y = rot; h.root.visible = false; scene.add(h.root);
-      if (sit) for (const leg of [h.legL, h.legR]) leg.pivot.rotation.x = -Math.PI / 2;
       // the chair a member of staff sits in is theirs: nobody else (a resident shown at a desk, or you) sits
       // down in it too. Two people in one chair showed as one sitting on the other.
-      if (sit) for (const s of sitSpots) if (!s.taken && Math.hypot(s.x - (x0 + x), s.z - (z0 + z)) < 0.45 && Math.abs((s.seatY ?? 0) - y0) < 2) s.taken = 'staff';
+      let chair = null;
+      if (sit) for (const s of sitSpots) if (!s.taken && Math.hypot(s.x - (x0 + x), s.z - (z0 + z)) < 0.45 && Math.abs((s.seatY ?? 0) - y0) < 2) { s.taken = 'staff'; chair ||= s; }
+      // seated on the chair itself, the way you and the residents sit (root .98 m below the chair's sit height;
+      // a seat with no sit spot: its top is seatY, the sit height .46 m above it). Staff used their own sum,
+      // which put them a quarter of a metre above the seat, or sunk into it when standing still.
+      h.root.position.set(x0 + x, sit ? (chair ? chair.seatY : y0 + seatY + 0.46) - 0.98 : y0 + 0.1, z0 + z); h.root.rotation.y = rot; h.root.visible = false; scene.add(h.root);
+      if (sit) { for (const leg of [h.legL, h.legR]) leg.pivot.rotation.x = -Math.PI / 2; h.activity = task; }
       L.workers.push({ h, sit, task, phase: Math.random() * 6 });
     };
     L.F = F; L.spot = spot; L.seat = seat; L.B = B; L.Cyl = Cyl; L.x0 = x0; L.z0 = z0;
@@ -1099,6 +1103,7 @@ export function buildInteriors({ scene, colliders, camBlockers = [], sitSpots, m
       if (active.flash) { const beat = Math.floor(time * 2.2); active.flash.forEach((m, i) => { m.material.emissiveIntensity = ((i * 7 + beat) % 5) < 2 ? 2.2 : 0.25; }); }
       for (const w of active.workers) {   // typing, reading, chatting or just standing about
         const t = time * 1.0 + w.phase, { armL, armR } = w.h;
+        if (w.sit) animatePerson?.(w.h, false, dt, 'sit');   // (so a real body sits down too, not stands in the chair)
         if (w.task === 'type') { armL.pivot.rotation.x = -1.15 + Math.sin(t * 9) * 0.07; armR.pivot.rotation.x = -1.15 + Math.sin(t * 9 + 1.6) * 0.07; }
         else if (w.task === 'read') { armL.pivot.rotation.x = armR.pivot.rotation.x = -0.9; w.h.rig.rotation.x = 0.12 + Math.sin(t * 0.3) * 0.03; }
         else if (w.task === 'dance') { w.h.rig.position.y = Math.abs(Math.sin(t * 4.4)) * 0.14; armL.pivot.rotation.x = -2.6 + Math.sin(t * 4.4) * 0.5; armR.pivot.rotation.x = -2.6 - Math.sin(t * 4.4) * 0.5; w.h.root.rotation.y += dt * 0.6; }

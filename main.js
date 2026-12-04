@@ -7072,7 +7072,7 @@ function doChore(kind, o) {
   return chores?.open(kind, o);
 }
 const interiors = buildInteriors({ scene, colliders, camBlockers, sitSpots, makeTex, ramps: stairRamps,
-  makePerson: o => makeHumanoid(o), animatePerson: (h, moving, dt) => animateHumanoid(h, null, moving, false, true, dt),
+  makePerson: o => makeHumanoid(o), animatePerson: (h, moving, dt, pose) => animateHumanoid(h, pose || null, moving, false, true, dt),
   tvMaterial: new THREE.MeshBasicMaterial({ map: civicTvTexture }),
   hooks: {
     toast: m => toast(m),
