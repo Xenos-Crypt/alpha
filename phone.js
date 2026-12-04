@@ -483,25 +483,60 @@ body.cinema #phoneBtn{visibility:hidden}`;
     },
     // Report: something in the world is wrong (a glitch, something stuck, someone invisible...). It goes to the Lawgiver,
     // with where you are, like the residents' own petitions (world-watch.js); your reports and their status are listed.
+    // You can add up to 3 pictures to show it: take one of what's in front of you now (the view behind the phone), or
+    // pick one of the photos on your phone.
     report() {
       const p = ctx.where?.(), at = p ? `${Math.round(p.x)}, ${Math.round(p.z)}` : '?';
-      const body = frame('Report to the Lawgiver', `<p style="opacity:.75;margin-top:-6px">Something in the world isn't right? Say what you saw. It's sent with where you are now (<b>${at}</b>).</p>`);
+      const body = frame('Report to the Lawgiver', `<p style="opacity:.75;margin-top:-6px">Something in the world isn't right? Say what you saw, and add a picture to show it. It's sent with where you are now (<b>${at}</b>).</p>`);
       const kind = document.createElement('select');
       for (const [v, l] of [['glitch', 'Something looks or acts wrong'], ['stuck', 'Something or someone is stuck'], ['invisible', 'Someone or something is invisible'], ['traffic', 'Vehicles or traffic'], ['building', 'A building or road'], ['note', 'Something else']]) { const o = document.createElement('option'); o.value = v; o.textContent = l; kind.append(o); }
       const t = document.createElement('textarea'); t.rows = 5; t.maxLength = 500; t.placeholder = 'What happened? e.g. "Cars stop at the corner here as if something is in the way."';
       const msg = document.createElement('p'); msg.style.cssText = 'min-height:1.2em;margin:6px 0';
+      // the pictures going with this report
+      const pics = [], strip = document.createElement('div'); strip.className = 'reportPics'; strip.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin:6px 0';
+      const shrink = (src, done) => { const im = new Image(); im.onload = () => { const w = Math.min(640, im.naturalWidth), h = Math.round(w * im.naturalHeight / im.naturalWidth), c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(im, 0, 0, w, h); done(c.toDataURL('image/jpeg', 0.6)); }; im.onerror = () => done(null); im.src = src; };
+      function addPic(src) {
+        if (pics.length >= 3) { msg.textContent = 'Three pictures is the most. Remove one first.'; return; }
+        if (!src) { msg.textContent = 'Could not take the picture. Try again.'; return; }
+        shrink(src, small => { if (!small) { msg.textContent = 'Could not use that picture.'; return; } pics.push(small); showPics(); msg.textContent = `📷 Picture added (${pics.length} of 3).`; });
+      }
+      function showPics() {
+        strip.replaceChildren(...pics.map((src, i) => { const f = document.createElement('div'); f.style.cssText = 'position:relative;width:96px;height:64px;border-radius:8px;overflow:hidden;background:#000';
+          const im = document.createElement('img'); im.src = src; im.alt = `Picture ${i + 1}`; im.style.cssText = 'width:100%;height:100%;object-fit:cover';
+          const x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'; x.title = 'Remove this picture'; x.style.cssText = 'position:absolute;top:2px;right:2px;width:22px;height:22px;padding:0;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;cursor:pointer';
+          x.onclick = () => { pics.splice(i, 1); showPics(); msg.textContent = ''; };
+          f.append(im, x); return f; }));
+        snapBtn.disabled = fromBtn.disabled = pics.length >= 3;
+      }
+      const snapBtn = button('📷 Take a picture', () => addPic(ctx.snap?.()));
+      snapBtn.title = 'A picture of what is in front of you now (the view behind the phone)';
+      const chooser = document.createElement('div'); chooser.style.cssText = 'display:none;grid-template-columns:repeat(4,1fr);gap:4px;margin:6px 0;max-height:150px;overflow:auto';
+      const fromBtn = button('🖼️ From your photos', () => {
+        const ph = [...st().photos].reverse().slice(0, 24);
+        if (!ph.length) { msg.textContent = 'No photos on your phone yet. Take one here, or use the Camera.'; return; }
+        if (chooser.style.display === 'grid') { chooser.style.display = 'none'; return; }
+        chooser.replaceChildren(...ph.map(q => { const im = document.createElement('img'); im.src = q.src; im.alt = 'Your photo'; im.style.cssText = 'width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px;cursor:pointer'; im.onclick = () => { chooser.style.display = 'none'; addPic(q.src); }; return im; }));
+        chooser.style.display = 'grid';
+      });
+      const picRow = document.createElement('div'); picRow.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap'; picRow.append(snapBtn, fromBtn);
       const send = button('Send to the Lawgiver', () => {
         const words = t.value.trim(); if (words.length < 4) { msg.textContent = 'Write a few words about what you saw first.'; return; }
-        const r = ctx.reportToLawgiver?.(words, kind.value); if (!r) { msg.textContent = 'Could not send it right now. Try again in a moment.'; return; }
-        t.value = ''; msg.textContent = `⚖️ Sent. The Lawgiver will see it (at ${r.x}, ${r.z}).`; ctx.toast?.('⚖️ Your report is on its way to the Lawgiver.'); list();
+        const r = ctx.reportToLawgiver?.(words, kind.value, pics.slice()); if (!r) { msg.textContent = 'Could not send it right now. Try again in a moment.'; return; }
+        const n = pics.length; t.value = ''; pics.length = 0; showPics(); chooser.style.display = 'none';
+        msg.textContent = `⚖️ Sent${n ? ` with ${n} picture${n > 1 ? 's' : ''}` : ''}. The Lawgiver will see it (at ${r.x}, ${r.z}).`; ctx.toast?.('⚖️ Your report is on its way to the Lawgiver.'); list();
+        for (const ms of [1500, 5000]) setTimeout(() => { if (mine.isConnected) list(); }, ms);   // (its pictures' thumbnails, and "Sent" once it's gone)
       }, 'g');
-      body.append(kind, t, send, msg);
+      body.append(kind, t, picRow, chooser, strip, send, msg);
       const mine = document.createElement('div'); body.append(mine);
       function list() {
         const rs = (ctx.myReports?.() || []).slice(0, 15); mine.innerHTML = rs.length ? '<h4 style="margin:10px 0 4px">Your reports</h4>' : '';
-        for (const r of rs) mine.append(row(`<b>${esc(r.title || 'Report')}</b> at ${r.x}, ${r.z}<br><span style="opacity:.75">${esc(r.words || '')}</span><br><small style="opacity:.6">${r.sent ? 'Sent' : 'Waiting to send'} · ${esc(r.status || '')}</small>`));
+        for (const r of rs) {
+          const el = row(`<b>${esc(r.title || 'Report')}</b> at ${r.x}, ${r.z}<br><span style="opacity:.75">${esc(r.words || '')}</span><br><small style="opacity:.6">${r.sent ? 'Sent' : 'Waiting to send'}${r.photos?.length && !r.photosKept ? ' (pictures waiting)' : ''} · ${esc(r.status || '')}</small>`);
+          if (r.thumbs?.length) { const th = document.createElement('div'); th.style.cssText = 'display:flex;gap:4px;margin-top:4px'; for (const src of r.thumbs) { const im = document.createElement('img'); im.src = src; im.alt = 'Picture sent with this report'; im.style.cssText = 'width:64px;height:42px;object-fit:cover;border-radius:5px'; th.append(im); } el.firstChild.append(th); }
+          mine.append(el);
+        }
       }
-      list();
+      showPics(); list();
     },
     notes() { const body = frame('Notes', ''); const t = document.createElement('textarea'); t.rows = 16; t.value = st().notes; t.oninput = () => { S.notes = t.value.slice(0, 5000); save(); }; body.append(t); },
     calc() {
