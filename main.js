@@ -3251,6 +3251,36 @@ function signboard(text, x, y, z, width = 10, colour = '#15364a') {
   signboard('RIVER BRIDGE — MERGE AHEAD', BRIDGE_X, BRIDGE_Y + 2.2, BRIDGE_Z0 - 3, 10);
 }
 const BRIDGE_CYCLE = 90, BRIDGE_RAISE_TIME = 4, BRIDGE_STAY_UP = 16, BRIDGE_MAX_ANGLE = Math.PI / 2.15;
+// The level crossing where the intercity line (z 155) crosses the road to the Riverside bridge (x 0), as at a real
+// one: a half-barrier on the left of each approach, twin red lights that flash while a train is near, and traffic
+// that stops at the stop line when the barriers are down (not just when the train is already across the road).
+const XING = { x: BRIDGE_X, z: 155, half: BRIDGE_HALF_W, warn: 60, stopS: 149, stopN: 161 };
+const xing = { down: false, arm: 0, arms: [], lamps: [] };
+{
+  const mkLamp = () => new THREE.MeshStandardMaterial({ color: 0x3a0a0a, emissive: 0xff1a1a, emissiveIntensity: 0 });
+  // south approach (traffic heading north, +z): barrier on the east side; north approach (heading south): west side
+  for (const [side, z, face] of [[1, XING.stopS - 0.6, 0], [-1, XING.stopN + 0.6, Math.PI]]) {
+    const px = XING.x + side * (XING.half + 0.9);
+    box(0.3, 1.2, 0.3, px, CURB + 0.6, z, 0xdcdcdc, false);   // barrier post
+    const pivot = new THREE.Group(); pivot.position.set(px, CURB + 1.05, z); scene.add(pivot);
+    const arm = box(XING.half + 0.4, 0.14, 0.14, 0, 0, 0, 0xffffff, false); scene.remove(arm); pivot.add(arm); arm.position.x = -side * (XING.half + 0.4) / 2;
+    for (let i = 0; i < 4; i++) { const band = box((XING.half + 0.4) / 8, 0.15, 0.15, 0, 0, 0, 0xd62828, false); scene.remove(band); pivot.add(band); band.position.x = -side * (i * 2 + 0.5) * (XING.half + 0.4) / 8; }
+    xing.arms.push({ pivot, side });
+    // the light post: a St Andrew's cross and two red lamps facing oncoming traffic
+    const lx = XING.x + side * (XING.half + 1.6);
+    box(0.16, 3.2, 0.16, lx, CURB + 1.6, z, 0x2b2f33, false);
+    for (const a of [Math.PI / 4, -Math.PI / 4]) { const bar = box(1.2, 0.14, 0.04, lx, CURB + 3, z + (face ? 0.1 : -0.1), 0xffffff, false); bar.rotation.z = a; }
+    for (const dx of [-0.32, 0.32]) { const m = mkLamp(); const l = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.1, 14), m); l.rotation.x = Math.PI / 2; l.position.set(lx + dx, CURB + 2.25, z + (face ? 0.12 : -0.12)); scene.add(l); xing.lamps.push({ m, dx }); }
+  }
+}
+function updateLevelCrossing(dt) {
+  const train = transport?.services?.find(s => s.name === 'Train');
+  xing.down = !!train && Math.abs(train.g.position.x - XING.x) < (train.length || 32) / 2 + XING.warn;   // (its platforms at x -100 and 78 are further off than that)
+  xing.arm += ((xing.down ? 1 : 0) - xing.arm) * Math.min(1, dt * 1.5);
+  for (const a of xing.arms) a.pivot.rotation.z = -a.side * (1 - xing.arm) * (Math.PI / 2 - 0.05);   // up = vertical, down = across the lane
+  const blink = Math.floor(performance.now() / 500) % 2;
+  for (const l of xing.lamps) l.m.emissiveIntensity = xing.down ? ((l.dx < 0) === !!blink ? 3 : 0) : 0;
+}
 function updateBridgeLift(dt) {
   bridgeLiftT += dt;
   if (bridgeLiftState === 'down' && (ships.concat(vehicles.filter(v=>v.kind==='boat').map(v=>({x:v.group.position.x,z:v.group.position.z,length:v.length}))).some(s=>shipNeedsBridge(s,BRIDGE_X,GAP0,GAP1))||navy?.vessels.some(v=>v.depth<5&&shipNeedsBridge({x:v.g.position.x,z:v.g.position.z,length:v.length},BRIDGE_X,GAP0,GAP1)))) { bridgeLiftState = 'raising'; bridgeLiftT = 0; toast('A ship is approaching — the bridge is raising!'); }
@@ -8101,6 +8131,8 @@ function roadTravelLimit(p,dir,distance,v){
   const dx=other.group.position.x-p.x,dz=other.group.position.z-p.z,ahead=dx*dir.x+dz*dir.z,lateral=Math.abs(dx*left.x+dz*left.z);
   if(ahead>0&&lateral<((v.width||2)+(other.width||2))/2+.2)allowed=Math.min(allowed,Math.max(0,ahead-(v.length+other.length)/2-1.5));
  }
+ // the level crossing at (0, 155): with the barriers down, traffic waits at its stop line
+ if(xing.down&&Math.abs(dir.z)>=.7&&Math.abs(p.x-XING.x)<XING.half){const line=dir.z>0?XING.stopS:XING.stopN,gap=(line-p.z)*Math.sign(dir.z);if(gap>-1)allowed=Math.min(allowed,Math.max(0,gap-v.length/2));}
  for(const rail of transport?.services||[]){
   const r=rail.g.position;if(Math.abs(r.y-p.y)>2||Math.abs(dir.z)<.7)continue;
   if(Math.abs(p.x-r.x)<(rail.length||18)/2+(v.width||2)/2+2){const gap=(r.z-p.z)*Math.sign(dir.z);if(gap>0)allowed=Math.min(allowed,Math.max(0,gap-1.6-v.length/2-1));}
@@ -9771,7 +9803,7 @@ function frame() {
     updateVehicles(dt);
     race?.update(dt);
     bg('parkLife', dt, updateParkLife);
-    updateBridgeLift(dt);
+    updateBridgeLift(dt); updateLevelCrossing(dt);
     if(inCar&&driving&&isRoadVehicle(driving))roadLaw.monitorDriving(driving,dt);
     bg('hunterGuilds', dt, d => hunterGuilds.update(d));
     frontier.update(dt,{sky,camera,inSpace:!!spaceCentre?.inSpace,underground:!!(metro?.underground||sewers?.underground||dungeon||inCivicInterior||navy?.rider?.depth>2)});
