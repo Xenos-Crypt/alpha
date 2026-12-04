@@ -2671,6 +2671,7 @@ function saveSolo() {
       driving:inCar&&driving?{kind:driving.kind,name:driving.name,ownedId:driving.ownedId,machineId:driving.machineId,heli:!!driving.heli&&!driving.spaceship&&!driving.ownedId,color:driving.heli?driving.color:undefined,index:vehicles.indexOf(driving),position:driving.group.position.toArray(),rotation:driving.group.rotation.toArray(),health:driving.health,speed:driving.speed,alt:driving.alt}:null,
       dungeon:dungeon?{gate:{name:dungeon.gate.name,level:dungeon.gate.level,rank:dungeon.gate.rank,stars:dungeon.gate.stars,theme:dungeon.gate.theme,tier:dungeon.gate.tier,finalBoss:dungeon.gate.finalBoss,persistent:dungeon.gate.persistent},wave:dungeon.wave,waves:dungeon.waves,cleared:dungeon.cleared,nextT:dungeon.nextT,entryLevel:dungeon.entryLevel,secretBonus:dungeon.secretBonus,returnPos:dungeon.returnPos.toArray(),mobs:dungeon.mobs.map(m=>({type:m.type,level:m.level,hp:m.hp,alive:m.alive,position:m.root.position.toArray(),boss:m===dungeon.boss}))}:null,
       pos: { x: player.position.x, y: player.position.y, z: player.position.z }, yaw,
+      indoors: inCivicInterior && civicReturnPos ? { name: currentVenueName, back: civicReturnPos.toArray() } : null,   // (which building, and the street outside it)
     }));
     return true;
   } catch {return false;}
@@ -2691,6 +2692,7 @@ function applySoloSave(save) {
     buildHotbar();
   }
   if (save.pos) player.position.set(save.pos.x, save.pos.y, save.pos.z);
+  if (!save.dungeon) resumeIndoors(save.indoors);
   if (typeof save.yaw === 'number') yaw = save.yaw;
   if(save.stats)Object.assign(stats,save.stats);if(Array.isArray(save.inventory))inventory=save.inventory;if(typeof save.hasBag==='boolean'){hasBag=save.hasBag;backpack.visible=hasBag;}
   if(Number.isFinite(save.dayTime))dayTime=save.dayTime;if(Number.isFinite(save.reconstructionDays))reconstructionDays=save.reconstructionDays;if(Number.isFinite(save.pitch))pitch=save.pitch;
@@ -7271,12 +7273,8 @@ async function enterCivicBuilding(b) {
   if (!interiors.layoutFor(b.type)) data = await fetched;
   else fetched.then(d => { if (d?.description && inCivicInterior && currentVenueName === b.name) toast(d.description); });
   setTimeout(() => {
-    inCivicInterior = true;
-    const layout = interiors.layoutFor(b.type);
-    currentVenueName = b.name;
-    if (layout) { const shell = b.storeys ? null : buildings.find(q => q.alive && Math.abs(q.x - b.x) < q.w / 2 + 2 && Math.abs(q.z - b.z) < q.d / 2 + 2);   // (how tall it is outside: its lift goes to every floor)
-      interiors.enter(layout, { storeys: b.storeys || (shell ? Math.round((shell.top - CURB) / 3) : 2) }); player.position.copy(layout.spawn); }
-    else { interiors.exit(); applyCivicTheme(b.type); player.position.set(CIVIC_OFFSET.x, 0, CIVIC_OFFSET.z + 8); }
+    const layout = goInside(b);
+    if (layout) player.position.copy(layout.spawn); else player.position.set(CIVIC_OFFSET.x, 0, CIVIC_OFFSET.z + 8);
     player.rotation.y = Math.PI;
     yaw = 0; vy = 0; pvel.set(0, 0, 0);
     $('fade').style.opacity = 0;
@@ -7286,6 +7284,29 @@ async function enterCivicBuilding(b) {
   }, 650);
 }
 let currentVenueName = null, cinemaTicket = null;
+// Being inside building b: its rooms (with their lifts, stairs, floors and counters) or the themed civic hall.
+function goInside(b) {
+  inCivicInterior = true; currentVenueName = b.name;
+  const layout = interiors.layoutFor(b.type);
+  if (layout) { const shell = b.storeys ? null : buildings.find(q => q.alive && Math.abs(q.x - b.x) < q.w / 2 + 2 && Math.abs(q.z - b.z) < q.d / 2 + 2);   // (how tall it is outside: its lift goes to every floor)
+    interiors.enter(layout, { storeys: b.storeys || (shell ? Math.round((shell.top - CURB) / 3) : 2) }); }
+  else { interiors.exit(); applyCivicTheme(b.type); }
+  return layout;
+}
+// Reloading (or a game update) inside a building carries on inside it, where you stood, with the way out to the
+// street you came in from. Only the position used to be saved: you came back in the room, but the game no longer
+// knew you were indoors, so the lift, the counters and the way out were all dead and only flying got you out.
+function resumeIndoors(saved) {
+  let b = saved?.name && civicBuildings.find(q => q.name === saved.name), back = Array.isArray(saved?.back) ? new THREE.Vector3(...saved.back) : null;
+  if (!saved) {   // a save from before this was kept: standing in a room, but which building's? one that has that room
+    const room = interiors.roomAt(player.position.x, player.position.z), hall = Math.abs(player.position.x - CIVIC_OFFSET.x) < 14 && Math.abs(player.position.z - CIVIC_OFFSET.z) < 11;
+    if (!room && !hall) return;
+    b = civicBuildings.find(q => q.door?.g && (room ? interiors.layoutFor(q.type) === room : !interiors.layoutFor(q.type)));
+    if (b) { const g = b.door.g.position, f = b.door.f; back = new THREE.Vector3(g.x + f.nx * 2.5, 0, g.z + f.nz * 2.5); }
+  }
+  if (!b || !back) { if (saved) { player.position.copy(back || player.position); } return; }
+  civicReturnPos = back; goInside(b);
+}
 const hotelBookings = new Map();   // hotel name -> room type booked
 function leaveCivicBuilding() {
   $('fade').style.opacity = 1;
