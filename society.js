@@ -442,7 +442,11 @@ export function createSociety(ctx) {
       chatT = 3 + Math.random() * 4;
       const pool = near.filter(e => free(e) && cit(e) && cit(e).traits.sociability > .35);
       for (const a of pool) {
-        const b = pool.find(b => b !== a && b.root.position.distanceTo(a.root.position) < 10);
+        // people stop to talk on the pavement, as in real life, never in the road: both of them off the
+        // carriageway and the spot they meet at too (two people on opposite sides of a street don't meet halfway)
+        const kerb = q => !ctx.isRoad?.(q.x, q.z);
+        if (!kerb(a.root.position)) continue;
+        const b = pool.find(b => b !== a && b.root.position.distanceTo(a.root.position) < 10 && kerb(b.root.position) && kerb(a.root.position.clone().lerp(b.root.position, .5)));
         if (b && near.filter(e => e.soc?.kind === 'chat').length < 6) { const meet = a.root.position.clone().lerp(b.root.position, .5); own(a, { kind: 'chat', with: b, meet, t: 9 + Math.random() * 6, line: 0 }); own(b, { kind: 'chat', with: a, meet, t: a.soc.t, line: 1.6 }); break; }
       }
     }
