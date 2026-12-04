@@ -1160,9 +1160,12 @@ lampSpots.forEach(placeLampInstance);
 // Any lamp spot registered after this point (bridge, regionalEnvironment) must
 // go through here instead of pushing lampSpots directly, so it actually gets
 // a pole/lantern/cap instance and can be broken like any other streetlight.
+// the National Museum's hall and portico (built further down, east of the Capitol): no street lamp on its steps
+const MUSEUM_LOT = { minX: 288.5, maxX: 311.5, minZ: 809, maxZ: 831.5 };
 function addLampSpot(x, y, z) {
   const onBridge=Math.abs(x-BRIDGE_X)<BRIDGE_HALF_W&&z>=BRIDGE_Z0&&z<=BRIDGE_Z1&&Math.abs(y-BRIDGE_Y)<.1;
   if(!onBridge){const safe=roadsidePosition(x,z,11);x=safe.x;z=safe.z;}
+  if (x > MUSEUM_LOT.minX && x < MUSEUM_LOT.maxX && z > MUSEUM_LOT.minZ && z < MUSEUM_LOT.maxZ) x = x < (MUSEUM_LOT.minX + MUSEUM_LOT.maxX) / 2 ? MUSEUM_LOT.minX - 0.8 : MUSEUM_LOT.maxX + 0.8;   // (moved to the side of the portico)
   const p = new THREE.Vector3(x,onBridge?y:z>=640&&z<=950?(x>=120?.4:.2):(y||CURB),z);
   const existing=lampSpots.find(q=>q.distanceTo(p)<.5);if(existing)return existing;
   const i = lampSpots.length;
@@ -3468,20 +3471,29 @@ for (let cx = -1; cx <= 0; cx++) for (let cz = 16; cz <= 17; cz++) addTrafficLig
 for (let cx = 5; cx <= 8; cx += 3) for (let cz = 18; cz <= 21; cz += 3) addTrafficLight(cx * 40 - 6.5, cz * 40 - 6.5, Math.PI * 0.75);
 
 // National Museum, just off the Capitol plaza — guarded relics on display.
+// It was a 5 m open-fronted shed on the lawn west of the Capitol, standing right over the Ashford Capital subway
+// stairs (251, 820): you saw straight into it from the street, and the stairs went down inside it. It is now a real
+// national museum on the lawn east of the Capitol: a 12 m stone hall with a columned portico facing the plaza,
+// closed walls, and one doorway, so its galleries are seen only from inside. The subway entrance keeps its plaza.
 {
-  const mx = CAPITAL_CX - 26, mz = CAPITAL_CZ + 20, mw = 22, md = 16, mh = 5;
-  const wallCol = 0xe6ddc4;
-  box(mw, 0.2, md, mx, 0.1, mz, 0xcdc3a0, false);
-  camBlockers.push(box(mw, mh, 0.4, mx, mh / 2, mz - md / 2, wallCol));   // back wall only — the +z side stays open as the entrance
-  camBlockers.push(box(0.4, mh, md, mx - mw / 2, mh / 2, mz, wallCol));
-  camBlockers.push(box(0.4, mh, md, mx + mw / 2, mh / 2, mz, wallCol));
-  const roof = box(mw + 1, 0.3, md + 1, mx, mh + 0.15, mz, 0xb0a580, false); camBlockers.push(roof);
-  planeBlocks.push({ minX: mx - mw / 2, maxX: mx + mw / 2, minZ: mz - md / 2, maxZ: mz + md / 2, top: mh + 0.3 });
-  colliders.push({ minX: mx - mw / 2, maxX: mx - mw / 2 + 0.4, minZ: mz - md / 2, maxZ: mz + md / 2 },
-    { minX: mx + mw / 2 - 0.4, maxX: mx + mw / 2, minZ: mz - md / 2, maxZ: mz + md / 2 },
-    { minX: mx - mw / 2, maxX: mx + mw / 2, minZ: mz - md / 2, maxZ: mz - md / 2 + 0.4 });
-  // leave the +z side open as the entrance — no back wall collider there
-  signboard('ASHFORD NATIONAL MUSEUM', mx, mh + 0.9, mz + md / 2 + 0.1, 14, '#2a2516');
+  const mx = CAPITAL_CX + 20, mz = CAPITAL_CZ + 22, mw = 22, md = 18, mh = 12, door = 4, doorH = 4.6;
+  const wallCol = 0xe6ddc4, stone = 0xf0ead9, z0 = mz - md / 2, z1 = mz + md / 2;
+  box(mw, 0.24, md, mx, 0.12, mz, 0xcdc3a0, false);   // (4 cm above the lawn block it stands on, so the floors don't flicker)
+  for (let i = lawnRects.length - 1; i >= 0; i--) { const r = lawnRects[i]; if (r.minX < mx + mw / 2 && r.maxX > mx - mw / 2 && r.minZ < z1 && r.maxZ > z0) lawnRects.splice(i, 1); }   // no grass growing through the gallery floor
+  const wall = (w, h, d, x, y, z) => { camBlockers.push(box(w, h, d, x, y, z, wallCol, false)); colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 }); };
+  wall(mw, mh, 0.4, mx, mh / 2, z1);                                   // back
+  wall(0.4, mh, md, mx - mw / 2, mh / 2, mz); wall(0.4, mh, md, mx + mw / 2, mh / 2, mz);   // sides
+  const seg = (mw - door) / 2;                                         // front, with one doorway facing the Capitol
+  for (const s of [-1, 1]) wall(seg, mh, 0.4, mx + s * (door / 2 + seg / 2), mh / 2, z0);
+  camBlockers.push(box(door, mh - doorH, 0.4, mx, doorH + (mh - doorH) / 2, z0, wallCol, false));   // over the doorway
+  const roof = box(mw + 1, 0.4, md + 1, mx, mh + 0.2, mz, 0xb0a580, false); camBlockers.push(roof);
+  planeBlocks.push({ minX: mx - mw / 2, maxX: mx + mw / 2, minZ: z0, maxZ: z1, top: mh + 0.4 });
+  lampSpots.forEach((p, i) => { if (p.x > MUSEUM_LOT.minX && p.x < MUSEUM_LOT.maxX && p.z > MUSEUM_LOT.minZ && p.z < MUSEUM_LOT.maxZ) { p.x = p.x < mx ? MUSEUM_LOT.minX - 0.8 : MUSEUM_LOT.maxX + 0.8; placeLampInstance(i, p); } });   // street lamps off its steps
+  // the portico: steps, six columns and an entablature across the front
+  box(mw, 0.3, 3.6, mx, 0.15, z0 - 1.8, stone, false);
+  for (let i = 0; i < 6; i++) { const cxp = mx - mw / 2 + 1.6 + i * (mw - 3.2) / 5; if (Math.abs(cxp - mx) < door / 2 + 0.3) continue; box(0.9, mh - 1.5, 0.9, cxp, (mh - 1.5) / 2 + 0.3, z0 - 2.6, stone, false); colliders.push({ minX: cxp - 0.45, maxX: cxp + 0.45, minZ: z0 - 3.05, maxZ: z0 - 2.15 }); }
+  box(mw + 0.6, 1.4, 3.8, mx, mh - 0.5, z0 - 1.8, stone, false);
+  signboard('ASHFORD NATIONAL MUSEUM', mx, mh - 0.5, z0 - 3.75, 14, '#2a2516');
   for (const [rx, rz] of [[-6, -3], [0, -3], [6, -3], [-6, 3], [6, 3]]) {
     const px = mx + rx, pz = mz + rz;
     box(1, 1, 1, px, 0.5, pz, 0x6d6456, false);
@@ -8906,7 +8918,7 @@ townPlaces?.destinations?.push({name:'Ashford Charging Station',x:19.5,z:9});   
 // The bridge/Riverside were hand-built directly in this file, not through places.js's
 // room() helper, so they never auto-registered on the travel map like everything else.
 townPlaces.destinations.push({ name: 'Riverside (across the bridge)', x: BRIDGE_X, z: RIVERSIDE_Z0 + 40 });
-townPlaces.destinations.push({ name: 'Ashford Capital', x: CAPITAL_CX, z: CAPITAL_Z0 + 10 });
+townPlaces.destinations.push({ name: 'Ashford Capital', x: CAPITAL_CX, z: CAPITAL_Z0 + 10 }); townPlaces.destinations.push({ name: 'Ashford National Museum', x: CAPITAL_CX + 20, z: CAPITAL_CZ + 7 });   // (in front of its portico)
 capitalServiceBuildings=buildCapitalServices({cityHall:()=>society?.openHall(),scene,box,makeTex,interactables,sitSpots,toast,buyFood,groceries:name=>kitchen?.openGroceries(name),makePerson:makeHumanoid,civicBuildings,destinations:townPlaces.destinations});
 blackMarket = buildBlackMarket({ openVehicleShop: (t, cats, place, o) => openVehicleShop(t, cats, place, o), openPropertyShop: kind => property?.openShop(kind), forgeLicence: id => { if (id === 'driving') { roadLaw.licence.held = true; roadLaw.licence.theory = true; roadLaw.licence.forged = true; roadLaw.licence.banned = false; } else licences.forge(id); }, hasLicence: id => id === 'driving' ? !!roadLaw?.licence.held : licences.has(id), scene, colliders, interactables, sitSpots, makePerson: makeHumanoid, animatePerson: (h, moving, dt) => animateHumanoid(h, null, moving, false, true, dt), makeTex, groundY, toast, raiseWanted, stats, destinations: townPlaces.destinations, openMenu: (name, items) => snackShop.open(name, 'black', items) });
 statSources.push(blackMarket);
