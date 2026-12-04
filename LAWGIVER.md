@@ -2,6 +2,25 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-04 (later) — Ashford School: a door that leads somewhere, and a hall you actually stand in
+
+**Owner's live report:** *"At coordinates -41,62 the school building Ashford: look at the doors, it's behind a wall, and inside is nothing."* Three causes, all on the way from the street into a civic building:
+- **Inside was nothing.** Buildings with no room layout of their own (police, hospitals, clinics, schools, fire stations: about 28 buildings) use the shared civic hall at (-5000, 0, 0). Its floor was made with `box()`, which also makes the box a wall collider, so the whole 26 × 20 m floor was a solid block. You arrived at z 8, the collision code found you inside the block and pushed you to its nearest edge, z 10.6, which is outside the hall's front wall. You stood behind a blank wall with sky behind you. The floor is no longer a collider (`main.js`, `buildCivicInterior`).
+- **The door was "behind a wall".** `doors.js` mounts each door on the outside of a solid wall. When the school's sliding glass opened, it showed the same orange wall. Every door now has a dim doorway panel just behind it (all 73 mesh doors), so open glass, a door swung open or a shutter rolled up reads as a way in.
+- **A lamp post stood in the doorway.** The grid lamp at (-51, 60) fell inside the school, and the "nothing on the street inside a building" pass pushed it to the nearest wall, (-47.3, 60), 0.5 m in front of the door. That pass runs before most doors exist. After `doors.adopt()`, any lamp or traffic light in front of a door now slides along the wall until it is clear.
+
+**Where:** Ashford School (-60, 60), door on the east face at (-48, 60); lamp moved to (-47.3, 57.5). The same lamp fix also cleared 12 other doorways: (-130.3, 60), (109.7, -140), (109.7, 20), Riverside police (-60, 688.3), Government Offices (300, 890.3), and the Capital service buildings (340/380, 730.3 / 770.3 / 850.3 / 888.3).
+
+**Tested:** `npm run build`, `npm test` 69/69, no page errors. Headless, before → after: civic-hall arrivals at the school, the St. Mary hospital wings, Ashford Fire Station and the Downtown police posts: z 10.6 (outside) → z 8 (inside, facing the reception counter and TV); lamps in front of a door: 13 → 0; traffic lights in front of a door: 0 → 0; lamps inside a building: 0 → 0; doors with a doorway: 0/73 → 73/73. Screenshots of the school door and the hall, before and after.
+
+**Problems noted for later:**
+- Ashford School's east wall (x -48) stands on the kerb line: the carriageway of the x -40 road comes almost to the door, with no pavement in front of it. The school footprint (x -72…-48) is 24 m wide in a block laid out for 2 × 11 m buildings.
+- The Christmas lights string across the road at z 60 starts inside the school wall (x -49.9, y 4.4): `seasons.js` uses the lamp spots from before they were pushed out.
+- The civic hall has no ceiling (you see the sky over 6 m walls), and a school, a hospital and a police station all share the same reception-and-TV room. A school deserves its own layout (classrooms) one day.
+- Still open from earlier runs: leisure-kit people standing in pairs (500, -1000), (550, -850); the prison's perimeter guards made two per corner; "ASHFORD PARK" and Capital service signs read backwards; no pedestrian gates at the level crossing.
+
+**Input this run:** no open issues; PR #163 (museum) open, touching other parts of `main.js`. Supabase `world_bugs` (fixed = false), `world_events`, `world_entities`: empty.
+
 ## 2026-12-04 — Live session with the owner, and a level crossing at the Riverside bridge road
 
 **This change:** the intercity line (z 155, x -220…100) crosses the road to the Riverside bridge (x 0) at grade, with nothing to warn traffic. It now has a level crossing as real ones are built:

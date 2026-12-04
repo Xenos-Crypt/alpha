@@ -6950,7 +6950,9 @@ const DEFAULT_CIVIC_THEME = { wall: 0xe8e4d8, floor: 0xcfc9ba, light: 0xfff4d6 }
 let civicFloor, civicWalls = [], civicLight;
 let civicTvCanvas,civicTvTexture,civicTvScreen,civicTvT=0;
 (function buildCivicInterior() {
-  civicFloor = box(26, 0.3, 20, CIVIC_OFFSET.x, 0.15, CIVIC_OFFSET.z, 0xcfc9ba);             // floor
+  // floor: walked on, not a wall (as a collider it filled the whole room, so whoever came in was pushed
+  // out through the front wall and stood outside, seeing only the back of a blank wall)
+  civicFloor = box(26, 0.3, 20, CIVIC_OFFSET.x, 0.15, CIVIC_OFFSET.z, 0xcfc9ba, false);
   civicFloor.material = new THREE.MeshStandardMaterial({ map: floorTexture(makeTex, 'tiles', 0xffffff, 26, 20), roughness: 0.4 });
   civicWalls.push(box(26, 6, 0.4, CIVIC_OFFSET.x, 3, CIVIC_OFFSET.z - 10, 0xe8e4d8));        // back wall
   civicWalls.push(box(26, 6, 0.4, CIVIC_OFFSET.x, 3, CIVIC_OFFSET.z + 10, 0xe8e4d8));        // front wall
@@ -9919,6 +9921,17 @@ let overlayCheckAt=0,overlayCovered=true;
 function coveredByOverlay(){const now=performance.now();if(now-overlayCheckAt<250)return overlayCovered;overlayCheckAt=now;overlayCovered=overlayScan();return overlayCovered;}
 function overlayScan(){for(const id of OVERLAY_IDS){const el=document.getElementById(id);if(el&&el.isConnected&&!el.hidden&&getComputedStyle(el).display!=='none'&&getComputedStyle(el).visibility!=='hidden')return true;}return false;}
 doors?.adopt();   // buildings registered after buildDoors (venues, Northhaven, regional police, university, ...) get their door too
+{ // Keep every doorway clear. Lamp posts and traffic lights found inside a building were pushed out to its nearest
+  // wall (see "Nothing that belongs on the street" above), before most doors existed, so some landed right in front
+  // of a door (Ashford School's lamp stood 0.5 m from its glass). Now that every door is placed, anything standing in
+  // front of one slides along the wall until it is clear of the doorway.
+  const clearOf = p => { for (const d of doors?.doors || []) { const f = d.f; if (!f || !d.g) continue;
+    const ox = p.x - d.g.position.x, oz = p.z - d.g.position.z, out = ox * f.nx + oz * f.nz, along = ox * f.nz - oz * f.nx, half = (d.W || 2.6) / 2 + 1.2;
+    if (out < -0.5 || out > 3 || Math.abs(along) >= half) continue;
+    const shift = (along < 0 ? -half : half) - along; p.x += f.nz * shift; p.z -= f.nx * shift; return true; } return false; };
+  lampSpots.forEach((p, i) => { if (clearOf(p)) placeLampInstance(i, p); });
+  for (const t of trafficLights) { const p = { x: t.root.position.x, z: t.root.position.z }; if (clearOf(p)) { t.root.position.x = t.x = p.x; t.root.position.z = t.z = p.z; } }
+}
 if (window.__aw) window.__aw.diagnostics = { buildings, civicBuildings, planeBlocks, doors, transport, intercityRail, reputation, society, peds };
 boot().catch(error=>window.gameLoading?.fail(error.message));
 frame();
