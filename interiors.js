@@ -1028,8 +1028,12 @@ export function buildInteriors({ scene, colliders, camBlockers = [], sitSpots, m
     floorAt(x, z, bodyY) {
       if (x > -4900 || bodyY == null) return null;
       for (const l of lifts) { const g = l.groundAt(x, z, bodyY); if (g != null) return g; }
-      for (const L of uppers) if (bodyY >= L.y0 - 1.2 && Math.abs(x - L.x0) <= W / 2 && Math.abs(z - L.z0) <= D / 2) { if (L.holes.some(h => x > L.x0 + h.x0 && x < L.x0 + h.x1 && z > L.z0 + h.z0 && z < L.z0 + h.z1)) return null; return L.y0; }
-      return null;
+      // the highest floor beneath you (not just the first one in the list: that was always the lowest upper floor, so on
+      // the second floor up or higher you fell straight through to it). Over an opening (a stairwell) you drop to the
+      // floor below that one.
+      let best = null;
+      for (const L of uppers) if (bodyY >= L.y0 - 1.2 && Math.abs(x - L.x0) <= W / 2 && Math.abs(z - L.z0) <= D / 2 && (best == null || L.y0 > best) && !L.holes.some(h => x > L.x0 + h.x0 && x < L.x0 + h.x1 && z > L.z0 + h.z0 && z < L.z0 + h.z1)) best = L.y0;
+      return best;
     },
     /** Which layout a building type uses. Unknown non-civic types count as homes. */
     layoutFor(type = '') {

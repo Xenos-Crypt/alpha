@@ -222,15 +222,19 @@ export function createAdminEdit(ctx) {
 
   // ---- operations (live, and played back on load) ---------------------------------------------------------------
   // op = { t:'del'|'move'|'copy', keys, cx, cz, q, dx, dz, id, recipes }
+  // every change is written into the thing's own world ID history (world-ids.js), so the ID always says what happened to it
+  const idOf = u => u.rec || u.objs?.[0];
+  const where = u => { const b = unitBox(u); return b ? `(${Math.round((b.min.x + b.max.x) / 2)}, ${Math.round((b.min.z + b.max.z) / 2)})` : ''; };
+  const note = (u, what, gone = null) => { try { ctx.idEdited?.(idOf(u), what, gone); } catch { } };
   function apply(op) {
     const out = [];
     op.left = [];
     for (const k of op.keys) {
       const u = units.get(k);
       if (!u) { op.left.push(k); continue; }
-      if (op.t === 'del') { remove(u); out.push(u); }
-      else if (op.t === 'move') { transform(u, op.cx, op.cz, op.q, op.dx, op.dz); out.push(u); }
-      else if (op.t === 'copy') { const n = cloneUnit(u, op.id + '|' + k); if (n) { transform(n, op.cx, op.cz, op.q, op.dx, op.dz); out.push(n); } }
+      if (op.t === 'del') { remove(u); out.push(u); note(u, 'removed by the admin', true); }
+      else if (op.t === 'move') { transform(u, op.cx, op.cz, op.q, op.dx, op.dz); out.push(u); note(u, `${op.dx || op.dz ? 'moved' : 'turned'} by the admin${op.q ? ` (turned ${ROT_Q(op.q) * 90}°)` : ''}, now at ${where(u)}`); }
+      else if (op.t === 'copy') { const n = cloneUnit(u, op.id + '|' + k); if (n) { transform(n, op.cx, op.cz, op.q, op.dx, op.dz); out.push(n); note(u, `copied by the admin to ${where(n)}`); } }
     }
     if (op.t === 'copy') for (const k of [...op.left]) {   // a vehicle copied from traffic that isn't here this time: build it again
       const r = op.recipes?.[k]; if (!r) continue;
@@ -248,10 +252,10 @@ export function createAdminEdit(ctx) {
     const keys = op.t === 'copy' ? op.keys.map(k => op.id + '|' + k) : op.keys, touched = keys.map(k => units.get(k)).filter(Boolean);
     for (const k of keys) {
       const u = units.get(k); if (!u) continue;
-      if (op.t === 'del') restore(u);
-      else if (op.t === 'move') transform(u, op.cx + op.dx, op.cz + op.dz, -op.q, -op.dx, -op.dz);
+      if (op.t === 'del') { restore(u); note(u, 'put back by the admin', false); }
+      else if (op.t === 'move') { transform(u, op.cx + op.dx, op.cz + op.dz, -op.q, -op.dx, -op.dz); note(u, `moved back by the admin, now at ${where(u)}`); }
       else if (op.t === 'copy') {   // a copy is taken out for good
-        remove(u); units.delete(k);
+        remove(u); units.delete(k); note(u, 'removed by the admin (an undone copy)', true);
         if (u.type === 'building') { const i = ctx.buildings().indexOf(u.rec); if (i >= 0) ctx.buildings().splice(i, 1); }
       }
     }
