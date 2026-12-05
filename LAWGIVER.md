@@ -2,6 +2,19 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-05 (morning) — Edit can Exchange: swap a thing for another, or change what it is made of
+
+**Owner's request:** Exchange with two parts: swap a thing for something else (e.g. a door for another thing), and change its material (e.g. wood for glass).
+
+**Decision (`admin-edit.js`):** a new right-click item, "Exchange… (swap it, or what it is made of)":
+- *Swap:* copy the thing you want first (Ctrl+C), select what should be replaced, Exchange → "Swap for what I copied". The copy is put where the selected thing stood and the selected thing is taken away, as one edit (one Ctrl+Z undoes it).
+- *Material:* Wood, Glass, Brick, Stone, Concrete, Steel, Marble, Plaster, or "As built". Signs and pictures keep their faces. Trees and people can't change material.
+- Both are saved and shared like every other edit (op `swap` with its copy, op `mat` by material name).
+
+**Tested:** `npm test` 77/77, no page errors. At the hospital bench (-186, -232.8): glass → the bench turns see-through (opacity 0.35), Ctrl+Z → wood again. Copy a wheelchair, Exchange the bench → the bench is gone and one wheelchair stands in its place; Ctrl+Z → the bench is back and the copy gone; redone and reloaded → still exactly one wheelchair there.
+
+**Not in this change:** a swapped-in copy of a moving thing (an animated door, a ride) is a still copy; it can be given a way of working with Working…. Picking one stretch of street is still to do (streets are one large piece).
+
 ## 2026-12-05 — A building owns its own pieces, not the ground it stands on
 
 **Owner's live report:** the walls in the Capital can't be used in Edit, nor the road.

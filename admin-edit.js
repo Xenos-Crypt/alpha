@@ -296,6 +296,12 @@ export function createAdminEdit(ctx) {
       else if (op.t === 'move') { transform(u, op.cx, op.cz, op.q, op.dx, op.dz); out.push(u); note(u, `${op.dx || op.dz ? 'moved' : 'turned'} by the admin${op.q ? ` (turned ${ROT_Q(op.q) * 90}°)` : ''}, now at ${where(u)}`); }
       else if (op.t === 'copy') { const n = cloneUnit(u, op.id + '|' + k); if (n) { transform(n, op.cx, op.cz, op.q, op.dx, op.dz); out.push(n); note(u, `copied by the admin to ${where(n)}`); } }
       else if (op.t === 'work') { const was = setWork(u, op.how, op); (op.prev ||= {})[k] ??= was; out.push(u); note(u, `made to work differently by the admin: ${workWords(u, op.how)}`); }
+      else if (op.t === 'mat') { (op.prev ||= {})[k] ??= matOf.get(u) || null; setMat(u, op.mat); out.push(u); note(u, op.mat ? `now made of ${MATS[op.mat]?.name.toLowerCase()} (changed by the admin)` : 'back to what it was built of (by the admin)'); }
+      else if (op.t === 'swap') { remove(u); out.push(u); note(u, 'exchanged by the admin for something else', true); }
+    }
+    if (op.t === 'swap') {   // the thing put in its place: a copy of what the admin copied
+      const c = op.copy; c.id = op.id + 'x'; const made = apply(c); op.left.push(...c.left.map(k => 'c:' + k));
+      ctx.changed(objsOf(out)); return (op.made = made);
     }
     if (op.t === 'copy') for (const k of [...op.left]) {   // a vehicle copied from traffic that isn't here this time: build it again
       const r = op.recipes?.[k]; if (!r) continue;
@@ -340,12 +346,36 @@ export function createAdminEdit(ctx) {
       if (op.t === 'del') { restore(u); note(u, 'put back by the admin', false); }
       else if (op.t === 'move') { transform(u, op.cx + op.dx, op.cz + op.dz, -op.q, -op.dx, -op.dz); note(u, `moved back by the admin, now at ${where(u)}`); }
       else if (op.t === 'work') { setWork(u, op.prev?.[k] || { move: 'none' }, op); note(u, 'put back to how it worked before, by the admin'); }
+      else if (op.t === 'mat') { setMat(u, op.prev?.[k] ?? null); note(u, 'material put back by the admin'); }
+      else if (op.t === 'swap') { restore(u); note(u, 'put back by the admin (an undone exchange)', false); }
       else if (op.t === 'copy') {   // a copy is taken out for good
         remove(u); units.delete(k); note(u, 'removed by the admin (an undone copy)', true);
         if (u.type === 'building') { const i = ctx.buildings().indexOf(u.rec); if (i >= 0) ctx.buildings().splice(i, 1); }
       }
     }
+    if (op.t === 'swap') undoOp({ ...op.copy, t: 'copy' });
     ctx.changed(objsOf(touched));
+  }
+  // ---- Exchange: what a thing is made of ----
+  // Materials by name (saved edits keep the name). Signs and pictures (flat panels with a picture on them) keep their face.
+  const MATS = {
+    wood: { name: 'Wood', color: 0x8a5a36, rough: 0.8 }, glass: { name: 'Glass', color: 0x9fd3ff, rough: 0.05, metal: 0.3, opacity: 0.35 },
+    brick: { name: 'Brick', color: 0x9c4a32, rough: 0.9 }, stone: { name: 'Stone', color: 0x8f8a80, rough: 0.95 },
+    concrete: { name: 'Concrete', color: 0xa9a9a4, rough: 0.9 }, steel: { name: 'Steel', color: 0x9aa3ab, rough: 0.3, metal: 0.8 },
+    marble: { name: 'Marble', color: 0xeeeae2, rough: 0.25 }, plaster: { name: 'Plaster (white)', color: 0xf2efe8, rough: 0.85 },
+  };
+  const matCache = new Map(), builtMat = new WeakMap(), matOf = new Map();
+  const matFor = name => { let m = matCache.get(name); if (!m) { const d = MATS[name]; m = new THREE.MeshStandardMaterial({ color: d.color, roughness: d.rough, metalness: d.metal || 0, transparent: !!d.opacity, opacity: d.opacity ?? 1, depthWrite: !d.opacity, side: d.opacity ? THREE.DoubleSide : THREE.FrontSide }); matCache.set(name, m); } return m; };
+  const canMat = u => u.type !== 'person' && u.type !== 'tree' && !u.gone;
+  function setMat(u, name) {
+    if (!canMat(u)) return;
+    for (const root of u.objs) root.traverse(m => {
+      if (!m.isMesh || m.isSkinnedMesh || m.isInstancedMesh) return;
+      if (m.geometry?.type === 'PlaneGeometry' && m.material?.map) return;   // a sign or a picture
+      if (!builtMat.has(m)) builtMat.set(m, m.material);
+      m.material = name && MATS[name] ? matFor(name) : builtMat.get(m);
+    });
+    if (name && MATS[name]) matOf.set(u, name); else matOf.delete(u);
   }
   // (a person you deleted is gone for this visit only: residents have lives, and a saved delete would take a different
   // person next time, since people are found again by their place in the list, not by where they are)
@@ -353,7 +383,7 @@ export function createAdminEdit(ctx) {
   // This device keeps a copy too, so the world still looks the same offline.
   const CACHE = 'worldEdits:cache';
   let author = false, pushT = 0;
-  const snapshot = () => ({ v: 1, seq: opSeq, ops: ops.map(({ left, made, ...o }) => ({ ...o, keys: o.keys.filter(k => !k.startsWith('p:')) })).filter(o => o.keys.length) });
+  const snapshot = () => ({ v: 1, seq: opSeq, ops: ops.map(({ left, made, ...o }) => ({ ...o, ...(o.copy ? { copy: (({ left, made, ...c }) => c)(o.copy) } : {}), keys: o.keys.filter(k => !k.startsWith('p:')) })).filter(o => o.keys.length) });
   function save() {
     const data = snapshot();
     try { const txt = JSON.stringify(data); if (uid) localStorage.setItem(STORE(uid), txt); localStorage.setItem(CACHE, txt); } catch { ctx.toast('⚠️ Edit: could not save this change on this device.'); }
@@ -386,7 +416,15 @@ export function createAdminEdit(ctx) {
   }
   function retry() {
     retryT += 4; scan();
-    for (const op of pending) { const keys = op.keys; op.keys = op.left; apply(op); op.keys = keys; }
+    for (const op of pending) {
+      if (op.t === 'swap') {   // (what is still missing: things to take away, and things to copy into their place)
+        const gone = op.left.filter(k => !k.startsWith('c:')), copy = op.left.filter(k => k.startsWith('c:')).map(k => k.slice(2));
+        op.left = []; for (const k of gone) { const u = units.get(k); if (u) remove(u); else op.left.push(k); }
+        if (copy.length) { const c = { ...op.copy, keys: copy }; apply(c); op.left.push(...c.left.map(k => 'c:' + k)); }
+        continue;
+      }
+      const keys = op.keys; op.keys = op.left; apply(op); op.keys = keys;
+    }
     pending = pending.filter(op => op.left.length);
     if (pending.length && retryT < 90) setTimeout(retry, 4000);
   }
@@ -497,6 +535,7 @@ export function createAdminEdit(ctx) {
     item('Duplicate', 'Ctrl+D', () => { doCopy(); startPlace('paste'); }, has && !people);
     item('Rotate 90°', 'R', () => rotateSel(), has);
     item('Working… (how it works)', '', () => showWorking(x, y), has && sel.some(u => canWork(u)));
+    item('Exchange… (swap it, or what it is made of)', '', () => showExchange(x, y), has && sel.some(u => canMat(u)));
     item('Delete', 'Del', doDelete, has, 'danger');
     item('Undo', 'Ctrl+Z', doUndo, ops.length > 0);
     item('Undo all my edits', '', () => { if (confirmAll()) undoAll(); }, ops.length > 0, 'danger');
@@ -545,6 +584,28 @@ export function createAdminEdit(ctx) {
       work.style.display = 'none'; ctx.toast(`⚙️ ${describe(list)}: ${workWords(list[0], how)}.`);
     };
   }
+  // ---- Exchange: swap the selected things for what you copied, or change what they are made of ----
+  function showExchange(x, y) {
+    const list = sel.filter(u => canMat(u)), cur = matOf.get(list[0]) || '';
+    const mine = clip?.units?.filter(u => !list.includes(u)) || [];
+    let h = `<div class="note">${describe(list)} selected.</div><h4>Swap it for another thing</h4>`;
+    h += mine.length ? `<div class="note">Puts what you copied (${describe(mine)}) where this stands, and takes this away. Turn it after with R if it faces the wrong way.</div><div class="btns" style="justify-content:flex-start"><button type="button" class="go" data-a="swap">Swap for what I copied</button></div>`
+      : '<div class="note">First copy the thing you want here: select it and press Ctrl+C. Then select this again and choose Exchange.</div>';
+    h += `<h4>Change what it is made of</h4><label>Material <select name="mat"><option value="">As built</option>${Object.entries(MATS).map(([k, d]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${d.name}</option>`).join('')}</select></label>`;
+    h += '<div class="btns"><button type="button" data-a="cancel">Cancel</button><button type="button" class="go" data-a="mat">Make it of this</button></div>';
+    work.innerHTML = h; work.style.display = 'block'; work.onchange = null;
+    work.style.left = Math.max(8, Math.min(x + 4, innerWidth - work.offsetWidth - 8)) + 'px'; work.style.top = Math.max(8, Math.min(y + 4, innerHeight - work.offsetHeight - 8)) + 'px';
+    work.onclick = e => {
+      const a = e.target.closest('button')?.dataset.a; if (!a) return; e.stopPropagation(); work.style.display = 'none';
+      if (a === 'mat') { const mat = work.querySelector('[name=mat]').value || null; commit({ t: 'mat', keys: list.map(u => u.key), mat }); ctx.toast(`🧱 ${describe(list)}: ${mat ? 'now ' + MATS[mat].name.toLowerCase() : 'back to what it was built of'}.`); }
+      else if (a === 'swap') {
+        const at = pivotOf(list), from = clip.pivot || pivotOf(mine);
+        const copy = { t: 'copy', keys: mine.map(u => u.key), cx: from.x, cz: from.z, q: 0, dx: +(at.x - from.x).toFixed(2), dz: +(at.z - from.z).toFixed(2) };
+        const made = commit({ t: 'swap', keys: list.map(u => u.key), copy });
+        select(made || []); ctx.toast(`🔁 Exchanged ${describe(list)} for ${describe(mine)}.`);
+      }
+    };
+  }
   // (asked on the page itself, not with a browser dialog, which would freeze the game)
   let armed = 0; const confirmAll = () => { if (Date.now() - armed < 4000) { armed = 0; return true; } armed = Date.now(); ctx.toast(`Undo all ${ops.length} changes? Choose "Undo all my edits" again within 4 seconds to confirm.`); setTimeout(() => showMenu(mouse.x, mouse.y), 0); return false; };
   function select(list) { sel = list.filter(u => !u.gone); outline(); setBar(sel.length ? `EDIT · ${describe(sel)} selected · right-click for the menu` : 'EDIT · hold right-click and drag to crop · B to leave'); }
@@ -562,7 +623,7 @@ export function createAdminEdit(ctx) {
   function doUndo() {
     const op = ops.pop(); if (!op) return ctx.toast('Nothing to undo.');
     undoOp(op); save(); select(sel.filter(u => !u.gone));
-    ctx.toast(`↩️ Undone: ${op.t === 'del' ? 'delete' : op.t === 'copy' ? 'paste' : 'move'}.`);
+    ctx.toast(`↩️ Undone: ${{ del: 'delete', copy: 'paste', move: 'move', work: 'working', mat: 'material', swap: 'exchange' }[op.t] || op.t}.`);
   }
   // ---- placing (Move, Paste, Duplicate): the things follow the mouse until you click ----------------------------
   const plane = new THREE.Plane(), hitP = new THREE.Vector3();
