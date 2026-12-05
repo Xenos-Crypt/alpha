@@ -14,7 +14,8 @@
 //     a person, and every other separate thing in the world (a bench, a bin, a wall, a kiosk...).
 //   - flat ground (roads, pavements, lawns, floors) only when the crop box covers all of it, so cropping a car
 //     doesn't take the road with it.
-//   - only what you can see: things hidden far behind the nearest walls in the box are left alone.
+//   - only what you framed: the thing that fills the box and what's around it, not things far behind it that show
+//     through (they're taken only if they fill a good part of the box themselves).
 //   - anything's invisible wall, its seats and the prompts on it move (or go) with it.
 //   - the big merged areas (whole estates drawn as one piece) and the ground itself are too big to pick up.
 //
@@ -384,12 +385,17 @@ export function createAdminEdit(ctx) {
   };
   function ndc(x, y) { const r = canvas.getBoundingClientRect(); return [((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1]; }
   const ray = new THREE.Raycaster();
+  const frustum = new THREE.Frustum(), cropCam = new THREE.PerspectiveCamera(), m4 = new THREE.Matrix4();
   function pickRect(x0, y0, x1, y1) {
     scan();
     const [ax, ay] = ndc(Math.min(x0, x1), Math.max(y0, y1)), [bx, by] = ndc(Math.max(x0, x1), Math.min(y0, y1));
     const inR = p => p.z < 1 && p.x >= ax && p.x <= bx && p.y >= ay && p.y <= by;
     camera.updateMatrixWorld(); const cam = camera.getWorldPosition(new THREE.Vector3());
-    const cands = [], occl = [];
+    // the part of the view inside the box (for what the box touches, even a long wall whose middle is off to one side)
+    const r = canvas.getBoundingClientRect();
+    cropCam.copy(camera); cropCam.setViewOffset(r.width, r.height, Math.min(x0, x1) - r.left, Math.min(y0, y1) - r.top, Math.max(2, Math.abs(x1 - x0)), Math.max(2, Math.abs(y1 - y0))); cropCam.updateProjectionMatrix();
+    frustum.setFromProjectionMatrix(m4.multiplyMatrices(cropCam.projectionMatrix, camera.matrixWorldInverse));
+    const cands = [], occl = [], touch = [];
     for (const u of units.values()) {
       if (u.gone || u.rec === ctx.driving() || u.type === 'person') continue;   // (people just passing through aren't part of what you crop: pick a person with a plain right-click)
       const b = unitBox(u); if (!b) continue;
@@ -397,23 +403,40 @@ export function createAdminEdit(ctx) {
       const c = b.getCenter(v3.clone()).project(camera);
       if (u.big) { if (c.z < 1 && Math.abs(c.x) < 2 && Math.abs(c.y) < 2) occl.push(...u.objs); continue; }
       if (u.container) continue;   // (its pieces are picked, not the group that holds them)
-      if (!inR(c)) continue;
+      const touches = frustum.intersectsBox(b);
+      if (!inR(c)) { if (touches && !u.flat && u.type !== 'tree') touch.push({ u, d, b }); continue; }
       if (u.flat) {   // ground only when the whole of it is in the box
         let all = true; for (const x of [b.min.x, b.max.x]) for (const z of [b.min.z, b.max.z]) if (!inR(v3.set(x, b.max.y, z).project(camera))) all = false;
         if (!all) { occl.push(...u.objs); continue; }
       }
-      cands.push({ u, d });
+      cands.push({ u, d, b });
     }
-    if (!cands.length) return [];
-    // what's visible in the box: rays across it; anything further back than the furthest thing they hit is hidden
-    const objs = [...cands.flatMap(c => c.u.type === 'tree' ? [] : c.u.objs), ...occl];
-    let far = 0, any = false;
-    for (let i = 0; i <= 6; i++) for (let k = 0; k <= 6; k++) {
-      ray.setFromCamera({ x: ax + (bx - ax) * i / 6, y: ay + (by - ay) * k / 6 }, camera);
-      const hit = ray.intersectObjects(objs, true).find(h => h.object.visible); if (hit) { any = true; far = Math.max(far, hit.distance); }
+    if (!cands.length && !touch.length) return [];
+    // What you framed, not everything behind it. Rays across the box find what it shows and how much of it each
+    // thing fills. When one thing fills most of the box, that's what you were cropping: it's taken with what's
+    // around it, and things far behind it that show past its edges are left (a crop round a low wall used to take
+    // every road marking, bench and building that showed over the top of it, hundreds of metres away, and Move
+    // carried the lot). When nothing fills most of it (a crop over a whole street), everything you can see in it is
+    // taken. Either way, things hidden behind the nearest walls are left alone.
+    const objs = [...cands, ...touch].flatMap(c => c.u.type === 'tree' ? [] : c.u.objs).concat(occl);
+    const N = 9, hits = new Map(), dists = []; let far = 0, any = false;
+    const ownerOf = o => { for (; o; o = o.parent) { const u = unitOf.get(o); if (u) return u; } return null; };
+    for (let i = 0; i < N; i++) for (let k = 0; k < N; k++) {
+      ray.setFromCamera({ x: ax + (bx - ax) * (i + 0.5) / N, y: ay + (by - ay) * (k + 0.5) / N }, camera);
+      const hit = ray.intersectObjects(objs, true).find(h => h.object.visible); if (!hit) continue;
+      any = true; far = Math.max(far, hit.distance); dists.push(hit.distance);
+      const u = ownerOf(hit.object); if (u) hits.set(u, (hits.get(u) || 0) + 1);
     }
     const limit = any ? far + 6 : Infinity;
-    return cands.filter(c => c.d <= limit || c.u.type === 'tree' && c.d <= limit + 10).map(c => c.u);
+    const seen = cands.filter(c => c.d <= limit || c.u.type === 'tree' && c.d <= limit + 10).concat(touch.filter(c => hits.get(c.u)));
+    let main = null; for (const c of seen) if ((hits.get(c.u) || 0) > (main ? hits.get(main.u) : 0)) main = c;
+    if (!main || hits.get(main.u) < N * N * 0.3) {
+      // (an area: what's at about the depth most of the box shows, not the odd thing far off showing through a gap)
+      dists.sort((a, b) => a - b); const med = dists[Math.floor(dists.length / 2)] ?? Infinity, back = Math.max(med * 2, med + 15);
+      return seen.filter(c => c.d <= back || (hits.get(c.u) || 0) >= N * N * 0.1).map(c => c.u);
+    }
+    let mainFar = 0; for (const x of [main.b.min.x, main.b.max.x]) for (const z of [main.b.min.z, main.b.max.z]) mainFar = Math.max(mainFar, Math.hypot(x - cam.x, z - cam.z));
+    return seen.filter(c => c.d <= mainFar + 6 || (hits.get(c.u) || 0) >= N * N * 0.1).map(c => c.u);
   }
   function pickPoint(x, y) {
     scan(); ray.setFromCamera(new THREE.Vector2(...ndc(x, y)), camera);
