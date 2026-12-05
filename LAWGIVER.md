@@ -2,6 +2,18 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-05 — A building owns its own pieces, not the ground it stands on
+
+**Owner's live report:** the walls in the Capital can't be used in Edit, nor the road.
+
+**Cause (`destructible-structures.js`):** buildings registered from plain boxes took every scene mesh whose *centre* lay inside their footprint. The Capital's ground plane (320 × 240 m) and base slab (336 × 256 m) are centred on (280, 800), where a 26 × 20 m building stands, so that building owned them. In Edit, any click in the Capital (on a street, between buildings) selected one "building" spanning the whole Capital. If that building were ever destroyed, the Capital's ground would have gone with it. Ten buildings did this, e.g. Riverside police (-60, 700) owned a 140 m strip, and the military barracks at (477, 108) owned the 80 × 75 m yard.
+
+**Decision:** a mesh belongs to a building only if it also fits the footprint, allowing 3.5 m for signs and canopies.
+
+**Tested:** `npm test` 77/77, no page errors. Auto-registered buildings: 119 before and after; meshes 1811 → 1767; buildings whose parts reach far beyond them 10 → 0. Edit in the Capital (in front of the Capital Clinic, 380, 712): a wall selects the Clinic (20 × 7 × 20) both before and after; a street click selected a 336 × 256 "building" before and nothing after.
+
+**Noted for later (owner's requests):** the town's streets are drawn as one 330 × 330 m piece (and the Capital's as long 320 × 16 strips), so Edit can't pick one stretch of street. An "Exchange" (change what a thing is made of) does not exist yet. Both await the owner's answer on what Exchange should do.
+
 ## 2026-12-04 (night) — The admin's edits are the whole world's
 
 **Owner's request:** *"Make sure when admin edits, it affects the whole game for everyone, just the way we merge a PR."*
