@@ -38,6 +38,7 @@ export function moveRect(r, cx, cz, q, dx, dz) {
   return r;
 }
 import { createWorking, MOVES, TRIGGERS, SPEEDS } from './admin-working.js';
+import { createImprovise, canShape, boxInfo, pieceMesh } from './admin-improvise.js';
 // a group that only holds a place's pieces: not a mesh, more than one piece, and left where it was made (at the
 // origin, unturned, unscaled), so each piece stands in the world exactly where its own position says
 export function holdsPieces(o) {
@@ -298,6 +299,7 @@ export function createAdminEdit(ctx) {
       else if (op.t === 'work') { const was = setWork(u, op.how, op); (op.prev ||= {})[k] ??= was; out.push(u); note(u, `made to work differently by the admin: ${workWords(u, op.how)}`); }
       else if (op.t === 'mat') { (op.prev ||= {})[k] ??= matOf.get(u) || null; setMat(u, op.mat); out.push(u); note(u, op.mat ? `now made of ${MATS[op.mat]?.name.toLowerCase()} (changed by the admin)` : 'back to what it was built of (by the admin)'); }
       else if (op.t === 'swap') { remove(u); out.push(u); note(u, 'exchanged by the admin for something else', true); }
+      else if (op.t === 'shape') out.push(...shapeUnit(u, op));
     }
     if (op.t === 'swap') {   // the thing put in its place: a copy of what the admin copied
       const c = op.copy; c.id = op.id + 'x'; const made = apply(c); op.left.push(...c.left.map(k => 'c:' + k));
@@ -348,6 +350,10 @@ export function createAdminEdit(ctx) {
       else if (op.t === 'work') { setWork(u, op.prev?.[k] || { move: 'none' }, op); note(u, 'put back to how it worked before, by the admin'); }
       else if (op.t === 'mat') { setMat(u, op.prev?.[k] ?? null); note(u, 'material put back by the admin'); }
       else if (op.t === 'swap') { restore(u); note(u, 'put back by the admin (an undone exchange)', false); }
+      else if (op.t === 'shape') {   // its pieces go, and it stands whole again
+        for (let i = 0; i < op.pieces.length; i++) { const n = units.get(op.id + '|' + i); if (!n) continue; remove(n); units.delete(n.key); ctx.changed(n.objs); n.objs.forEach(o => o.geometry?.dispose()); }
+        restore(u); note(u, 'put back whole by the admin (an undone Improvise)', false);
+      }
       else if (op.t === 'copy') {   // a copy is taken out for good
         remove(u); units.delete(k); note(u, 'removed by the admin (an undone copy)', true);
         if (u.type === 'building') { const i = ctx.buildings().indexOf(u.rec); if (i >= 0) ctx.buildings().splice(i, 1); }
@@ -355,6 +361,33 @@ export function createAdminEdit(ctx) {
     }
     if (op.t === 'swap') undoOp({ ...op.copy, t: 'copy' });
     ctx.changed(objsOf(touched));
+  }
+  // ---- Improvise: one wall (any box-shaped piece) cut, dissected, made longer, shorter, higher or thinner ----
+  // op = { t: 'shape', keys: [key], pieces: [{ a0, a1, h, t }] }: the thing is taken away and each piece stands in its
+  // place as a thing of its own (key op.id|i), with its own invisible wall if the thing had one
+  const canShapeU = u => !!u && u.type === 'thing' && !u.gone && u.objs?.length === 1 && canShape(u.objs[0]);
+  function shapeUnit(u, op) {
+    if (!canShapeU(u) || !op.pieces?.length) return [];
+    const orig = u.objs[0], info = boxInfo(orig), blocks = ctx.camBlockers().includes(orig);
+    remove(u);   // (its share of any long wall it stood along is cut off first, and goes with it)
+    const wall = u.colliders.find(c => c.minX != null), home = u.homes?.[0] || scene;
+    const made = op.pieces.map((p, i) => {
+      const m = pieceMesh(THREE, orig, info, p); home.add(m); m.updateMatrixWorld(true); owned.add(m);
+      const b = boxOf([m]), cols = [];
+      if (wall) { const c = copyRect(wall); delete c.circleX; delete c.circleZ; delete c.circleRadius; Object.assign(c, { minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: b.max.z }); cols.push(c); assigned.add(c); ctx.colliders().push(c); }
+      if (blocks) ctx.camBlockers().push(m);
+      const n = addUnit({ key: op.id + '|' + i, type: 'thing', objs: [m], colliders: cols, spots: [], bbox: b, flat: b.max.y - b.min.y < FLAT });
+      note(n, `made by the admin (Improvise): piece ${i + 1} of ${op.pieces.length}, ${+(p.a1 - p.a0).toFixed(2)} m long`);
+      return n;
+    });
+    note(u, `cut into ${made.length} piece${made.length > 1 ? 's' : ''} by the admin (Improvise)`, true);
+    ctx.colliderMoved(); ctx.changed([orig, ...made.flatMap(n => n.objs)]);
+    return made;
+  }
+  const improv = createImprovise({ THREE, toast: ctx.toast, idOf: o => ctx.worldIdOf?.(o) });
+  function showImprovise() {
+    const u = sel[0]; if (!canShapeU(u)) return ctx.toast('Improvise works on one solid piece shaped like a box: a wall, a railing, a beam, a slab.');
+    improv.open(u, { matName: MATS[matOf.get(u)]?.name, onApply: pieces => { const made = commit({ t: 'shape', keys: [u.key], pieces }); select(made || []); } });
   }
   // ---- Exchange: what a thing is made of ----
   // Materials by name (saved edits keep the name). Signs and pictures (flat panels with a picture on them) keep their face.
@@ -536,6 +569,7 @@ export function createAdminEdit(ctx) {
     item('Rotate 90°', 'R', () => rotateSel(), has);
     item('Working… (how it works)', '', () => showWorking(x, y), has && sel.some(u => canWork(u)));
     item('Exchange… (swap it, or what it is made of)', '', () => showExchange(x, y), has && sel.some(u => canMat(u)));
+    item('Improvise… (measure, cut, resize)', '', showImprovise, sel.length === 1 && canShapeU(sel[0]));
     item('Delete', 'Del', doDelete, has, 'danger');
     item('Undo', 'Ctrl+Z', doUndo, ops.length > 0);
     item('Undo all my edits', '', () => { if (confirmAll()) undoAll(); }, ops.length > 0, 'danger');
@@ -623,7 +657,7 @@ export function createAdminEdit(ctx) {
   function doUndo() {
     const op = ops.pop(); if (!op) return ctx.toast('Nothing to undo.');
     undoOp(op); save(); select(sel.filter(u => !u.gone));
-    ctx.toast(`↩️ Undone: ${{ del: 'delete', copy: 'paste', move: 'move', work: 'working', mat: 'material', swap: 'exchange' }[op.t] || op.t}.`);
+    ctx.toast(`↩️ Undone: ${{ del: 'delete', copy: 'paste', move: 'move', work: 'working', mat: 'material', swap: 'exchange', shape: 'improvise' }[op.t] || op.t}.`);
   }
   // ---- placing (Move, Paste, Duplicate): the things follow the mouse until you click ----------------------------
   const plane = new THREE.Plane(), hitP = new THREE.Vector3();
@@ -709,6 +743,7 @@ export function createAdminEdit(ctx) {
   // because cancelling a pointerdown would stop the browser sending the mousedown the crop box needs)
   for (const ev of ['click', 'dblclick', 'contextmenu', 'pointerdown', 'pointerup']) addEventListener(ev, e => { if (active && onCanvas(e) && !menu.contains(e.target) && !work.contains(e.target)) { if (!ev.startsWith('pointer')) e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   addEventListener('keydown', e => {
+    if (improv.isOpen) return;   // (Improvise has the keys while it's open)
     if (e.target?.closest?.('input, textarea, select, [contenteditable]')) return;
     if (e.code === 'KeyB' && !e.repeat && !e.ctrlKey && !e.metaKey && (active || ctx.canStart())) { e.preventDefault(); e.stopImmediatePropagation(); toggle(); return; }
     if (!active) return;
@@ -736,7 +771,7 @@ export function createAdminEdit(ctx) {
     if (on === active) return;
     active = on;
     if (on) { if (!uid) uid = ctx.userId(); author = true; scan(); ctx.freeMouse(true); const hint = document.getElementById('mouseHint'); if (hint) hint.style.display = 'none'; bar.style.display = 'block'; select([]); ctx.toast('✏️ Edit on: hold right-click and drag to crop what you want. B to leave.'); }
-    else { if (placing) endPlace(false); drag = null; crop.style.display = 'none'; hideMenu(); work.style.display = 'none'; sel = []; outline(); bar.style.display = 'none'; ctx.freeMouse(false); ctx.toast('✏️ Edit off.'); }
+    else { improv.close(); if (placing) endPlace(false); drag = null; crop.style.display = 'none'; hideMenu(); work.style.display = 'none'; sel = []; outline(); bar.style.display = 'none'; ctx.freeMouse(false); ctx.toast('✏️ Edit off.'); }
   }
   return { toggle, load, update: dt => working.update(dt), get active() { return active; }, get changes() { return ops.length; } };
 }
