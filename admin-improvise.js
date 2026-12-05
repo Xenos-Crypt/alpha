@@ -62,10 +62,32 @@ export const sameAs = (pieces, info) => pieces.length === 1 && Math.abs(pieces[0
 
 // ---- pieces as meshes: copies of the original, cut to size, standing where that part of it stood ----------------
 // (the height changes from the bottom up; the thickness stays centred)
-export function pieceMesh(THREE, orig, info, P) {
+// (a picture on it, such as a building's windows, keeps its size: a cut piece shows its own part of it, not all of it
+// squeezed in; onMaterial is told about each new material, so the windows still light up at night)
+export function pieceMesh(THREE, orig, info, P, onMaterial) {
   const m = orig.clone(false); m.children.length = 0;
   const along = P.a1 - P.a0, dims = info.axis === 'x' ? [along, P.h, P.t] : [P.t, P.h, along];
   m.geometry = new THREE.BoxGeometry(...dims); m.scale.set(1, 1, 1);
+  const fx = along / info.L, fy = P.h / info.H;
+  if (Math.abs(fx - 1) > 1e-6 || Math.abs(fy - 1) > 1e-6 || Math.abs(P.a0) > 1e-6) {
+    // each face of a box runs its picture its own way (faces +x, -x, +y, -y, +z, -z): +1 along the length, -1 against
+    // it, 0 across it; and whether its picture stands up (v along the height)
+    const U = info.axis === 'x' ? [0, 0, 1, 1, 1, -1] : [-1, 1, 0, 0, 0, 0], V = [1, 1, 0, 0, 1, 1];
+    const made = new Map(), fix = (mat, f) => {
+      if (!mat || !(mat.map || mat.emissiveMap)) return mat;
+      const key = mat.uuid + ':' + U[f] + V[f]; if (made.has(key)) return made.get(key);
+      const c = mat.clone();
+      for (const k of ['map', 'emissiveMap']) if (mat[k]) {
+        const t = mat[k].clone(), r = mat[k].repeat.x;
+        if (U[f]) { t.repeat.x = r * fx; t.offset.x = mat[k].offset.x + r * (U[f] > 0 ? P.a0 / info.L : (info.L - P.a1) / info.L); }
+        if (V[f]) t.repeat.y = mat[k].repeat.y * fy;
+        t.needsUpdate = true; c[k] = t;
+      }
+      made.set(key, c); onMaterial?.(c); return c;
+    };
+    const src = Array.isArray(orig.material) ? orig.material : Array(6).fill(orig.material);
+    if (src.some(m => m?.map || m?.emissiveMap)) m.material = src.map((mat, f) => fix(mat, f));
+  }
   const off = (P.a0 + P.a1) / 2 - info.L / 2, local = new THREE.Vector3(info.axis === 'x' ? off : 0, (P.h - info.H) / 2, info.axis === 'z' ? off : 0);
   m.position.copy(orig.position).add(local.applyQuaternion(orig.quaternion));
   m.userData = { ...orig.userData, improvised: true };

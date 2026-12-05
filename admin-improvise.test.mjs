@@ -45,3 +45,15 @@ test('a piece stands where that part of the wall stood, even when the wall is tu
   const q = pieceMesh(THREE, m, info, { a0: 0, a1: 10, h: 1, t: 0.3 }), c = new THREE.Box3().setFromObject(q);
   assert.ok(Math.abs(c.min.y) < 1e-6 && Math.abs(c.max.y - 1) < 1e-6);
 });
+test("a cut piece of a facade shows its own part of the picture, the right way round on both faces", () => {
+  const tex = new THREE.Texture(); tex.repeat.set(2, 3);
+  const mat = new THREE.MeshStandardMaterial({ map: tex });
+  const m = new THREE.Mesh(new THREE.BoxGeometry(8, 9, 0.3), mat), info = boxInfo(m);
+  const p = pieceMesh(THREE, m, info, { a0: 2, a1: 4, h: 4.5, t: 0.3 });
+  const front = p.material[4].map, back = p.material[5].map, end = p.material[0].map;
+  assert.equal(front.repeat.x, 0.5); assert.equal(front.offset.x, 0.5);       // +z face: 2–4 m of 8, from the start
+  assert.equal(back.offset.x, 1);                                              // -z face runs the other way: from the far end
+  assert.equal(front.repeat.y, 1.5);                                           // half the height: half the windows up
+  assert.equal(end.repeat.x, 2);                                               // the ends (across the thickness) unchanged
+  assert.equal(mat.map.repeat.x, 2);                                           // the original is untouched
+});
