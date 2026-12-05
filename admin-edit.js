@@ -76,6 +76,9 @@ export function createAdminEdit(ctx) {
       for (const m of b.meshes) owned.add(m);
       const u = addUnit({ key: `b:${Math.round(b.x)},${Math.round(b.z)},${Math.round(b.w)}x${Math.round(b.d)}`, type: 'building', rec: b, objs: b.meshes.slice(), colliders: [b.collider, ...(b.extraColliders || [])].filter(Boolean), blocks: (b.blocks || []).slice(), spots: [] });
       u.colliders.forEach(c => assigned.add(c)); u.bbox = boxOf(u.objs); if (!u.bbox) units.delete(u.key);
+      // its inside (a walk-in building: walls, door, stairs, floors) goes, moves and comes back with it
+      u.walkIn = ctx.walkIns?.()?.list.find(W => Math.abs(W.x - b.x) < 0.01 && Math.abs(W.z - b.z) < 0.01) || null;
+      if (u.walkIn) { for (const c of u.walkIn.colliders) assigned.add(c); if (u.walkIn.doorSpot) assigned.add(u.walkIn.doorSpot); }
     }
     for (const t of ctx.forest().trees) if (!unitOf.has(t) && !t.gone) {
       const u = addUnit({ key: `t:${roundK(t.x)},${roundK(t.z)}`, type: 'tree', rec: t, objs: [], colliders: t.collider ? [t.collider] : [], spots: [] });
@@ -160,7 +163,7 @@ export function createAdminEdit(ctx) {
     o.updateMatrix(); o.updateMatrixWorld(true);
   }
   // turn a unit q quarter-turns about (cx, cz), then shift it by (dx, dz): its model, its walls, its seats
-  function transform(u, cx, cz, q, dx, dz) { working.hold(u); transform0(u, cx, cz, q, dx, dz); working.resume(u); }
+  function transform(u, cx, cz, q, dx, dz) { detachWalls(u); working.hold(u); transform0(u, cx, cz, q, dx, dz); working.resume(u); }
   function transform0(u, cx, cz, q, dx, dz) {
     if (u.type === 'tree') {
       const t = u.rec, [x, z] = rotXZ(t.x, t.z, cx, cz, q); t.x = x + dx; t.z = z + dz; t.r += ROT_Q(q) * Math.PI / 2;
@@ -169,14 +172,46 @@ export function createAdminEdit(ctx) {
     for (const c of u.colliders) moveRect(c, cx, cz, q, dx, dz);
     for (const b of u.blocks || []) moveRect(b, cx, cz, q, dx, dz);
     for (const s of u.spots) { const p = spotPos(s), [x, z] = rotXZ(p.x, p.z, cx, cz, q); p.x = x + dx; p.z = z + dz; if (s.yaw != null) s.yaw -= ROT_Q(q) * Math.PI / 2; }
-    if (u.type === 'building') { const b = u.rec, [x, z] = rotXZ(b.x, b.z, cx, cz, q); b.x = x + dx; b.z = z + dz; if (ROT_Q(q) % 2) [b.w, b.d] = [b.d, b.w]; }
+    if (u.type === 'building') {
+      const b = u.rec, [x, z] = rotXZ(b.x, b.z, cx, cz, q); b.x = x + dx; b.z = z + dz; if (ROT_Q(q) % 2) [b.w, b.d] = [b.d, b.w];
+      const o = walkInOut(u); if (o) { const [wx, wz] = rotXZ(o.x, o.z, cx, cz, q), [nx, nz] = rotXZ(o.nx, o.nz, 0, 0, q); o.x = wx + dx; o.z = wz + dz; o.nx = nx; o.nz = nz; if (ROT_Q(q) % 2) [o.w, o.d] = [o.d, o.w]; walkInIn(u, o); }
+    }
     if (u.bbox && u.type !== 'tree' && !u.moving) { const r = { minX: u.bbox.min.x, maxX: u.bbox.max.x, minZ: u.bbox.min.z, maxZ: u.bbox.max.z }; moveRect(r, cx, cz, q, dx, dz); u.bbox.min.x = r.minX; u.bbox.max.x = r.maxX; u.bbox.min.z = r.minZ; u.bbox.max.z = r.maxZ; }
     if (u.type === 'tree') u.bbox.translate(v3.set(u.rec.x - (u.bbox.min.x + u.bbox.max.x) / 2, 0, u.rec.z - (u.bbox.min.z + u.bbox.max.z) / 2));
     ctx.colliderMoved();
   }
+  // a walk-in building's inside is built from these (walkin.js add()); it's taken away and built again where it goes
+  const WALKIN_KEYS = ['b', 'x', 'z', 'w', 'd', 'floors', 'base', 'top', 'nx', 'nz', 'type', 'name', 'wallMat'];
+  const walkInOpts = W => Object.fromEntries(WALKIN_KEYS.map(k => [k, W[k]]));
+  function walkInOut(u) { if (!u.walkIn) return null; const o = walkInOpts(u.walkIn); ctx.walkIns().remove(u.walkIn); u.walkIn = null; return o; }
+  function walkInIn(u, o) { if (!o || u.walkIn) return; const W = ctx.walkIns().add(o); u.walkIn = W; for (const c of W.colliders) assigned.add(c); if (W.doorSpot) assigned.add(W.doorSpot); }
   function removeFrom(arr, set) { for (let i = arr.length - 1; i >= 0; i--) if (set.has(arr[i])) arr.splice(i, 1); }
+  // A long invisible wall that runs along several pieces (the bridge's railing wall runs its whole length, past the
+  // separate railing pieces you can see) belongs to none of them. Before one of those pieces is deleted or moved,
+  // the wall is cut where the piece stands: the part along the piece becomes the piece's own (so it goes, or moves,
+  // with it) and the rest stays. Without this, deleting the railing left an invisible wall you couldn't walk through.
+  function detachWalls(u) {
+    if (u.wallsCut || u.type === 'tree' || u.type === 'person' || u.moving) return; u.wallsCut = true;
+    const b = unitBox(u); if (!b) return;
+    const all = ctx.colliders(), add = [], drop = new Set();
+    for (const c of all) {
+      if (assigned.has(c) || c.circleRadius != null || c.minX == null) continue;
+      if (c.maxX <= b.min.x || c.minX >= b.max.x || c.maxZ <= b.min.z || c.minZ >= b.max.z) continue;   // (not where it stands)
+      const alongX = c.maxX - c.minX >= c.maxZ - c.minZ, thin = alongX ? c.maxZ - c.minZ : c.maxX - c.minX;
+      if (thin > 1.2) continue;   // (only a wall-like strip; anything wider is ground or a building's own)
+      const [lo, hi, a0, a1] = alongX ? ['minX', 'maxX', b.min.x, b.max.x] : ['minZ', 'maxZ', b.min.z, b.max.z];
+      const mid = copyRect(c); mid[lo] = Math.max(c[lo], a0); mid[hi] = Math.min(c[hi], a1);
+      if (mid[hi] - mid[lo] < 0.05) continue;
+      drop.add(c); u.colliders.push(mid); assigned.add(mid); add.push(mid);
+      if (c[lo] < a0 - 0.05) { const r = copyRect(c); r[hi] = a0; add.push(r); }
+      if (c[hi] > a1 + 0.05) { const r = copyRect(c); r[lo] = a1; add.push(r); }
+      (u.cuts ||= []).push(c);
+    }
+    if (!drop.size) return;
+    removeFrom(all, drop); all.push(...add); ctx.colliderMoved();
+  }
   function remove(u) {
-    if (u.gone) return; u.gone = true; working.hold(u);
+    if (u.gone) return; detachWalls(u); u.gone = true; working.hold(u);
     const cols = new Set(u.colliders); removeFrom(ctx.colliders(), cols);
     if (u.blocks?.length) removeFrom(ctx.planeBlocks(), new Set(u.blocks));
     if (u.spots.length) { const s = new Set(u.spots); removeFrom(ctx.interactables(), s); removeFrom(ctx.sitSpots(), s); }
@@ -185,7 +220,7 @@ export function createAdminEdit(ctx) {
     else {
       u.camB = u.objs.filter(o => ctx.camBlockers().includes(o)); if (u.camB.length) removeFrom(ctx.camBlockers(), new Set(u.camB));
       u.homes = u.objs.map(o => o.parent); for (const o of u.objs) o.removeFromParent();   // (remembered: a piece of a place goes back into its place)
-      if (u.type === 'building') { u.rec.alive = false; u.rec.adminRemoved = true; }
+      if (u.type === 'building') { u.rec.alive = false; u.rec.adminRemoved = true; u.walkInWas = walkInOut(u); }
       if (u.type === 'vehicle') { const i = ctx.vehicles().indexOf(u.rec); if (i >= 0) ctx.vehicles().splice(i, 1); u.rec.disabled = true; }
     }
   }
@@ -200,7 +235,7 @@ export function createAdminEdit(ctx) {
     else {
       u.objs.forEach((o, i) => (u.homes?.[i] || scene).add(o));
       if (u.camB?.length) ctx.camBlockers().push(...u.camB);
-      if (u.type === 'building') { u.rec.alive = true; u.rec.adminRemoved = false; }
+      if (u.type === 'building') { u.rec.alive = true; u.rec.adminRemoved = false; walkInIn(u, u.walkInWas); u.walkInWas = null; }
       if (u.type === 'vehicle') { ctx.vehicles().push(u.rec); u.rec.disabled = false; }
     }
   }

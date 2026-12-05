@@ -28,9 +28,13 @@ export function createSolidProps(THREE) {
   // build() does it all at once; buildInSlices() spreads the work over many frames (a few ms each) so play never
   // freezes while it runs.
   function build(scene, opts = {}) { const job = prepare(scene, opts); job.step(Infinity); return job.finish(); }
+  // (while a slow build is still running, changes made with refresh() go into the old list, which the build then
+  // replaces: so they're remembered and made again once it's done. Otherwise something deleted with Edit in the
+  // first moments after loading came back as an invisible wall when the build finished.)
+  let building = null;
   function buildInSlices(scene, opts = {}, sliceMs = 4) {
-    const job = prepare(scene, opts);
-    return new Promise(resolve => { const tick = () => { if (job.step(sliceMs)) resolve(job.finish()); else setTimeout(tick, 0); }; tick(); });
+    const job = prepare(scene, opts), again = building = [];
+    return new Promise(resolve => { const tick = () => { if (job.step(sliceMs)) { const n = job.finish(); if (building === again) building = null; for (const [roots, sc, o] of again) refresh(roots, sc, o); resolve(n); } else setTimeout(tick, 0); }; tick(); });
   }
   function prepare(scene, opts) {
     // (opts.only: just these objects, added straight into the live grid; see refresh() below)
@@ -128,6 +132,7 @@ export function createSolidProps(THREE) {
   // some things were deleted, moved or copied (the admin's Edit power): forget what they were, and make what's there now
   // solid at once (deleted things leave nothing behind; moved and copied things are solid where they are now)
   function refresh(roots, scene, opts = {}) {
+    building?.push([roots.slice(), scene, opts]);
     const mine = new Set(); for (const r of roots) r.traverse(m => mine.add(m));
     for (let i = list.length - 1; i >= 0; i--) { const o = list[i]; if (mine.has(o.mesh)) { remove(o); list.splice(i, 1); } }
     const attached = roots.filter(r => { let p = r; while (p.parent) p = p.parent; return p === scene && r.visible; });
