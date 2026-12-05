@@ -300,6 +300,7 @@ export function createAdminEdit(ctx) {
       else if (op.t === 'mat') { (op.prev ||= {})[k] ??= matOf.get(u) || null; setMat(u, op.mat); out.push(u); note(u, op.mat ? `now made of ${MATS[op.mat]?.name.toLowerCase()} (changed by the admin)` : 'back to what it was built of (by the admin)'); }
       else if (op.t === 'swap') { remove(u); out.push(u); note(u, 'exchanged by the admin for something else', true); }
       else if (op.t === 'shape') out.push(...shapeUnit(u, op));
+      else if (op.t === 'dissect') out.push(...dissectBuilding(u, op));
     }
     if (op.t === 'swap') {   // the thing put in its place: a copy of what the admin copied
       const c = op.copy; c.id = op.id + 'x'; const made = apply(c); op.left.push(...c.left.map(k => 'c:' + k));
@@ -350,6 +351,7 @@ export function createAdminEdit(ctx) {
       else if (op.t === 'work') { setWork(u, op.prev?.[k] || { move: 'none' }, op); note(u, 'put back to how it worked before, by the admin'); }
       else if (op.t === 'mat') { setMat(u, op.prev?.[k] ?? null); note(u, 'material put back by the admin'); }
       else if (op.t === 'swap') { restore(u); note(u, 'put back by the admin (an undone exchange)', false); }
+      else if (op.t === 'dissect') { undissect(u, op); note(u, 'put back together by the admin (an undone dissect)'); }
       else if (op.t === 'shape') {   // its pieces go, and it stands whole again
         for (let i = 0; i < op.pieces.length; i++) { const n = units.get(op.id + '|' + i); if (!n) continue; remove(n); units.delete(n.key); ctx.changed(n.objs); n.objs.forEach(o => o.geometry?.dispose()); }
         restore(u); note(u, 'put back whole by the admin (an undone Improvise)', false);
@@ -372,7 +374,7 @@ export function createAdminEdit(ctx) {
     remove(u);   // (its share of any long wall it stood along is cut off first, and goes with it)
     const wall = u.colliders.find(c => c.minX != null), home = u.homes?.[0] || scene;
     const made = op.pieces.map((p, i) => {
-      const m = pieceMesh(THREE, orig, info, p); home.add(m); m.updateMatrixWorld(true); owned.add(m);
+      const m = pieceMesh(THREE, orig, info, p, mat => ctx.glow?.(mat)); home.add(m); m.updateMatrixWorld(true); owned.add(m);
       const b = boxOf([m]), cols = [];
       if (wall) { const c = copyRect(wall); delete c.circleX; delete c.circleZ; delete c.circleRadius; Object.assign(c, { minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: b.max.z }); cols.push(c); assigned.add(c); ctx.colliders().push(c); }
       if (blocks) ctx.camBlockers().push(m);
@@ -384,9 +386,98 @@ export function createAdminEdit(ctx) {
     ctx.colliderMoved(); ctx.changed([orig, ...made.flatMap(n => n.objs)]);
     return made;
   }
+  // A building can't be cut like a wall: it's many parts. Improvise dissects it into them instead, each a thing of its
+  // own to select, move, delete or improvise: its block of upper floors becomes four outer walls, a roof and a floor
+  // slab (the window details go with the wall they're on); the cornice, the units on the roof, the awning, the camera
+  // and the fire-escape steps are each a piece; and the ground-floor walls of a walk-in building take their invisible
+  // walls with them (so deleting one really opens it up). The inside, the door and the lift keep working.
+  // op = { t: 'dissect', keys: [building key] }: its parts are keyed op.id|i, always in the same order.
+  const canDissect = u => !!u && u.type === 'building' && !u.gone && !u.container && u.objs?.length > 0;
+  const isTower = o => o.isMesh && o.geometry?.type === 'BoxGeometry' && Array.isArray(o.material) && o.material.length === 6;
+  function towerParts(m) {
+    const p = m.geometry.parameters, W = p.width * m.scale.x, H = p.height * m.scale.y, D = p.depth * m.scale.z, T = Math.min(0.3, W / 4, D / 4);
+    const [side, , top, bottom, front] = m.material;
+    const mk = (name, w, h, d, lx, ly, lz, mats) => {
+      const s = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats); s.name = name; s.castShadow = s.receiveShadow = true;
+      s.position.set(lx, ly, lz).applyQuaternion(m.quaternion).add(m.position); s.quaternion.copy(m.quaternion); s.userData = { ...m.userData, buildingPart: true };
+      s.updateMatrix(); s.updateMatrixWorld(true); return s;
+    };
+    return [
+      mk('outer wall', W, H, T, 0, 0, D / 2 - T / 2, [top, top, top, top, front, front]),
+      mk('outer wall', W, H, T, 0, 0, -D / 2 + T / 2, [top, top, top, top, front, front]),
+      mk('outer wall', T, H, D - 2 * T, W / 2 - T / 2, 0, 0, [side, side, top, top, top, top]),
+      mk('outer wall', T, H, D - 2 * T, -W / 2 + T / 2, 0, 0, [side, side, top, top, top, top]),
+      mk('roof', W - 2 * T, T, D - 2 * T, 0, H / 2 - T / 2, 0, top),
+      mk('floor slab', W - 2 * T, T, D - 2 * T, 0, -H / 2 + T / 2, 0, bottom),
+    ];
+  }
+  const inside = (c, b, tol) => c.minX != null && c.minX >= b.min.x - tol && c.maxX <= b.max.x + tol && c.minZ >= b.min.z - tol && c.maxZ <= b.max.z + tol;
+  function dissectBuilding(u, op) {
+    if (!canDissect(u)) return [];
+    const b = u.rec, cams = ctx.camBlockers(), D = u.dissect = { objs: u.objs.slice(), meshes: b.meshes, towers: [], made: [], newCols: [], dropped: [], handed: [] };
+    const objs = [], base = unitBox(u)?.min.y ?? 0;
+    for (const o of D.objs) {
+      if (!isTower(o)) { objs.push(o); continue; }
+      const home = o.parent || scene, parts = towerParts(o); parts.forEach(s => { home.add(s); owned.add(s); });   // (owned: the part is its own unit below, not found again as a loose thing)
+      const kids = [...o.children]; for (const c of kids) { c.updateMatrixWorld(true); const w = c.getWorldPosition(new THREE.Vector3()); let best = parts[0], bd = Infinity; for (const s of parts) { const d = s.getWorldPosition(new THREE.Vector3()).distanceToSquared(w); if (d < bd) { bd = d; best = s; } } best.attach(c); }
+      o.removeFromParent(); const ci = cams.indexOf(o); if (ci >= 0) cams.splice(ci, 1, ...parts.slice(0, 4));
+      D.towers.push({ o, home, parts, kids }); objs.push(...parts);
+    }
+    // its invisible walls: a solid block's footprint becomes the four walls it now is; anything else goes with the part it's in
+    const cols = ctx.colliders(), handOut = [];
+    for (const c of u.colliders) {
+      const t = D.towers.find(t => { const g = t.o.geometry.parameters, p = t.o.position; return Math.abs(c.minX - (p.x - g.width / 2)) < 0.05 && Math.abs(c.maxX - (p.x + g.width / 2)) < 0.05 && Math.abs(c.minZ - (p.z - g.depth / 2)) < 0.05 && Math.abs(c.maxZ - (p.z + g.depth / 2)) < 0.05; });
+      if (t && t.o.position.y - t.o.geometry.parameters.height / 2 < base + 1.5) {
+        const i = cols.indexOf(c); if (i >= 0) cols.splice(i, 1); D.dropped.push(c);
+        for (const s of t.parts.slice(0, 4)) { const bx = boxOf([s]), n = { minX: bx.min.x, maxX: bx.max.x, minZ: bx.min.z, maxZ: bx.max.z }; cols.push(n); assigned.add(n); D.newCols.push(n); handOut.push([s, n]); }
+      } else handOut.push([null, c]);
+    }
+    const made = objs.map((o, i) => { const bx = boxOf([o]); return addUnit({ key: op.id + '|' + i, type: 'thing', objs: [o], colliders: [], spots: [], bbox: bx, flat: bx ? bx.max.y - bx.min.y < FLAT : false, part: true }); });
+    for (const [s, c] of handOut) { const n = s ? made.find(x => x.objs[0] === s) : made.filter(x => x.bbox && inside(c, x.bbox, 0.3)).sort((a, z) => a.bbox.getSize(v3).x * a.bbox.getSize(v3).z - z.bbox.getSize(v3).x * z.bbox.getSize(v3).z)[0]; if (n) n.colliders.push(c); }
+    // a walk-in building's ground-floor walls were already things of their own: now their invisible walls go with them
+    for (const c of u.walkIn?.colliders || []) {
+      let best = null, ba = Infinity;
+      for (const t of units.values()) { if (t.type !== 'thing' || t.gone || t.big || t.container || t.objs.length !== 1 || !t.bbox || !inside(c, t.bbox, 0.06)) continue; const a = (t.bbox.max.x - t.bbox.min.x) * (t.bbox.max.z - t.bbox.min.z); if (a < ba) { ba = a; best = t; } }
+      if (best && !best.colliders.includes(c)) { best.colliders.push(c); D.handed.push([best, c]); }
+    }
+    b.meshes = objs; u.container = true; D.made = made;
+    for (const n of made) note(n, `a part of a building, dissected by the admin (Improvise): ${n.objs[0].name || 'a piece'}`);
+    note(u, `dissected into ${made.length} parts by the admin (Improvise)`);
+    ctx.colliderMoved(); ctx.changed([...D.towers.map(t => t.o), ...objs]);
+    return made;
+  }
+  function undissect(u, op) {
+    const D = u.dissect; if (!D) return;
+    const cols = ctx.colliders(), cams = ctx.camBlockers();
+    for (const n of D.made) { if (n.gone) restore(n); units.delete(n.key); }
+    for (const t of D.towers) {
+      for (const c of t.kids) t.o.attach(c);
+      for (const s of t.parts) { s.removeFromParent(); const i = cams.indexOf(s); if (i >= 0) cams.splice(i, 1); s.geometry.dispose(); }
+      t.home.add(t.o); cams.push(t.o);
+    }
+    for (const c of D.newCols) { const i = cols.indexOf(c); if (i >= 0) cols.splice(i, 1); }
+    cols.push(...D.dropped);
+    for (const [t, c] of D.handed) { const i = t.colliders.indexOf(c); if (i >= 0) t.colliders.splice(i, 1); if (t.gone && !cols.includes(c)) cols.push(c); }
+    u.rec.meshes = D.meshes; u.container = false; u.dissect = null;
+    ctx.colliderMoved(); ctx.changed([...D.towers.map(t => t.o), ...D.objs]);
+  }
+  function showDissect(x, y) {
+    const u = sel[0]; if (!canDissect(u)) return;
+    const towers = u.objs.filter(isTower).length, other = u.objs.length - towers;
+    work.innerHTML = `<h4>Improvise: ${u.walkIn?.name || u.rec?.name || 'this building'}</h4><div class="note">A building can't be cut like a wall: it's many parts. Dissect it, and each part becomes a thing of its own that you can select, move, delete, copy or Improvise (cut, resize).</div>
+      <h4>It comes apart into</h4><div class="note">${towers ? `${towers * 4} outer walls, ${towers} roof${towers > 1 ? 's' : ''} and ${towers} floor slab${towers > 1 ? 's' : ''} (the block of upper floors)` : ''}${other ? `${towers ? ', and ' : ''}${other} other part${other > 1 ? 's' : ''} (cornice, roof units, awning, camera, fire-escape steps…)` : ''}${u.walkIn ? '. Its ground-floor walls take their invisible walls with them. The inside, the door and the lift keep working.' : '.'}</div>
+      <div class="btns"><button type="button" data-a="cancel">Cancel</button><button type="button" class="go" data-a="dissect">🔪 Dissect it</button></div>`;
+    work.style.display = 'block'; work.onchange = null;
+    work.style.left = Math.max(8, Math.min(x + 4, innerWidth - work.offsetWidth - 8)) + 'px'; work.style.top = Math.max(8, Math.min(y + 4, innerHeight - work.offsetHeight - 8)) + 'px';
+    work.onclick = e => {
+      const a = e.target.closest('button')?.dataset.a; if (!a) return; e.stopPropagation(); work.style.display = 'none';
+      if (a === 'dissect') { const made = commit({ t: 'dissect', keys: [u.key] }); select(made || []); ctx.toast(`🔪 Dissected into ${made?.length || 0} parts. Right-click a wall and choose Improvise to cut or resize it.`); }
+    };
+  }
   const improv = createImprovise({ THREE, toast: ctx.toast, idOf: o => ctx.worldIdOf?.(o) });
   function showImprovise() {
-    const u = sel[0]; if (!canShapeU(u)) return ctx.toast('Improvise works on one solid piece shaped like a box: a wall, a railing, a beam, a slab.');
+    const u = sel[0]; if (canDissect(u)) return showDissect(mouse.x, mouse.y);
+    if (!canShapeU(u)) return ctx.toast('Improvise works on one solid piece shaped like a box: a wall, a railing, a beam, a slab.');
     improv.open(u, { matName: MATS[matOf.get(u)]?.name, onApply: pieces => { const made = commit({ t: 'shape', keys: [u.key], pieces }); select(made || []); } });
   }
   // ---- Exchange: what a thing is made of ----
@@ -569,7 +660,7 @@ export function createAdminEdit(ctx) {
     item('Rotate 90°', 'R', () => rotateSel(), has);
     item('Working… (how it works)', '', () => showWorking(x, y), has && sel.some(u => canWork(u)));
     item('Exchange… (swap it, or what it is made of)', '', () => showExchange(x, y), has && sel.some(u => canMat(u)));
-    item('Improvise… (measure, cut, resize)', '', showImprovise, sel.length === 1 && canShapeU(sel[0]));
+    item(sel.length === 1 && canDissect(sel[0]) ? 'Improvise… (dissect into its parts)' : 'Improvise… (measure, cut, resize)', '', showImprovise, sel.length === 1 && (canShapeU(sel[0]) || canDissect(sel[0])));
     item('Delete', 'Del', doDelete, has, 'danger');
     item('Undo', 'Ctrl+Z', doUndo, ops.length > 0);
     item('Undo all my edits', '', () => { if (confirmAll()) undoAll(); }, ops.length > 0, 'danger');
@@ -657,7 +748,7 @@ export function createAdminEdit(ctx) {
   function doUndo() {
     const op = ops.pop(); if (!op) return ctx.toast('Nothing to undo.');
     undoOp(op); save(); select(sel.filter(u => !u.gone));
-    ctx.toast(`↩️ Undone: ${{ del: 'delete', copy: 'paste', move: 'move', work: 'working', mat: 'material', swap: 'exchange', shape: 'improvise' }[op.t] || op.t}.`);
+    ctx.toast(`↩️ Undone: ${{ del: 'delete', copy: 'paste', move: 'move', work: 'working', mat: 'material', swap: 'exchange', shape: 'improvise', dissect: 'dissect' }[op.t] || op.t}.`);
   }
   // ---- placing (Move, Paste, Duplicate): the things follow the mouse until you click ----------------------------
   const plane = new THREE.Plane(), hitP = new THREE.Vector3();

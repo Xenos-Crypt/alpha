@@ -9393,7 +9393,7 @@ adminEdit=createAdminEdit({THREE,scene,camera,canvas:renderer.domElement,toast,
   // the world's edits on the server (world-edits.sql): everyone reads them, only the admin can change them
   shared:{fetch:async()=>{const r=await Promise.race([supabase.from('world_edits').select('data').eq('id','world').maybeSingle(),new Promise(res=>setTimeout(()=>res(null),8000))]);if(!r||r.error)return undefined;return r.data?.data||null;},
     push:async data=>{const r=await supabase.rpc('world_edits_save',{p_data:data});if(r.error)throw r.error;}},makeVehicle:(k,c,st)=>makeVehicle(k,c,st),changed:objs=>adminWorldChanged(objs),idEdited:(o,what,gone)=>worldIds?.edited(o,what,gone),
-  roomDoors:()=>roomDoors,entranceDoors:()=>doors,walkIns:()=>walkIns,worldIdOf:o=>worldIds?.idOf(o),
+  roomDoors:()=>roomDoors,entranceDoors:()=>doors,walkIns:()=>walkIns,worldIdOf:o=>worldIds?.idOf(o),glow:m=>glowMats.push(m),
   near:(x,y,z,r)=>{const p=inCar&&driving?driving.group.position:player.position;if(Math.abs(p.y-y)<3.5&&Math.hypot(p.x-x,p.z-z)<r)return true;for(const v of vehicles)if(!v.disabled&&Math.abs(v.speed||0)>0.3&&Math.abs(v.group.position.y-y)<3.5&&Math.hypot(v.group.position.x-x,v.group.position.z-z)<r)return true;return false;}});
 adminToolsSetUp();
 system=createSystem({systemVoice,mood:(m,s)=>systemOrb?.feel(m,s),onOpen:()=>{systemOrb?.talk(3.5);},userId:()=>soloUserId||'guest',
