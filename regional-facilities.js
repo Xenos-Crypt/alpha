@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 export function buildRegionalFacilities(ctx){
  const stations=[],guards=[];
- function building(name,x,z,w=26,d=22,h=9,type='police'){ctx.prepareSite?.(x,z,w,d);
+ // 20 x 18 m, like the Capital's service buildings: it stands inside its block, clear of the pavement. (At 26 x 22 it
+ // covered the block's corners, where the pavement walkers turn, so residents walked into its walls all day.)
+ function building(name,x,z,w=20,d=18,h=9,type='police'){ctx.prepareSite?.(x,z,w,d);
   ctx.box(w,.3,d,x,.15,z,0xa9b0ad,false);ctx.box(w,.3,d,x,h,z,0x495b6b,false);
   for(const side of [-1,1]){ctx.box(.3,h,d,x+side*w/2,h/2,z,0xc2c9c9,true);ctx.box(w/2-2,h,.3,x+side*(w/4+1),h/2,z-d/2,0xc2c9c9,true);}
   ctx.box(w,h,.3,x,h/2,z+d/2,0xc2c9c9,true);ctx.sign(name,x,h+1,z-d/2-.2,w);
@@ -11,7 +13,7 @@ export function buildRegionalFacilities(ctx){
   return b;
  }
  for(const [name,x,z]of [['Riverside',-60,700],['Capital',380,900],['Poison Land',620,300]]){
-  const b=building(name+' POLICE STATION',x,z);stations.push(b);ctx.interactables.push({pos:new THREE.Vector3(x,.3,z-9),r:3,label:'Visit '+name+' police reception',action:()=>ctx.reception()});ctx.addPolice(x+6,z-16);
+  const b=building(name+' POLICE STATION',x,z);stations.push(b);ctx.interactables.push({pos:new THREE.Vector3(x,.3,b.minZ+2),r:3,label:'Visit '+name+' police reception',action:()=>ctx.reception()});ctx.addPolice(x+6,z-16);
  }
  // (the Presidential Residence was a box here, entered as an office; it's its own place now: presidential-residence.js)
  return {stations,residence:null,groundAt(){return null;},update(dt){for(const g of guards)ctx.animatePerson(g,false,dt);}};

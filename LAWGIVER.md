@@ -2,6 +2,24 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-05 (later) — The Riverside and Capital police stations step back off the pavement
+
+**Residents' reports (world_bugs):** `petition:person-stuck:-2,28` (34 sightings, at -49, 712), `petition:person-stuck:-3,28` (27, at -71, 712), `petition:people-piled:-2,28` (5, at -49, 690): "Someone kept walking into a wall, going nowhere."
+
+**Cause (`regional-facilities.js`):** pavement walkers go round each block between its four corners, 11 m from the block's centre in Riverside and the Capital (`cornerPos` in main.js). The three regional police stations were 26 × 22 m, centred on their blocks, so the Riverside station (-60, 700) covered x -73…-47, z 689…711 and the Capital station (380, 900) x 367…393, z 889…911: every corner of both blocks lay inside a wall, and the walk along the front and back ran through the building. Walkers headed for a corner they could never reach. Every other building in these blocks (the Capital's service buildings, Riverside's civic row) is ≤ 20 m and leaves the pavement free.
+
+**Decision:** the stations are 20 × 18 m (as the Capital's service buildings), so a building stands inside its block and the pavement goes round it, as on any real street. The reception spot follows the front wall (2 m inside the door) instead of a fixed z - 9. Door, sign, windows, guards and the police car are unchanged. The Poison Land station (620, 300) uses the same builder and shrinks too; no walkers go there.
+
+**Tested:** `npm test` 77/77, no page errors. Pavement corners inside a wall (all walker districts): 14 → 6, the 8 removed being both stations'; pavement sides crossing a wall around the two stations: 8 → 0. 90 s watching walkers within 16 m of each station: samples pressed against a wall, Riverside 180/450 → 0/270, Capital 90/270 → 0/360. Entry: from the front, "Enter … POLICE STATION" and E takes you inside; from the back and both sides, no Enter and E does nothing (both stations). Top-down renders before/after: the pavement now runs round the station with people on it.
+
+**Rejected / deferred:** the 15 `building-on-road` petitions in Riverside and the Capital (e.g. `petition:building-on-road:1,28` at 26, 706): today's detector finds none of them (only two flaws in the whole world, below); they were most likely sent by an older cached game (the reporters' roads differ from today's), so they can be marked fixed. `car-in-building:5,5` (128, 125, `VEH-CAR-RUB.GLS-RES-1PAYHG`): not looked into this run, kept for later.
+
+**Problems noted for later:**
+- The Capitol (280, 800), 26 × 20 m, stands on the crossroads of the Capital's main avenue (strip z 791.5…808.5, x 119.5…440.5): four pavement corners (271/289, 791/809) are inside it and the avenue runs into its walls. A real capitol closes the vista at the end of an avenue or sits in its own square with the road going round it. Needs a proper redesign of that junction.
+- Town building at (-182, 201), 51 × 65 m, covers the town street at x -160 (z -178…178).
+- Pavement corners (129, 129) and (129, 151) in the town are inside a wall.
+- The regional police cars are parked at (x + 6, z - 16), out in the carriageway rather than at the kerb or in a bay.
+- Surface overlap at (-32, 1194) and (-74, 1194): concrete and black wood at the same height (`LND-SRF-GRY.CON-REQ-1BJ3V6` / `LND-SRF-BLK.WOD-REQ-16YFQC`).
 ## 2026-12-05 (morning) — Edit can Exchange: swap a thing for another, or change what it is made of
 
 **Owner's request:** Exchange with two parts: swap a thing for something else (e.g. a door for another thing), and change its material (e.g. wood for glass).
