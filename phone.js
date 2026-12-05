@@ -487,7 +487,7 @@ body.cinema #phoneBtn{visibility:hidden}`;
     // pick one of the photos on your phone.
     report() {
       const p = ctx.where?.(), at = p ? `${Math.round(p.x)}, ${Math.round(p.z)}` : '?';
-      const body = frame('Report to the Lawgiver', `<p style="opacity:.75;margin-top:-6px">Something in the world isn't right? Say what you saw, and add a picture to show it. It's sent with where you are now (<b>${at}</b>).</p>`);
+      const body = frame('Report to the Lawgiver', `<p style="opacity:.75;margin-top:-6px">Something in the world isn't right? Say what you saw, or add a picture to show it (or both). It's sent with where you are now (<b>${at}</b>).</p>`);
       const kind = document.createElement('select');
       for (const [v, l] of [['glitch', 'Something looks or acts wrong'], ['stuck', 'Something or someone is stuck'], ['invisible', 'Someone or something is invisible'], ['traffic', 'Vehicles or traffic'], ['building', 'A building or road'], ['note', 'Something else']]) { const o = document.createElement('option'); o.value = v; o.textContent = l; kind.append(o); }
       const t = document.createElement('textarea'); t.rows = 5; t.maxLength = 500; t.placeholder = 'What happened? e.g. "Cars stop at the corner here as if something is in the way."';
@@ -520,7 +520,10 @@ body.cinema #phoneBtn{visibility:hidden}`;
       });
       const picRow = document.createElement('div'); picRow.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap'; picRow.append(snapBtn, fromBtn);
       const send = button('Send to the Lawgiver', () => {
-        const words = t.value.trim(); if (words.length < 4) { msg.textContent = 'Write a few words about what you saw first.'; return; }
+        // (a picture says it on its own: words are needed only when there's no picture)
+        let words = t.value.trim();
+        if (!pics.length && words.length < 4) { msg.textContent = 'Write a few words about what you saw, or add a picture of it.'; return; }
+        if (!words) words = `(sent with ${pics.length} picture${pics.length > 1 ? 's' : ''} and no words)`;
         const r = ctx.reportToLawgiver?.(words, kind.value, pics.slice()); if (!r) { msg.textContent = 'Could not send it right now. Try again in a moment.'; return; }
         const n = pics.length; t.value = ''; pics.length = 0; showPics(); chooser.style.display = 'none';
         msg.textContent = `⚖️ Sent${n ? ` with ${n} picture${n > 1 ? 's' : ''}` : ''}. The Lawgiver will see it (at ${r.x}, ${r.z}).`; ctx.toast?.('⚖️ Your report is on its way to the Lawgiver.'); list();

@@ -268,6 +268,9 @@ alter table public.world_bugs enable row level security;
 create policy "World registry is readable" on public.world_entities for select using (true);
 create policy "World events are readable" on public.world_events for select using (true);
 create policy "World bugs are readable" on public.world_bugs for select using (true);
+-- (a policy alone doesn't let anyone read: the table must be granted too, or the Lawgiver, who reads with the public key,
+-- sees no reports at all. Everything except who reported it.)
+grant select (key, cat, ids, x, z, words, count, fixed, updated_at) on public.world_bugs to anon, authenticated;
 create policy "Players record entities" on public.world_entities for insert to authenticated with check (seen_by = auth.uid());
 create policy "Players update entities" on public.world_entities for update to authenticated using (true) with check (seen_by = auth.uid());
 create policy "Players record events" on public.world_events for insert to authenticated with check (seen_by = auth.uid());
@@ -310,6 +313,7 @@ create policy "Shared creations are readable" on public.creations for select usi
 -- JPEGs as data URLs, in world_bugs.photos. To look at one: select key, words, photos[1] from world_bugs where
 -- photos <> '{}'; then decode the part after "base64," to a .jpg.
 alter table public.world_bugs add column if not exists photos text[] not null default '{}';
+grant select (photos) on public.world_bugs to anon, authenticated;   -- (so the Lawgiver can see the pictures)
 create or replace function public.world_petition_add(p jsonb)
 returns int language plpgsql security definer set search_path = public as $$
 declare r jsonb; n int := 0;
