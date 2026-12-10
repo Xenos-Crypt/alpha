@@ -84,6 +84,7 @@ import {buildBlackMarket, NARROWS, hasTool} from './black-market.js';
 import { createActionMenu } from './action-menu.js';
 import { createNeighbours } from './neighbours.js';
 import { createRoamingTraffic } from './traffic-roam.js';
+import { createNumberPlates, PLATED } from './number-plates.js';
 import {buildMilitary, addNavyCrew, BASE as MIL_BASE} from './military.js';
 import {createConditions,conditionOf} from './condition.js';
 import {createLicences} from './licences.js';
@@ -2865,7 +2866,7 @@ async function boot() {
   await visualAssetsReady;
   fixMirroredSigns(); setTimeout(()=>fixMirroredSigns(),20000);   // signs read the right way round from both sides
   setTimeout(()=>rebuildSolidProps(),20000);   // once the world has finished building
-  setTimeout(()=>adminEdit?.load(isAdmin&&soloMode?soloUserId:null,{admin:isAdmin}),1000);   // the admin's changes to the world (admin-edit.js): the same for every player, in every mode
+  setTimeout(()=>adminEdit?.load(isAdmin&&soloMode?soloUserId:null,{admin:isAdmin}),0);   // the admin's changes to the world (admin-edit.js): the same for every player, in every mode
   // ?audit: list every place in the world where two things overlap (world-grid.js). Changes nothing.
   if(new URLSearchParams(location.search).has('audit'))setTimeout(()=>{
     const skip=new Set([player,...vehicles.map(v=>v.group),...(transport?.services||[]).map(s=>s.g),transport?.airport?.g].filter(Boolean));
@@ -9217,7 +9218,8 @@ function worldThings() {
   }
   return [...out, ...worldThingList];
 }
-worldIds=createWorldIds({isOwner,THREE,scene,trees:()=>forest.trees,plants:()=>LIFE.plants,plantId,species:k=>PLANTS[k],belongings:()=>society?.goods?.items()||[],firms:()=>society?.firms?.list()||[],whereIs:c=>{const e=peds[c.id];return e&&!e.hidden?e.root.position:null;},grass:()=>GRASS_TUFTS?(grass?.tufts?.()||[]):[],isRoad:(x,z)=>isRoadAt(x,z),blockedAt:(x,z,r)=>blockedAt(x,z,r),interactables:()=>interactables,
+const numberPlates=createNumberPlates(THREE);   // every road vehicle's world ID on its back plate (number-plates.js)
+worldIds=createWorldIds({plate:(v,e)=>{if(PLATED.has(e.kind)&&!v.mech&&v.kind!=='mech')numberPlates.set(v,e.id);},isOwner,THREE,scene,trees:()=>forest.trees,plants:()=>LIFE.plants,plantId,species:k=>PLANTS[k],belongings:()=>society?.goods?.items()||[],firms:()=>society?.firms?.list()||[],whereIs:c=>{const e=peds[c.id];return e&&!e.hidden?e.root.position:null;},grass:()=>GRASS_TUFTS?(grass?.tufts?.()||[]):[],isRoad:(x,z)=>isRoadAt(x,z),blockedAt:(x,z,r)=>blockedAt(x,z,r),interactables:()=>interactables,
   reportBug:(cat,pos,ids,words)=>worldWatch?.report(cat,new THREE.Vector3(pos.x,0,pos.z),{ids,words}),player:()=>player,driving:()=>driving,peds:()=>peds,vehicles:()=>vehicles,buildings:()=>buildings,civicBuildings:()=>civicBuildings,houses:()=>houses,blocks:()=>idBlocks,
   roads:()=>{if(!idNewRoads&&roadCrew)idNewRoads=roadCrew.NEW_ROADS.map(n=>({minX:n.r[0],maxX:n.r[1],minZ:n.r[2],maxZ:n.r[3],name:n.name,byBots:true}));return [...roadRectList,...(idNewRoads||[])];},
   things:()=>worldThings(),extra:()=>[...idExtra,...(wilds?.ids||[]),...(shipyard?.ids||[]),...(spaceWing?.ids||[]),...(skyCity?.ids||[]),...(deepCity?.ids||[]),...LIFE.things,...(phone?.devices?.()||[]),...townWildlife(),...innovationsBuilt.map((b,i)=>(b.idInfo??={cls:'BLD',kind:'GEN',mat:'STL.PLS',owner:'BOT',seed:'innovation:'+b.group.name,maker:'the residents',name:b.group.name.replace('innovation:',''),pos:null}))],

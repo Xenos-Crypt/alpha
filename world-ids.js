@@ -180,11 +180,11 @@ export function createWorldIds(ctx) {
     for (const x of ctx.things?.() || []) if (x.obj && !byObj.has(x.obj)) add(x.cls, x.kind, x.mat || 'NON', x.owner, x.seed, x.obj, { name: x.name, maker: x.maker, materials: x.materials, pos: x.pos || (() => null) });
     for (const v of ctx.vehicles()) {
       const owner = vowner(v), e = byObj.get(v), kind = v.spaceship ? 'SHP' : v.heli ? 'HEL' : VKIND[v.kind] || 'CAR';
-      if (!e) { const mats = madeOf([v.group], true); add('VEH', kind, mats3(mats.slice(0, 2)), owner, `v:${v.kind}:${vSeq++}`, v, { materials: mats, maker: MAKER[v.heli ? 'heli' : v.kind] || 'Velo Motors', name: v.name || v.kind, pos: () => v.group.position }); continue; }
+      if (!e) { const mats = madeOf([v.group], true), n = add('VEH', kind, mats3(mats.slice(0, 2)), owner, `v:${v.kind}:${vSeq++}`, v, { materials: mats, maker: MAKER[v.heli ? 'heli' : v.kind] || 'Velo Motors', name: v.name || v.kind, pos: () => v.group.position }); ctx.plate?.(v, n); continue; }
       if (e.owner !== owner) {   // stolen / bought / seized: new owner code, old ID kept as an alias
         const old = e.id, n = add(e.cls, e.kind, e.mat, owner, old, v, { materials: e.materials, maker: e.maker, name: e.name, pos: e.pos });
         n.history = e.history; n.aliases = [...(e.aliases || []), old]; alias.set(old, n.id); reg.delete(old);
-        event(n, `${OWNERS[e.owner]} → ${OWNERS[owner]} (was ${old})`);
+        event(n, `${OWNERS[e.owner]} → ${OWNERS[owner]} (was ${old})`); ctx.plate?.(v, n);   // (the number plate shows the new ID)
       }
     }
   }
