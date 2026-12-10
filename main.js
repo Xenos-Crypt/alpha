@@ -84,6 +84,7 @@ import {buildBlackMarket, NARROWS, hasTool} from './black-market.js';
 import { createActionMenu } from './action-menu.js';
 import { createNeighbours } from './neighbours.js';
 import { createRoamingTraffic } from './traffic-roam.js';
+import { buildGuardedSites, inPrecinct, GOV_HELIPAD } from './guarded-sites.js';
 import { createNumberPlates, PLATED } from './number-plates.js';
 import {buildMilitary, addNavyCrew, BASE as MIL_BASE} from './military.js';
 import {createConditions,conditionOf} from './condition.js';
@@ -2958,7 +2959,7 @@ function takeWorkMachine(v) {   // it leaves its site and becomes an ordinary (s
   v.onSteal?.(v);
 }
 let drivingSchool = null, ridge = null, blackMarket = null, military = null, navyCrew = null, conditions = null, football = null, race = null, doors = null, hills = null, homeBuilder = null, estate = null, roadLinks = null, roadCrew = null, property = null;
-let adminEdit = null, adminTools = null, presidentialResidence = null, driving = null, inCar = false, wanted = 0, pursuitBackupCooldown = 0, militaryAlert = 0;
+let adminEdit = null, adminTools = null, presidentialResidence = null, guardedSites = null, driving = null, inCar = false, wanted = 0, pursuitBackupCooldown = 0, militaryAlert = 0;
 let lastPlayerGunshot = -Infinity;
 let riding = null;   // a parkPets horse object currently being ridden
 const policeLastSeen = new THREE.Vector3();
@@ -9500,6 +9501,7 @@ circus=buildCircus({scene,colliders,interactables,sitSpots,planeBlocks,makeTex,t
   // Anthos Bay: the beach made big, with a resort, beach houses, wildlife and water sports (resort-beach.js)
   homeKitCtx=leisureCtx;
   // the Presidential Residence (presidential-residence.js): on its rock south of the Capital, the bunker beneath it
+  guardedSites=buildGuardedSites({scene,K:makeKit(leisureCtx),colliders,groundY,makeTex,toast,fenceRect});
   presidentialResidence=buildPresidentialResidence({scene,K:makeKit(leisureCtx),makeTex,toast,doors:roomDoors,interactables,sitSpots,colliders,camBlockers,planeBlocks,destinations:townPlaces?.destinations,
     makeVehicle:(k,c,st)=>makeVehicle(k,c,st),teleport:(x,y,z,look)=>{if(inCar)exitVehicle(true);if(sitting)toggleSit(null);player.position.set(x,y,z);vy=0;pvel.set(0,0,0);if(look!=null)yaw=look;},
     allowed:()=>isAdmin||!!society?.playerIsPresident?.(),presidentName:()=>society?.presidentName?.(),playerIsPresident:()=>!!society?.playerIsPresident?.(),
@@ -9583,7 +9585,7 @@ yabatan=buildYabatanChurch({scene,colliders,interactables,sitSpots,planeBlocks,D
 powerGrid=buildPowerGrid({scene,gates,interactables,toast,groundY,makeTex});
 // Helicopter carry points: helipads on top of the tallest towers and pickup pads on the ground.
 helipads=buildHelipads({scene,interactables,toast,makeTex,teleport:teleportPlayer,carry:p=>{player.position.copy(p);vy=0;pvel.set(0,0,0);},canBoard:()=>!inCar&&!sitting&&!action&&!navy?.rider&&!intercityRail?.rider&&!transport?.rider&&!metro?.rider,prepare(){action=null;vy=0;pvel.set(0,0,0);},land:p=>{player.position.copy(p);vy=0;pvel.set(0,0,0);},roofs:venues.towers.filter(t=>t.h>=27),ground:[
-  {name:'Government helipad (Capital)',x:190,z:705,owner:'government'}],
+  {name:'Government helipad (Capital)',x:GOV_HELIPAD.x,z:GOV_HELIPAD.z,y:groundY(GOV_HELIPAD.x,GOV_HELIPAD.z,0)+0.02,owner:'government'}],
   // a flight is something you ask for (and can be refused), or you steal the helicopter
   request:p=>{
     if(p.owner==='government'){const ok=society?.gov?.P?.office||(society?.state?.fame||0)>=70;if(!ok){toast('🏛 Request denied: government helicopters are for officials. Hold office, or be someone the whole country knows and trusts.');return false;}toast('🏛 Request approved. A government pilot will fly you.');return true;}
@@ -9686,7 +9688,7 @@ const roadRectList = (() => { const set = new Set(); for (const l of roadGrid.va
 // Traffic on every other road in the country (traffic-roam.js): the road network is read from the road strips above.
 const OBST = [];
 const roamTraffic = createRoamingTraffic({ rects: roadRectList, makeVehicle, vehicles, colors: CAR_COLORS,
-  groundY: (x, z, y) => groundY(x, z, y), skipArea: (x, z) => Math.abs(x) < 182 && Math.abs(z) < 182,
+  groundY: (x, z, y) => groundY(x, z, y), skipArea: (x, z) => (Math.abs(x) < 182 && Math.abs(z) < 182) || inPrecinct(x, z, 2),   // (the Capitol precinct's streets are closed: guarded-sites.js)
   count: () => ({ low: 18, medium: 32, high: 45, ultra: 60 }[gfxQuality] ?? 32) * optimiser.crowd,
   player: () => (inCar && driving ? driving.group.position : player.position),
   obstacles: () => OBST });
@@ -9754,6 +9756,7 @@ const roadRouter = (() => {
 })();
 console.log('[traffic]', roamTraffic.nodes.length, 'junctions,', roamTraffic.edges.length / 2, 'stretches of road');
 function isRoadAt(x, z) {
+  if (inPrecinct(x, z)) return false;   // the Capitol precinct: its streets are closed to traffic (guarded-sites.js)
   if (regionalEnvironment?.isRoad?.(x, z)) return true;   // Riverside's and the Capital's street grids
   if (Math.abs(x - BRIDGE_X) < BRIDGE_HALF_W - 1 && z > BRIDGE_Z0 - 4 && z < BRIDGE_Z1 + 4) return true;   // the lift bridge to Riverside (its deck)
   if (harbourBridge && Math.abs(x - harbourBridge.centerX) < 7 && z >= harbourBridge.startZ - 14 && z <= harbourBridge.endZ + 6) return true;   // the harbour bridge to the Capital (and its ramps)
@@ -9970,7 +9973,7 @@ function frame() {
     transport.update(dt);
     activeRoadUsers.update(dt);
     for(const v of vehicles)resolveRailCollision(v,v.group.position.clone());
-    metro.update(dt,reconstructionDays*DAY_LEN);bg('regionalEnv',dt,()=>regionalEnvironment.update(reconstructionDays*DAY_LEN));bg('volcanic',dt,d=>volcanicIsland?.update(reconstructionDays*DAY_LEN,d));bg('ghostIsland',dt,d=>ghostIsland?.update(reconstructionDays*DAY_LEN,d));poisonLand?.update(dt);bg('cityLife',dt,d=>cityLife?.update(d));bg('supportSkills',dt,d=>supportSkills?.update(d));bg('cityServices',dt,d=>cityServices?.update(d));bridgeTraffic?.update(dt);bg('adventure',dt,d=>adventureServices?.update(d));navy?.update(dt);intercityRail?.update(dt);bg('regionalFac',dt,d=>regionalFacilities?.update(d));presidentialResidence?.update(dt,inCar&&driving?driving.group.position:player.position);bg('worldExp',dt,d=>worldExpansion?.update(d));npcConversations?.update(dt);bg('society',dt,d=>society?.update(d));story?.update(dt);system?.update(dt);seasons?.update(rawDt,dayTime>.55&&dayTime<.95);updateAdminGod();phone?.update(player.position,!inCar&&!swimming);systemOrb?.update(rawDt);bg('worldIds',dt,d=>worldIds?.update(d));bg('worldRegistry',dt,d=>worldRegistry?.update(d));bg('atlas',dt,d=>atlasWorld?.update(d,player.position));bg('worldWatch',dt,d=>worldWatch?.update(d));for(const b of innovationsBuilt)b.update(dt);
+    metro.update(dt,reconstructionDays*DAY_LEN);bg('regionalEnv',dt,()=>regionalEnvironment.update(reconstructionDays*DAY_LEN));bg('volcanic',dt,d=>volcanicIsland?.update(reconstructionDays*DAY_LEN,d));bg('ghostIsland',dt,d=>ghostIsland?.update(reconstructionDays*DAY_LEN,d));poisonLand?.update(dt);bg('cityLife',dt,d=>cityLife?.update(d));bg('supportSkills',dt,d=>supportSkills?.update(d));bg('cityServices',dt,d=>cityServices?.update(d));bridgeTraffic?.update(dt);bg('adventure',dt,d=>adventureServices?.update(d));navy?.update(dt);intercityRail?.update(dt);bg('regionalFac',dt,d=>regionalFacilities?.update(d));presidentialResidence?.update(dt,inCar&&driving?driving.group.position:player.position);guardedSites?.update(dt,inCar&&driving?driving.group.position:player.position);bg('worldExp',dt,d=>worldExpansion?.update(d));npcConversations?.update(dt);bg('society',dt,d=>society?.update(d));story?.update(dt);system?.update(dt);seasons?.update(rawDt,dayTime>.55&&dayTime<.95);updateAdminGod();phone?.update(player.position,!inCar&&!swimming);systemOrb?.update(rawDt);bg('worldIds',dt,d=>worldIds?.update(d));bg('worldRegistry',dt,d=>worldRegistry?.update(d));bg('atlas',dt,d=>atlasWorld?.update(d,player.position));bg('worldWatch',dt,d=>worldWatch?.update(d));for(const b of innovationsBuilt)b.update(dt);
     urban.update(dayTime,dt);
     updateGates(dt);
     updateDungeon(dt);
