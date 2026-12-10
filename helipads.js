@@ -44,7 +44,7 @@ export function buildHelipads({ scene, interactables, toast, makeTex, teleport, 
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 6), mat(0xcccccc)); pole.position.set(r + 1.4, 1.3, 0); g.add(pole);
     const sock = new THREE.Mesh(new THREE.ConeGeometry(0.25, 1.1, 10, 1, true), mat(0xff6a00)); sock.rotation.z = Math.PI / 2; sock.position.set(r + 1.95, 2.45, 0); g.add(sock);
     let h = null;
-    if (heli) { h = helicopter(colors[pads.length % colors.length]); h.position.set(0, 0.16, 0); h.rotation.y = (pads.length * 1.3) % (Math.PI * 2); g.add(h); }
+    if (heli) { h = helicopter(owner === 'government' ? 0x1a1a1a : colors[pads.length % colors.length]); h.position.set(0, 0.16, 0); h.rotation.y = (pads.length * 1.3) % (Math.PI * 2); g.add(h); }
     const p = { name, x, z, y, r, roof, owner, choice: 0, sock, heli: h, group: g };
     p.fly = { pos: new THREE.Vector3(x, y + 0.2, z), r: r + 1, label: '', action: () => { if (p.stolen) { toast('The helicopter has been stolen. A replacement is on its way.'); return; } if (flight) { toast('The helicopter is already flying.'); return; } if (request && !request(p)) return; flyFrom(p); } };
     Object.defineProperty(p.fly, 'label', { get: () => p.stolen ? 'No helicopter here (stolen)' : flight ? 'The helicopter is out on a flight' : owner === 'government' ? `Request a government flight to ${dest(p).name}` : `Request a SkyLink charter flight to ${dest(p).name}` });
@@ -117,7 +117,7 @@ export function buildHelipads({ scene, interactables, toast, makeTex, teleport, 
     addPad({ name: `${t.name} roof`, x: t.x, z: t.z - t.face * 1.5, y: t.h, r: Math.min(5.5, t.d / 2 - 2.5),
       roof: { minX: t.x - t.w / 2, maxX: t.x + t.w / 2, minZ: t.z - t.d / 2, maxZ: t.z + t.d / 2, liftX: t.x + t.w / 2 - 2, liftZ: t.z + t.face * (t.d / 2 - 2.5), streetX: t.x + 4, streetZ: fz + t.face * 4 } });
   }
-  for (const gp of ground) addPad({ ...gp, y: 0.05 });   // only the government's own helipad is on the ground
+  for (const gp of ground) addPad({ ...gp, y: gp.y ?? 0.05 });   // only the government's own helipad is on the ground
 
   // Roofs are solid to stand on, and a low invisible rail stops you walking off the edge.
   function groundAt(x, z, bodyY) {
