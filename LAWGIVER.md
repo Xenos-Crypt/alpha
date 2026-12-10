@@ -2,6 +2,22 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-10 — A resident the Rule Keepers move on no longer cuts back across the block
+
+**Player report (world_bugs):** `petition:note:0,26:1796427618476` at (3, 655), just inside the Riverside gate: "glitch: this dude causing same issue in all the times of just staying there", with one picture: the junction at the end of the bridge, looking east along the street by the perimeter wall, a resident standing still on the pavement corner of the block east of the gate (about 9, 649), with the player's System orb in front.
+
+**Cause (`main.js`, the Rule Keepers' `unstick` given to world-watch.js):** when a walker is stuck against a wall for a while, the Rule Keepers set them down on the nearest pavement corner and send them to the next one. But `unstick` kept the corner they were set down on as their `node` (where they are heading) instead of the corner they were sent to. On reaching that next corner, the walker picked the following corner from the wrong one, so about one walk in six (Riverside 93 of 576, the Capital 287 of 2,304, Ashford 441 of 3,072) went in a straight line diagonally across a block, through the buildings. They stuck again, were moved on again, and the loop repeated: the same person standing at the same spot, over and over.
+
+**Decision:** `unstick` now treats the corner they're set down on as where they came from and the next corner as where they're going, as every other walker does (and clears any pause). One line changed.
+
+**Tested:** `npm run build`, `npm test` 83/83, page loads with no errors. Same walks counted after the fix: Riverside 0 of 576 cut through a block; the Capital 30 and Ashford 7 remain, all from corners that are themselves inside a wall (the Capitol and the town corner at 129, 151, already listed below). In the running game, 10 Riverside residents set down against buildings next to the gate and moved on by `unstick`: before the fix two walked into block interiors (one ended among the buildings at -22, 658, by the gate); after it they walked the pavements round the blocks.
+
+**Rejected / deferred:** nothing new from the owner or residents (no open issues). Unfixed petitions are mostly `grass-on-road` (16) and `car-in-building` (5); not looked at this run.
+
+**Problems noted for later:**
+- The bridge to Riverside runs 14 m into the estate: its ramp and railings end at z 654-658, but the gate and riverbank are at z 640. The railing colliders (x ±6.9, to z 654) stand across the pavement crossing at z 649, so walkers can never cross there and the street along the wall is cut. The bridge should land at the bank, before the gate.
+- Riverside's perimeter wall (z 640) runs down the middle of the street at z 640, leaving only half a carriageway beside it.
+
 ## 2026-12-05 (later) — The Riverside and Capital police stations step back off the pavement
 
 **Residents' reports (world_bugs):** `petition:person-stuck:-2,28` (34 sightings, at -49, 712), `petition:person-stuck:-3,28` (27, at -71, 712), `petition:people-piled:-2,28` (5, at -49, 690): "Someone kept walking into a wall, going nowhere."
