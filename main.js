@@ -84,6 +84,7 @@ import {buildBlackMarket, NARROWS, hasTool} from './black-market.js';
 import { createActionMenu } from './action-menu.js';
 import { createNeighbours } from './neighbours.js';
 import { createRoamingTraffic } from './traffic-roam.js';
+import { buildMotorcade } from './motorcade.js';
 import { buildGuardedSites, inPrecinct, GOV_HELIPAD } from './guarded-sites.js';
 import { createNumberPlates, PLATED } from './number-plates.js';
 import {buildMilitary, addNavyCrew, BASE as MIL_BASE} from './military.js';
@@ -2959,7 +2960,7 @@ function takeWorkMachine(v) {   // it leaves its site and becomes an ordinary (s
   v.onSteal?.(v);
 }
 let drivingSchool = null, ridge = null, blackMarket = null, military = null, navyCrew = null, conditions = null, football = null, race = null, doors = null, hills = null, homeBuilder = null, estate = null, roadLinks = null, roadCrew = null, property = null;
-let adminEdit = null, adminTools = null, presidentialResidence = null, guardedSites = null, driving = null, inCar = false, wanted = 0, pursuitBackupCooldown = 0, militaryAlert = 0;
+let adminEdit = null, adminTools = null, presidentialResidence = null, guardedSites = null, motorcade = null, driving = null, inCar = false, wanted = 0, pursuitBackupCooldown = 0, militaryAlert = 0;
 let lastPlayerGunshot = -Infinity;
 let riding = null;   // a parkPets horse object currently being ridden
 const policeLastSeen = new THREE.Vector3();
@@ -5417,8 +5418,8 @@ function aimShot(range) {
 }
 
 // riding as a passenger in something else's vehicle (bus, taxi, train, tram, lift, ship, flight)
-function passengerNow() { return !!(busRide || helipads?.flying || skyCity?.rider || navy?.rider || intercityRail?.rider || cityServices?.rider || spaceCentre?.rider || metro?.rider || transport?.rider); }
-function canAct() { return !busRide && !helipads?.flying && !skyCity?.rider && !navy?.rider && !intercityRail?.rider && !cityServices?.rider && !spaceCentre?.rider && !metro?.rider && !transport?.rider && !swimming && !sitting && !action && !inCar && !riding && playerStun <= 0 && locked; }
+function passengerNow() { return !!(motorcade?.rider || busRide || helipads?.flying || skyCity?.rider || navy?.rider || intercityRail?.rider || cityServices?.rider || spaceCentre?.rider || metro?.rider || transport?.rider); }
+function canAct() { return !motorcade?.rider && !busRide && !helipads?.flying && !skyCity?.rider && !navy?.rider && !intercityRail?.rider && !cityServices?.rider && !spaceCentre?.rider && !metro?.rider && !transport?.rider && !swimming && !sitting && !action && !inCar && !riding && playerStun <= 0 && locked; }
 
 // ---- M1: 4-hit combo, the last hit is a heavy knockback with an impact frame ----
 function m1() {
@@ -6812,6 +6813,7 @@ function resolveInteractTarget() {
   if(intercityRail?.rider)return {label:'Leave intercity train at station',action:()=>intercityRail.leave()};
   if(wanted>0&&!transitArrestTarget(transport)&&vehicles.some(v=>v.kind==='police'&&distXZ(v.group.position,player.position)<25))return {label:'Surrender to police',action:()=>{if(inCar&&Math.abs(driving.speed)>1){toast('Stop the car before surrendering.');return;}if(inCar)exitVehicle(true);arrestPlayer();}};
   if(cityServices?.rider)return {label:cityServices.rider.bus?'Leave city bus':'Leave taxi',action:()=>cityServices.leave()};
+  if(motorcade?.rider)return {label:'Leave the motorcade',action:()=>motorcade.leave()};
   if(busRide)return busRide.v.ai?.stopped?{label:'Get off the bus',action:leaveBus}:{label:'Riding the bus (gets off at the next stop)',action:()=>toast('The doors only open at bus stops.')};
   if(helipads?.flying)return {label:'Flying by helicopter',action:()=>toast('Sit tight, the pilot will land soon.')};
   if(spaceCentre?.rider)return {label:spaceCentre.state==='landed'?'Leave rocket':spaceCentre.state==='boarding'?'Leave rocket cabin':spaceCentre.state==='countdown'?'Abort launch':'Rocket flight in progress',action:()=>spaceCentre.interact()};
@@ -7811,6 +7813,7 @@ function updatePlayer(dt) {
 
   if(navy?.rider||intercityRail?.rider||helipads?.flying||busRide||skyCity?.rider){animateHumanoid(P,'sit',false,false,true,dt);return;}
   if(cityServices?.rider){animateHumanoid(P,'sit',false,false,true,dt);return;}
+  if(motorcade?.rider){animateHumanoid(P,'sit',false,false,true,dt);return;}
   if(spaceCentre?.rider){animateHumanoid(P,'sit',false,false,true,dt);return;}
   if(metro?.rider){animateHumanoid(P,'sit',false,false,true,dt);return;}
   if(transport?.rider){animateHumanoid(P,'sit',false,false,true,dt);return;}
@@ -9504,8 +9507,12 @@ circus=buildCircus({scene,colliders,interactables,sitSpots,planeBlocks,makeTex,t
   guardedSites=buildGuardedSites({scene,K:makeKit(leisureCtx),colliders,groundY,makeTex,toast,fenceRect});
   presidentialResidence=buildPresidentialResidence({scene,K:makeKit(leisureCtx),makeTex,toast,doors:roomDoors,interactables,sitSpots,colliders,camBlockers,planeBlocks,destinations:townPlaces?.destinations,
     makeVehicle:(k,c,st)=>makeVehicle(k,c,st),teleport:(x,y,z,look)=>{if(inCar)exitVehicle(true);if(sitting)toggleSit(null);player.position.set(x,y,z);vy=0;pvel.set(0,0,0);if(look!=null)yaw=look;},
-    allowed:()=>isAdmin||!!society?.playerIsPresident?.(),presidentName:()=>society?.presidentName?.(),playerIsPresident:()=>!!society?.playerIsPresident?.(),
+    allowed:()=>isAdmin||!!society?.playerIsPresident?.(),presidentAway:()=>!!motorcade?.away()&&!society?.playerIsPresident?.(),presidentName:()=>society?.presidentName?.(),playerIsPresident:()=>!!society?.playerIsPresident?.(),
     tag:(()=>{const bot=makeBotany({interactables,toast:t=>toast(t)},'Presidential Residence');return(cls,kind,m3,name,x,z)=>bot.fixture(cls,kind,m3,'Westhaven Builders',name,x,z,'GOV');})()});
+  // the President's motorcade (motorcade.js): the limousine, its decoy, the agents' SUVs and the police escort
+  motorcade=buildMotorcade({makeVehicle,makePerson:makeHumanoid,K:makeKit(leisureCtx),toast,groundY,vehicles,presidentName:()=>society?.presidentName?.(),playerIsPresident:()=>!!society?.playerIsPresident?.(),isAdmin:()=>isAdmin,
+    residencePresident:()=>presidentialResidence?.president,canBoard:()=>!inCar&&!sitting&&!action&&!passengerNow(),board(){action=null;vy=0;pvel.set(0,0,0);},carry:p=>{player.position.copy(p);vy=0;pvel.set(0,0,0);},
+    leave(p){player.position.copy(p);player.position.y=groundY(p.x,p.z,p.y+1);collide(player.position,.4);vy=0;}});
   resortBeach=buildResortBeach(leisureCtx,{z0:SEA_Z});poolZones.push(...resortBeach.pools);
   // Cinder Row: the slum north of Poison Land where everyone but the admin starts out (slum.js). Built before the road scan so its lanes count as roads.
   slum=createSlum({...leisureCtx,K:makeKit(leisureCtx),curb:CURB,drink:()=>{stats.energy=clamp(stats.energy+4,0,100);toast('💧 Warm water that tastes of the pipe. Better than nothing.');}});
@@ -9973,7 +9980,7 @@ function frame() {
     transport.update(dt);
     activeRoadUsers.update(dt);
     for(const v of vehicles)resolveRailCollision(v,v.group.position.clone());
-    metro.update(dt,reconstructionDays*DAY_LEN);bg('regionalEnv',dt,()=>regionalEnvironment.update(reconstructionDays*DAY_LEN));bg('volcanic',dt,d=>volcanicIsland?.update(reconstructionDays*DAY_LEN,d));bg('ghostIsland',dt,d=>ghostIsland?.update(reconstructionDays*DAY_LEN,d));poisonLand?.update(dt);bg('cityLife',dt,d=>cityLife?.update(d));bg('supportSkills',dt,d=>supportSkills?.update(d));bg('cityServices',dt,d=>cityServices?.update(d));bridgeTraffic?.update(dt);bg('adventure',dt,d=>adventureServices?.update(d));navy?.update(dt);intercityRail?.update(dt);bg('regionalFac',dt,d=>regionalFacilities?.update(d));presidentialResidence?.update(dt,inCar&&driving?driving.group.position:player.position);guardedSites?.update(dt,inCar&&driving?driving.group.position:player.position);bg('worldExp',dt,d=>worldExpansion?.update(d));npcConversations?.update(dt);bg('society',dt,d=>society?.update(d));story?.update(dt);system?.update(dt);seasons?.update(rawDt,dayTime>.55&&dayTime<.95);updateAdminGod();phone?.update(player.position,!inCar&&!swimming);systemOrb?.update(rawDt);bg('worldIds',dt,d=>worldIds?.update(d));bg('worldRegistry',dt,d=>worldRegistry?.update(d));bg('atlas',dt,d=>atlasWorld?.update(d,player.position));bg('worldWatch',dt,d=>worldWatch?.update(d));for(const b of innovationsBuilt)b.update(dt);
+    metro.update(dt,reconstructionDays*DAY_LEN);bg('regionalEnv',dt,()=>regionalEnvironment.update(reconstructionDays*DAY_LEN));bg('volcanic',dt,d=>volcanicIsland?.update(reconstructionDays*DAY_LEN,d));bg('ghostIsland',dt,d=>ghostIsland?.update(reconstructionDays*DAY_LEN,d));poisonLand?.update(dt);bg('cityLife',dt,d=>cityLife?.update(d));bg('supportSkills',dt,d=>supportSkills?.update(d));bg('cityServices',dt,d=>cityServices?.update(d));bridgeTraffic?.update(dt);bg('adventure',dt,d=>adventureServices?.update(d));navy?.update(dt);intercityRail?.update(dt);bg('regionalFac',dt,d=>regionalFacilities?.update(d));presidentialResidence?.update(dt,inCar&&driving?driving.group.position:player.position);motorcade?.update(dt,inCar&&driving?driving.group.position:player.position);guardedSites?.update(dt,inCar&&driving?driving.group.position:player.position,motorcade?.positions());bg('worldExp',dt,d=>worldExpansion?.update(d));npcConversations?.update(dt);bg('society',dt,d=>society?.update(d));story?.update(dt);system?.update(dt);seasons?.update(rawDt,dayTime>.55&&dayTime<.95);updateAdminGod();phone?.update(player.position,!inCar&&!swimming);systemOrb?.update(rawDt);bg('worldIds',dt,d=>worldIds?.update(d));bg('worldRegistry',dt,d=>worldRegistry?.update(d));bg('atlas',dt,d=>atlasWorld?.update(d,player.position));bg('worldWatch',dt,d=>worldWatch?.update(d));for(const b of innovationsBuilt)b.update(dt);
     urban.update(dayTime,dt);
     updateGates(dt);
     updateDungeon(dt);

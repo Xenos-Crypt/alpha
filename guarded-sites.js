@@ -63,13 +63,17 @@ export function buildGuardedSites(ctx) {
     return lamp;
   }
   // ---- a row of bollards across an opening (a person fits between them, a car doesn't)
+  // (they're rising bollards: they sink into the road for the President's motorcade, and come up again behind it)
+  const rows = [];
   function bollards(x0, z0, x1, z1) {
-    const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / 1.55));
+    const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / 1.55)), row = { x: (x0 + x1) / 2, z: (z0 + z1) / 2, posts: [], down: 0, cols: [] };
     for (let i = 0; i <= n; i++) {
       const x = x0 + (x1 - x0) * i / n, z = z0 + (z1 - z0) * i / n, y = gy(x, z);
-      cyl(0.18, 1.0, x, y + 0.5, z, steel); cyl(0.185, 0.1, x, y + 0.82, z, yellow);
-      colliders.push({ circleX: x, circleZ: z, circleRadius: 0.2, minX: x - 0.2, maxX: x + 0.2, minZ: z - 0.2, maxZ: z + 0.2 });
+      const a = cyl(0.18, 1.0, x, y + 0.5, z, steel), b = cyl(0.185, 0.1, x, y + 0.82, z, yellow);
+      const c = { circleX: x, circleZ: z, circleRadius: 0.2, minX: x - 0.2, maxX: x + 0.2, minZ: z - 0.2, maxZ: z + 0.2 }; colliders.push(c);
+      row.posts.push([a, a.position.y], [b, b.position.y]); row.cols.push(c);
     }
+    rows.push(row); return row;
   }
   // ---- a tall steel railing (see-through bars, solid: a car can't break it)
   const barTex = makeTex(256, 256, g => { g.clearRect(0, 0, 256, 256); g.fillStyle = '#16181b'; for (let x = 6; x < 256; x += 32) { g.fillRect(x, 10, 6, 246); g.beginPath(); g.moveTo(x - 4, 14); g.lineTo(x + 3, 0); g.lineTo(x + 10, 14); g.fill(); } g.fillRect(0, 24, 256, 7); g.fillRect(0, 226, 256, 7); });
@@ -123,7 +127,7 @@ export function buildGuardedSites(ctx) {
       const bxp = ns ? ax + 1.6 : ax + inward * 3.2, bzp = ns ? az + inward * 3.2 : az + 1.6;
       const yawOut = ns ? (inward > 0 ? Math.PI : 0) : (inward > 0 ? -Math.PI / 2 : Math.PI / 2);
       booth(bxp, bzp, yawOut + Math.PI, 'SECURITY');
-      for (const f of [0.35, 0.65]) guard(ns ? ax + (bx - ax) * f : ax + inward * 1.4, ns ? az + inward * 1.4 : az + (bz - az) * f, yawOut, police);
+      for (const f of [0.08, 0.92]) guard(ns ? ax + (bx - ax) * f : ax + inward * 1.4, ns ? az + inward * 1.4 : az + (bz - az) * f, yawOut, police);
       // a sign facing the street outside
       const s = K.sign('SECURITY PERIMETER', 'No vehicles · pedestrians only', 6, '#1c2541', '#ffffff', 'sans-serif');
       const sx = ns ? ax - 1.2 : ax - inward * 0.6, sz = ns ? az - inward * 0.6 : az - 1.2, sy = gy(sx, sz);
@@ -137,8 +141,7 @@ export function buildGuardedSites(ctx) {
     const cx = 280, stepsZ = 787.5, sy = gy(cx, stepsZ) + 0.05;
     for (const dx of [-6, 6]) guard(cx + dx, stepsZ, Math.PI, police, sy);
     K.spot(cx, stepsZ - 1, 4, 'Talk to the officer on the steps', say('Officer', 'The Capitol is protected round the clock. Fence, bollards, armed officers, and no traffic: the same layers real capitals use.'));
-    const py = gy(280, 775) + 0.05;
-    patrol([[276, 771], [276, 788], [284, 788], [284, 771]], police, py);
+    patrol([[294, 796], [308, 796], [308, 804], [294, 804]], police, gy(301, 800) + 0.05);
     patrol([[252, 796], [266, 796], [266, 804], [252, 804]], police, gy(259, 800) + 0.05);
     // two officers at the government helicopter's pad on the lawn
     for (const [dx, dz] of [[7.6, 0], [0, 7.6]]) guard(GOV_HELIPAD.x + dx, GOV_HELIPAD.z + dz, Math.atan2(-dx, -dz) + Math.PI, police);
@@ -172,8 +175,17 @@ export function buildGuardedSites(ctx) {
     barrierArm(770, 717, 16, 0);
   }
 
-  function update(dt, p) {
-    for (const a of arms) { const near = Math.hypot(p.x - a.x, p.z - a.z) < 14; a.open += ((near ? 1 : 0) - a.open) * Math.min(1, dt * 2.5); a.pivot.rotation.z = a.open * 1.35; }
+  // cleared: the vehicles the gates open for (the President's motorcade, while it's driving)
+  function update(dt, p, cleared = []) {
+    const near = (x, z, r) => cleared.some(q => Math.hypot(q.x - x, q.z - z) < r);
+    for (const a of arms) { const open = Math.hypot(p.x - a.x, p.z - a.z) < 14 || near(a.x, a.z, 26); a.open += ((open ? 1 : 0) - a.open) * Math.min(1, dt * 2.5); a.pivot.rotation.z = a.open * 1.35; }
+    for (const r of rows) {
+      const want = near(r.x, r.z, 24) ? 1 : 0; if (want === r.down && (want === 0 || want === 1) && r.settled === want) continue;
+      r.down += (want - r.down) * Math.min(1, dt * 3); if (Math.abs(want - r.down) < 0.01) { r.down = want; r.settled = want; } else r.settled = null;
+      for (const [m, y] of r.posts) m.position.y = y - r.down * 1.02;
+      const blocking = r.down < 0.5;
+      for (const c of r.cols) { const i = colliders.indexOf(c); if (blocking && i < 0) colliders.push(c); else if (!blocking && i >= 0) colliders.splice(i, 1); }
+    }
   }
   return { update, guards, inPrecinct };
 }
