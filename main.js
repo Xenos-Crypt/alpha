@@ -9440,7 +9440,11 @@ addEventListener('pointerdown',()=>voice?.resume(),{once:true});
 const worldRegistry=createWorldRegistry({client:supabase,ids:worldIds,userId:()=>registryUserId});
 worldWatch=createWorldWatch({idOf:o=>worldIds?.idOf(o),nearestId:(p,codes)=>worldIds?.nearest(p,codes),playerId:()=>worldIds?.playerId,scene,toast,peds:()=>peds,vehicles:()=>vehicles,driving:()=>driving,playerPosition:()=>player.position,groundY,isWater:(x,z,y)=>isSeaWater(x,z,y),blockedAt,
   buildings:()=>buildings,roadRects:()=>roadRectList,condition:b=>conditionOf(b),nameOf:e=>society?.citizenOf(e)?.name.split(' ')[0],say:(e,t)=>society?.say(e,t),
-  unstick:e=>{const s=e.ped;s.node=nearestCorner(e.root.position,s.bounds);s.prev=null;e.root.position.copy(cornerPos(s.node));e.root.position.y=groundY(e.root.position.x,e.root.position.z);s.target=cornerPos(nextCorner(s.node,null,s.bounds));s.state='wander';},
+  // (the corner they're set down on becomes where they came from and the next corner where they're going, as for
+  // every other walker: they used to keep the corner they were set down on as their 'node', so on reaching the next
+  // corner they chose their following one from the wrong corner and cut straight across the block, into a building,
+  // where they stuck again and were moved on again, over and over)
+  unstick:e=>{const s=e.ped,at=nearestCorner(e.root.position,s.bounds),next=nextCorner(at,null,s.bounds);e.root.position.copy(cornerPos(at));e.root.position.y=groundY(e.root.position.x,e.root.position.z);s.prev=at;s.node=next;s.target=cornerPos(next);s.idleT=0;s.state='wander';},
   // every report is also kept in Supabase (world_bugs, through world_petition_add in supabase-setup.sql), where the Lawgiver's run reads it
   keep:async batch=>{if(!navigator.onLine)return false;const{data,error}=await supabase.rpc('world_petition_add',{p:batch.map(r=>({key:r.key,cat:r.cat,title:r.title,x:r.x,z:r.z,count:r.count,words:r.words,who:(r.who||[]).join(', '),status:r.status,ids:r.ids||[],...(r.photos?.length&&!r.photosKept?{photos:r.photos}:{})}))});return !error&&data>0;},
   playerName:()=>playerUsername,
