@@ -72,7 +72,11 @@ export function createAdminEdit(ctx) {
   function centre(b) { return { x: (b.min.x + b.max.x) / 2, y: b.min.y, z: (b.min.z + b.max.z) / 2 }; }
 
   function scan(deadline = Infinity) {
-    // records first, so their pieces aren't also taken as loose things
+    records();
+    return things(deadline);
+  }
+  // records first (buildings, trees, vehicles, people), so their pieces aren't also taken as loose things
+  function records() {
     for (const b of ctx.buildings()) if (!unitOf.has(b) && b.meshes?.length && b.alive !== false) {
       for (const m of b.meshes) owned.add(m);
       const u = addUnit({ key: `b:${Math.round(b.x)},${Math.round(b.z)},${Math.round(b.w)}x${Math.round(b.d)}`, type: 'building', rec: b, objs: b.meshes.slice(), colliders: [b.collider, ...(b.extraColliders || [])].filter(Boolean), blocks: (b.blocks || []).slice(), spots: [] });
@@ -89,10 +93,10 @@ export function createAdminEdit(ctx) {
     for (const v of ctx.vehicles()) if (!unitOf.has(v) && v.group) { owned.add(v.group); const p = v.group.position; addUnit({ key: `v:${v.kind}:${Math.round(p.x)},${Math.round(p.z)}`, type: 'vehicle', rec: v, objs: [v.group], colliders: [], spots: [], moving: true }); }
     ctx.peds().forEach((e, i) => { if (!unitOf.has(e) && e.root) { owned.add(e.root); addUnit({ key: `p:${i}`, type: 'person', rec: e, objs: [e.root], colliders: [], spots: [], moving: true }); } });
     for (const o of ctx.skip()) if (o) owned.add(o);
-    // then every other separate thing standing in the world (a few milliseconds at a time when there's a deadline,
-    // so getting ready never freezes the game)
-    let done = 0;
-    const look = o => {
+  }
+  // then every other separate thing standing in the world (a few milliseconds at a time when there's a deadline,
+  // so getting ready never freezes the game)
+  const look = o => {
       known.add(o);
       if (owned.has(o) || o.userData.noEdit || o.userData.isForest || o.isLight || o.isCamera || o.isSprite || o.isPoints) return;
       if (/vehicle|person|npc|sky|sun|cloud|ocean|sea surface|terrain/i.test(o.name || '')) return;
@@ -108,16 +112,41 @@ export function createAdminEdit(ctx) {
       if (isContainer(o)) { u.container = true; for (const c of o.children) if (c.visible && !known.has(c)) queue.push(c); }
       addUnit(u); if (!big && !u.flat && !u.container) fresh.push(u);
     };
-    while (queue.length) { if (++done > 400 && performance.now() > deadline) return false; look(queue.pop()); }
+  function things(deadline) {
+    let done = 0;
+    while (queue.length) { if (++done > 400 && performance.now() > deadline) return false; { const c = queue.pop(); if (!known.has(c)) look(c); } }
     for (const o of scene.children) {
       if (known.has(o)) continue;
       if (++done > 400 && performance.now() > deadline) return false;   // (at least 400 each time, so it always gets there)
       if (!o.visible) continue;   // (looked at again once it shows)
       look(o);
-      while (queue.length) { if (++done > 400 && performance.now() > deadline) return false; look(queue.pop()); }
+      while (queue.length) { if (++done > 400 && performance.now() > deadline) return false; { const c = queue.pop(); if (!known.has(c)) look(c); } }
     }
     assign();
     return true;
+  }
+  // Straight after loading, only the things the saved edits name are looked for, where their keys say they stand, so
+  // the edits are in the world within moments. (Going through all 30,000-odd things in the world a few milliseconds at a
+  // time took over half a minute, and until then the world looked unedited: pressing B made it hurry.)
+  function quickFind(keys) {
+    records();
+    const want = new Map(), C = 16, cell = (x, z) => Math.floor(x / C) + ',' + Math.floor(z / C);
+    for (const k of keys) {
+      if (units.has(k)) continue;
+      const m = /^o:.*\|(-?\d+),(-?\d+),(-?\d+)\|(\d+)x(\d+)x(\d+)(?:#\d+)?$/.exec(k); if (!m) continue;
+      const t = { x: +m[1] / 10, z: +m[3] / 10, rx: +m[4] / 20 + 3, rz: +m[6] / 20 + 3 };
+      for (let i = Math.floor((t.x - t.rx) / C); i <= Math.floor((t.x + t.rx) / C); i++) for (let j = Math.floor((t.z - t.rz) / C); j <= Math.floor((t.z + t.rz) / C); j++) { const kk = i + ',' + j; (want.get(kk) || want.set(kk, []).get(kk)).push(t); }
+    }
+    if (!want.size) return;
+    const near = (o, px, pz) => (want.get(cell(px, pz)) || []).some(t => Math.abs(px - t.x) <= t.rx && Math.abs(pz - t.z) <= t.rz);
+    for (const o of scene.children) {
+      if (!o.visible) continue;
+      if (isContainer(o)) {   // (a place's group: the pieces near what the edits name)
+        if (!known.has(o)) look(o);
+        for (const c of o.children) if (c.visible && !known.has(c) && near(c, o.position.x + c.position.x, o.position.z + c.position.z)) look(c);
+      } else if (!known.has(o) && near(o, o.position.x, o.position.z)) look(o);
+    }
+    assign();
   }
   const queue = [];   // pieces of place groups still to look at
   const isContainer = o => holdsPieces(o) && (o.parent === scene || unitOf.get(o.parent)?.container);
@@ -522,24 +551,43 @@ export function createAdminEdit(ctx) {
   let pending = [], retryT = 0;
   // get the index ready in the background (8 ms at a time), then call done
   function warm(done) { if (scan(performance.now() + 8)) { done?.(); } else setTimeout(() => warm(done), 30); }
+  // The admin's edits come back as soon as the game starts: first the ones this device saw last time (straight away, no
+  // waiting for the server), then the world's from the server once it answers; only if those differ is the world
+  // played back again from them. (They used to wait for the server and then for a look through every thing in the
+  // world, over half a minute in all, and until then the world looked unedited: pressing B made it hurry.)
+  const listOf = saved => (saved?.ops || []).map(o => ({ ...o, keys: (o.keys || []).filter(k => !k.startsWith('p:')) })).filter(o => o.keys.length);   // (people deleted on an earlier visit aren't taken again)
+  const sig = list => JSON.stringify(list.map(({ left, made, prev, ...o }) => ({ ...o, ...(o.copy ? { copy: (({ left, made, ...c }) => c)(o.copy) } : {}) })));
+  let playGen = 0;
+  function play(saved) {
+    playGen++; pending = [];
+    ops = listOf(saved); opSeq = saved?.seq || ops.length + 1;
+    // the things the edits name, found straight away and the edits played back; anything not found yet is tried again
+    // as the look through the world goes on (a few milliseconds at a time), and once it's done
+    quickFind(ops.flatMap(o => o.keys));
+    for (const op of ops) { apply(op); if (op.left.length) pending.push(op); }
+    retryT = 0; const gen = playGen; if (pending.length) setTimeout(() => gen === playGen && retry(), 4000);
+    warm(() => { if (gen === playGen && pending.length) retry(); });
+  }
+  function unplay() {   // (what was played back, taken back again, newest first)
+    for (const op of ops.slice().reverse()) { const done = op.keys.filter(k => !op.left?.includes(k)); if (done.length) undoOp({ ...op, keys: done }); }
+    pending = [];
+  }
   async function load(userId, { admin = false } = {}) {
     uid = userId; author = admin;
     const read = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
     const mine = uid ? read(STORE(uid)) : null, cached = read(CACHE);
+    const first = (admin && mine) || cached; play(first);
     let shared; try { shared = await ctx.shared?.fetch?.(); } catch { shared = undefined; }   // (undefined: the server can't be reached)
     let saved;
-    if (shared === undefined) saved = (admin && mine) || cached;   // offline: the world as last seen
+    if (shared === undefined) saved = first;   // offline: the world as last seen
     else if (admin && mine?.ops?.length && !shared?.ops?.length) { saved = mine; ctx.shared?.push?.(mine).catch(() => {}); }   // the admin's edits from before they were shared become the world's
     else saved = shared;
-    ops = (saved?.ops || []).map(o => ({ ...o, keys: (o.keys || []).filter(k => !k.startsWith('p:')) })).filter(o => o.keys.length); opSeq = saved?.seq || ops.length + 1;   // (people deleted on an earlier visit aren't taken again)
+    if (sig(listOf(saved)) !== sig(listOf(first))) { unplay(); play(saved); }
+    else opSeq = Math.max(opSeq, saved?.seq || 0);
     try { localStorage.setItem(CACHE, JSON.stringify(saved || { v: 1, seq: 1, ops: [] })); } catch { }
-    warm(() => {
-      for (const op of ops) { apply(op); if (op.left.length) pending.push(op); }
-      retryT = 0; if (pending.length) setTimeout(retry, 4000);
-    });
   }
   function retry() {
-    retryT += 4; scan();
+    retryT += 4; scan(performance.now() + 8);   // (a few milliseconds of the look through the world, never a freeze: the rest goes on in the background)
     for (const op of pending) {
       if (op.t === 'swap') {   // (what is still missing: things to take away, and things to copy into their place)
         const gone = op.left.filter(k => !k.startsWith('c:')), copy = op.left.filter(k => k.startsWith('c:')).map(k => k.slice(2));
@@ -550,7 +598,7 @@ export function createAdminEdit(ctx) {
       const keys = op.keys; op.keys = op.left; apply(op); op.keys = keys;
     }
     pending = pending.filter(op => op.left.length);
-    if (pending.length && retryT < 90) setTimeout(retry, 4000);
+    if (pending.length && retryT < 90) { const gen = playGen; setTimeout(() => gen === playGen && retry(), 4000); }
   }
 
   // ---- the screen side: crop box, outlines, menu -----------------------------------------------------------------

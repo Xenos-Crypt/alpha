@@ -95,12 +95,28 @@ export function createRoamingTraffic(ctx) {
     const c = { v, e, s: Math.random() * e.len, speed: 6, acc: 0 };
     place(c); cars.push(c); return c;
   }
+  // Where a car is, and which way it faces. Turning onto the next road (or round at a dead end), it doesn't jump into
+  // the new lane: it eases across from where it was over the next few metres (c.ox, c.oz, what's left of the way
+  // across), and it always faces the way it is actually moving. (It used to jump up to 4 m into the new lane while
+  // still facing the old way, so at junctions and dead ends cars looked as if they were reversing or sliding sideways:
+  // the junction at the river bridge's Riverside end was the worst.)
   function place(c) {
-    const { v, e } = c; lanePos(e, c.s, tmp);
-    const y = ctx.groundY(tmp.x, tmp.z, v.group.position.y + 1);
-    v.group.position.set(tmp.x, Number.isFinite(y) ? y : 0.15, tmp.z);
-    const want = Math.atan2(e.to.x - e.from.x, e.to.z - e.from.z);
-    let d = want - v.group.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); v.group.rotation.y += d * Math.min(1, c.turnRate ?? 1);
+    const { v, e } = c, g = v.group; lanePos(e, c.s, tmp);
+    if (c.ox || c.oz) { tmp.x += c.ox; tmp.z += c.oz; }
+    const y = ctx.groundY(tmp.x, tmp.z, g.position.y + 1);
+    const dx = tmp.x - g.position.x, dz = tmp.z - g.position.z, moved = c.placed && Math.hypot(dx, dz) > 0.03;
+    g.position.set(tmp.x, Number.isFinite(y) ? y : 0.15, tmp.z); c.placed = true;
+    const want = moved ? Math.atan2(dx, dz) : Math.atan2(e.to.x - e.from.x, e.to.z - e.from.z);
+    let d = want - g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); g.rotation.y += d * Math.min(1, c.turnRate ?? 1);
+  }
+  // onto the next road: start on it level with where the car is, and keep the rest of the way across as an offset
+  function onto(c, next, rest) {
+    const p = c.v.group.position, L = next.len, fx = (next.to.x - next.from.x) / L, fz = (next.to.z - next.from.z) / L;
+    lanePos(next, 0, tmp);
+    const along = Math.max(0, Math.min(L * 0.5, (p.x - tmp.x) * fx + (p.z - tmp.z) * fz));
+    c.e = next; c.s = Math.min(L - 0.01, along + rest);
+    lanePos(next, c.s, tmp); c.ox = p.x - tmp.x; c.oz = p.z - tmp.z;
+    if (Math.hypot(c.ox, c.oz) > 12) c.ox = c.oz = 0;   // (too far to ease across: just be there)
   }
   function blocked(c) {
     const p = c.v.group.position, fx = Math.sin(c.v.group.rotation.y), fz = Math.cos(c.v.group.rotation.y);
@@ -129,7 +145,8 @@ export function createRoamingTraffic(ctx) {
       c.speed += Math.sign(target - c.speed) * Math.min(Math.abs(target - c.speed), (stop ? 14 : 4) * step);
       c.v.speed = c.speed;
       c.s += c.speed * step;
-      while (c.s >= c.e.len) { c.s -= c.e.len; c.e = nextEdge(c.e); }
+      if (c.ox || c.oz) { const k = Math.exp(-c.speed * step / 3.5); c.ox *= k; c.oz *= k; if (Math.hypot(c.ox, c.oz) < 0.02) c.ox = c.oz = 0; }   // (easing into its lane)
+      let hops = 0; while (c.s >= c.e.len && hops++ < 8) onto(c, nextEdge(c.e), c.s - c.e.len);
       c.turnRate = near ? 6 * step : 1;
       place(c);
     }
