@@ -147,6 +147,7 @@ import { buildResortBeach } from './resort-beach.js';
 import { makeKit } from './leisure-kit.js';
 import { makeRundown, buildAdminEstate } from './home-styles.js';
 import { createSlum, createRent, SLUM_HOME, SLUM_HOME_Y, SLUM_HOME_YARD, slumGroundAt, RENT } from './slum.js';
+import { createBully } from './bully.js';
 import { upgradeHospital, upgradePort, upgradeNavy } from './civic-upgrades.js';
 import { buildVenueFences } from './venue-fences.js';
 import { buildRoadLinks, LINKS as ROAD_LINKS, linkGroundAt } from './road-links.js';
@@ -173,7 +174,7 @@ const controlPrefs=loadControlPreferences();
 let specialUnlocked=localStorage.getItem('specialUnlocked')==='true';
 let villainKills = Number(localStorage.getItem('villainKills')) || 0;
 let isVillain = villainKills > 0;
-let adventureServices=null,bridgeTraffic=null,worldExpansion=null,npcConversations=null,society=null,worldWatch=null,atlasWorld=null,worldIds=null,registryUserId=null,infoMarkets=null,story=null,bankPanel=null,system=null;const innovationsBuilt=[];
+let adventureServices=null,bridgeTraffic=null,worldExpansion=null,npcConversations=null,society=null,worldWatch=null,atlasWorld=null,worldIds=null,registryUserId=null,infoMarkets=null,story=null,bankPanel=null,system=null,bully=null;const innovationsBuilt=[];
 let navy=null,intercityRail=null,regionalFacilities=null;
 let worldMap=null,movieTv=null,worldAdvertising=null,capitalServiceBuildings=null;
 let onlineAccount=null;
@@ -4283,6 +4284,7 @@ function applyHit(e, h) {
   // people's explosions must never count against (or for) the player.
   const byPlayer = h.fromPlayer !== false && !h.police;
   if(byPlayer && e.kind==='npc') reputation.record('assault',e);
+  if(byPlayer && e.bully) bully?.provoked();   // you hit the bully: he hits back
   let dmg = h.dmg * dmgMul()*(byPlayer?(supportSkills?.damageMultiplier||1):1);
   e.lastHit = 0;
   if (e.kind === 'npc' && !e.cop) society?.onHit(e, byPlayer);   // they remember, and so do the people who saw it
@@ -4421,6 +4423,10 @@ function killEnemy(e, byPlayer = true) {
     const n = randomCorner();   // comes back later somewhere else in town
     e.spot = cornerPos(n);
     Object.assign(e.ped, { state: 'wander', node: n, prev: null, target: cornerPos(n), stop: null, bus: null });
+  } else if (e.bully) {   // the Cinder Row bully (bully.js): down for a minute, beaten for good
+    e.respawn = 60;
+    popText(at(e.root.position, 2.6), 'K.O.', 'break');
+    if (byPlayer) { gainXp(20); bully?.knockedOut(); }
   } else {
     e.respawn = 4;
     popText(at(e.root.position, 2.6), 'K.O.', 'break');
@@ -4702,7 +4708,7 @@ function updateFighter(e, dt) {
   const ai = e.ai, p = e.root.position;
   ai.cd -= dt; ai.dashCd -= dt;
   const dist = distXZ(p, player.position);
-  const aggro = !inCar && dist < 16 && distXZ(player.position, e.spot) < 22;
+  const aggro = !inCar && !e.calm && dist < 16 && distXZ(player.position, e.spot) < 22;   // (the bully stays calm until you stand up to him)
   let pose = null, moving = false;
 
   if (e.stun > 0) {
@@ -4743,7 +4749,9 @@ function updateFighter(e, dt) {
           const to = new THREE.Vector3(player.position.x - p.x, 0, player.position.z - p.z);
           const last = ai.combo === 2;
           if (to.length() < 2.5 && to.normalize().dot(f) > 0.3 && Math.abs(player.position.y - p.y) < 1.5) {
-            hurtPlayer(last ? 12 : 6, p, last ? 16 : 4, 'Attacked by ' + (e.labelName || 'a fighter'));
+            const hit = (last ? 12 : 6) * (e.hitScale || 1);
+            if (e.bully && stats.hp - hit < 20) { bully?.spare(); pvel.addScaledVector(to, 9); playerStun = 0.6; }   // the bully beats you, he doesn't kill you: a shove, no damage
+            else hurtPlayer(hit, p, last ? 16 : 4, 'Attacked by ' + (e.labelName || e.whoName || 'a fighter'));
           }
           fxSwoosh(at(p, 1.3).addScaledVector(f, 0.8), f, 0xff7675, ai.combo % 2);
         }
@@ -5188,7 +5196,7 @@ function updateEnemy(e, dt) {
         e.root.position.copy(e.spot || e.home);
         e.root.visible = true;
         if (e.h) e.h.rig.rotation.set(0, 0, 0);
-        if (e.h && e.kind !== 'npc') { e.root.rotation.y = -Math.PI / 2; popText(at(e.root.position, 2.4), 'RESET', 'info'); }
+        if (e.h && e.kind !== 'npc' && !e.bully) { e.root.rotation.y = -Math.PI / 2; popText(at(e.root.position, 2.4), 'RESET', 'info'); }
       }
       return;
     }
@@ -9402,7 +9410,7 @@ adminEdit=createAdminEdit({THREE,scene,camera,canvas:renderer.domElement,toast,
   roomDoors:()=>roomDoors,entranceDoors:()=>doors,walkIns:()=>walkIns,worldIdOf:o=>worldIds?.idOf(o),glow:m=>glowMats.push(m),
   near:(x,y,z,r)=>{const p=inCar&&driving?driving.group.position:player.position;if(Math.abs(p.y-y)<3.5&&Math.hypot(p.x-x,p.z-z)<r)return true;for(const v of vehicles)if(!v.disabled&&Math.abs(v.speed||0)>0.3&&Math.abs(v.group.position.y-y)<3.5&&Math.hypot(v.group.position.x-x,v.group.position.z-z)<r)return true;return false;}});
 adminToolsSetUp();
-system=createSystem({systemVoice,mood:(m,s)=>systemOrb?.feel(m,s),onOpen:()=>{systemOrb?.talk(3.5);},userId:()=>soloUserId||'guest',
+system=createSystem({bullySpot:()=>bully?.spot(),setWaypoint,systemVoice,mood:(m,s)=>systemOrb?.feel(m,s),onOpen:()=>{systemOrb?.talk(3.5);},userId:()=>soloUserId||'guest',
   admin:{on:()=>isAdmin,god:()=>adminGod,edit:()=>adminEdit?.toggle(true),tools:()=>adminTools?.open(),goHome:()=>{if(!adminEstate)return;if(inCar)exitVehicle(true);player.position.set(adminEstate.home.x,CURB,adminEstate.home.z);vy=0;toast('🏛 Home: Xenos Estate.');},toggleGod:()=>{adminGod=!adminGod;adminMaxed=false;try{localStorage.setItem('adminGod',adminGod?'1':'0');}catch{}toast(adminGod?'🛠 God mode on.':'🛠 God mode off: you can get hurt, hungry and tired again.');},revive:async()=>{await supabase.rpc('story_run_revive');},levelUp:()=>{gainXp(Math.max(1,xpToNext()-prog.xp));},
     questions:async()=>{const r=await supabase.rpc('dev_queries_open');if(r.error)throw r.error;return r.data||[];}},
   // the opening plays like a film: the camera moves through the home, the player can't control anything,
@@ -9516,6 +9524,8 @@ circus=buildCircus({scene,colliders,interactables,sitSpots,planeBlocks,makeTex,t
   resortBeach=buildResortBeach(leisureCtx,{z0:SEA_Z});poolZones.push(...resortBeach.pools);
   // Cinder Row: the slum north of Poison Land where everyone but the admin starts out (slum.js). Built before the road scan so its lanes count as roads.
   slum=createSlum({...leisureCtx,K:makeKit(leisureCtx),curb:CURB,drink:()=>{stats.energy=clamp(stats.energy+4,0,100);toast('💧 Warm water that tastes of the pipe. Better than nothing.');}});
+  // the opening's bully, on Cinder Row's main lane (bully.js, system.js)
+  bully=createBully({makeHumanoid,makeEnemy,groundY:(x,z)=>groundY(x,z,0),scene,toast,playerPos:()=>player.position,wanted:()=>!!system?.bullyWanted?.(),beaten:()=>system?.mark('bully')});
   // every flat door has an owner with a routine of their own (neighbours.js)
   neighbours = createNeighbours({ doors: slum.flatDoors, scene, colliders, interactables, toast, raiseWanted, hasTool, lockTool,
     hours: () => (dayTime * 24 + 6) % 24, day: () => Math.floor(reconstructionDays) % 7,
@@ -9980,7 +9990,7 @@ function frame() {
     transport.update(dt);
     activeRoadUsers.update(dt);
     for(const v of vehicles)resolveRailCollision(v,v.group.position.clone());
-    metro.update(dt,reconstructionDays*DAY_LEN);bg('regionalEnv',dt,()=>regionalEnvironment.update(reconstructionDays*DAY_LEN));bg('volcanic',dt,d=>volcanicIsland?.update(reconstructionDays*DAY_LEN,d));bg('ghostIsland',dt,d=>ghostIsland?.update(reconstructionDays*DAY_LEN,d));poisonLand?.update(dt);bg('cityLife',dt,d=>cityLife?.update(d));bg('supportSkills',dt,d=>supportSkills?.update(d));bg('cityServices',dt,d=>cityServices?.update(d));bridgeTraffic?.update(dt);bg('adventure',dt,d=>adventureServices?.update(d));navy?.update(dt);intercityRail?.update(dt);bg('regionalFac',dt,d=>regionalFacilities?.update(d));presidentialResidence?.update(dt,inCar&&driving?driving.group.position:player.position);motorcade?.update(dt,inCar&&driving?driving.group.position:player.position);guardedSites?.update(dt,inCar&&driving?driving.group.position:player.position,motorcade?.positions());bg('worldExp',dt,d=>worldExpansion?.update(d));npcConversations?.update(dt);bg('society',dt,d=>society?.update(d));story?.update(dt);system?.update(dt);seasons?.update(rawDt,dayTime>.55&&dayTime<.95);updateAdminGod();phone?.update(player.position,!inCar&&!swimming);systemOrb?.update(rawDt);bg('worldIds',dt,d=>worldIds?.update(d));bg('worldRegistry',dt,d=>worldRegistry?.update(d));bg('atlas',dt,d=>atlasWorld?.update(d,player.position));bg('worldWatch',dt,d=>worldWatch?.update(d));for(const b of innovationsBuilt)b.update(dt);
+    metro.update(dt,reconstructionDays*DAY_LEN);bg('regionalEnv',dt,()=>regionalEnvironment.update(reconstructionDays*DAY_LEN));bg('volcanic',dt,d=>volcanicIsland?.update(reconstructionDays*DAY_LEN,d));bg('ghostIsland',dt,d=>ghostIsland?.update(reconstructionDays*DAY_LEN,d));poisonLand?.update(dt);bg('cityLife',dt,d=>cityLife?.update(d));bg('supportSkills',dt,d=>supportSkills?.update(d));bg('cityServices',dt,d=>cityServices?.update(d));bridgeTraffic?.update(dt);bg('adventure',dt,d=>adventureServices?.update(d));navy?.update(dt);intercityRail?.update(dt);bg('regionalFac',dt,d=>regionalFacilities?.update(d));presidentialResidence?.update(dt,inCar&&driving?driving.group.position:player.position);motorcade?.update(dt,inCar&&driving?driving.group.position:player.position);guardedSites?.update(dt,inCar&&driving?driving.group.position:player.position,motorcade?.positions());bg('worldExp',dt,d=>worldExpansion?.update(d));npcConversations?.update(dt);bg('society',dt,d=>society?.update(d));story?.update(dt);system?.update(dt);bully?.update();seasons?.update(rawDt,dayTime>.55&&dayTime<.95);updateAdminGod();phone?.update(player.position,!inCar&&!swimming);systemOrb?.update(rawDt);bg('worldIds',dt,d=>worldIds?.update(d));bg('worldRegistry',dt,d=>worldRegistry?.update(d));bg('atlas',dt,d=>atlasWorld?.update(d,player.position));bg('worldWatch',dt,d=>worldWatch?.update(d));for(const b of innovationsBuilt)b.update(dt);
     urban.update(dayTime,dt);
     updateGates(dt);
     updateDungeon(dt);

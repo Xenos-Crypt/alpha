@@ -2,6 +2,25 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-11 — The opening quest: work out, then beat the Cinder Row bully
+
+**Owner's request:** Chapter 1 opens the same way for everyone: work out, then beat the bully. After that the quests follow what the player does. Because the world is open, a step the player has already done must count straight away.
+
+**Decision:**
+- `system.js`: a new Story Mode game starts with two quests in order. "Work out" is 20 push-ups. "Beat the bully" sets a waypoint to him. The daily quests begin only after the opening is done.
+- If the bully was beaten before the quest asked, the quest completes at once. The progress is kept in the System's save (`opening`, `flags`), which is wiped with a life like the rest.
+- The words of both quests can be set privately in the story table (node `ch1.opening`); the engine only has plain defaults.
+- Older saves below level 5 get the opening alongside their dailies; saves at level 5 or above skip it.
+- `bully.js` (new): the bully stands on Cinder Row's main lane at (716, 497.6), 16 m from the player's tenement. He is calm until the player hits him, or the quest is open and the player comes within 7 m. He is a street fighter with 120 HP whose punches do 0.6 of a normal fighter's.
+- He never kills: when a punch would take the player below 20 HP, he shoves them away instead, and leaves them alone until they walk away and come back. A Story Mode death costs a whole life, so the opening must never take one.
+- Knocked out, he is beaten for good: he gets up after a minute and only fights again if hit.
+
+**Tested:** `npm test` 85/85, no page errors. Headless, with a stand-in for the opening film:
+- In order: the workout quest appears after the film, and 20 push-ups complete it. The bully quest appears with a waypoint, and the bully squares up when the player walks up.
+- A fight at 21 HP: he never took the player below 20.
+- Knocking him out completes the quest and the opening.
+- Beaten before the quest: it completes as soon as it appears, with no waypoint.
+
 ## 2026-12-10 — A resident the Rule Keepers move on no longer cuts back across the block
 
 **Player report (world_bugs):** `petition:note:0,26:1796427618476` at (3, 655), just inside the Riverside gate: "glitch: this dude causing same issue in all the times of just staying there", with one picture: the junction at the end of the bridge, looking east along the street by the perimeter wall, a resident standing still on the pavement corner of the block east of the gate (about 9, 649), with the player's System orb in front.
