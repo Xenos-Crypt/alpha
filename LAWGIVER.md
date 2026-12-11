@@ -2,6 +2,32 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-11 (later) — The river bridge lands at Riverside's gate instead of 14 m inside the estate
+
+**Player report (world_bugs):** `petition:note:0,26:1796427618476` at (3, 655), still unfixed in the table. Its picture (described in the 12-10 entry) shows a resident standing still on the pavement corner east of the gate (about 9, 649). The walker loop behind it was fixed by #183, merged 2026-12-10; no `person-stuck` or other petition has arrived since (the newest row in world_bugs is from 12-09). In a headless watch at the spot this run, no Riverside walker stood still in `wander` apart from waiting at signals, so the report could not be reproduced after #183. It can be marked fixed. What was still wrong at that exact spot is the problem below, noted by the 12-10 run.
+
+**Cause (`main.js`, the river bridge):** Riverside's land and its perimeter wall begin at z 640, but the bridge (`BRIDGE_Z1 = 654`) ran on into the estate, with its ramp ending at z 658. The bridge's railings and their colliders (x ±6.9) stood across the street along the wall and across the pavement crossing at z 649. So the zebra between the corners (9, 649) and (-9, 649) could never be used: `pavementBlocked` was true, and residents at the corner beside the gate had only two ways to go instead of three. The junction at the gate (0, 640) also sat on the sloping bridge deck. A real bridge lands at its abutment on the bank, and the town's streets start where it ends.
+
+**Decision:**
+- `BRIDGE_Z1` is 636: the deck's ramp runs from z 628 down to street level at z 640, the line of the wall and gate.
+- The railing colliders on the Riverside ramp run on to the wall (z 639.7), so the ramp has no open side above the water.
+- The gate is as wide as the bridge (`gateHalf = BRIDGE_HALF_W`, 7 m, was 6), so the railings end on the gate posts. The bridge walkers at x ±5.9 also no longer brush the posts.
+
+**Tested:** `npm run build`, `npm test` 85/85, page loads with no errors. In the game (Story Mode, headless), before → after:
+- The crossing at z 649 from (9, 649) to (-9, 649): blocked by colliders at x ±7 → clear.
+- Next corners from (9, 649): 2 → 3 (the crossing is offered).
+- A Riverside resident put at (9, 649) and sent to (-9, 649), with the crossing's signal green, crossed in 7.9 s of game time.
+- Ground along both lanes (x ±3.3, z 600-690): a smooth ramp from 0.55 m at z 628 to 0.08 m at z 640. The largest step is 0.12 m at z 648, where the street's own surface starts (see below).
+- The ramp's sides are walled at z 632-639. The gate is open from x -5 to 5.
+- Street-level screenshots from (-12, 659) looking at the gate: before, the dark bridge railing runs past the wall and along the pavement into the estate. After, the zebra at z 649 is clear and the bridge ends at the gate.
+
+**Rejected / deferred:** no open issues. Open PR #163 (National Museum, the owner's to decide) touches other code and was left alone. The other unfixed petitions (`grass-on-road` 16, `building-on-road` 15, `car-in-building` 5) were not looked at this run.
+
+**Problems noted for later:**
+- Riverside's x 0 street reads 0.08 m and 0.2 m in turn along z (e.g. 0.08 at z 640-648, 0.2 from z 648.25, 0.08 at 660, 0.2 at 670): 0.12 m steps in the carriageway. Find which ground layer returns 0.2.
+- Still open: Riverside's perimeter wall (z 640) runs down the middle of the street at z 640, leaving only half a carriageway beside it.
+- Headless testing: the full game runs at about 2.5 frames a second in swiftshader, so a minute of watching is only about 8 s of game time. Rendering the whole scene with a cloned camera (`layers.enableAll()`) runs out of memory. Use Story Mode (World Mode does not start without the Supabase host), and keep test runs short.
+
 ## 2026-12-11 — The opening quest: work out, then beat the Cinder Row bully
 
 **Owner's request:** Chapter 1 opens the same way for everyone: work out, then beat the bully. After that the quests follow what the player does. Because the world is open, a step the player has already done must count straight away.

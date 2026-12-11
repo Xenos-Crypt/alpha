@@ -702,7 +702,10 @@ const insideCollider = p => colliders.some(c => c.circleRadius!=null ? Math.hypo
 
 // City layout: roads every 40m (10m wide), blocks in between with 15cm-high pavements.
 const CURB = 0.15;
-const BRIDGE_X = 0, BRIDGE_HALF_W = 7, BRIDGE_Z0 = 160, BRIDGE_Z1 = 654, BRIDGE_Y = CURB + 0.4;
+// The bridge lands at Riverside's bank: its ramp ends at the gate in the perimeter wall (z 640), where the land
+// begins. (It used to run on 14 m into the estate, to z 658, so its railings stood across the street along the wall
+// and the pavement crossing at z 649: residents on either side of the gate could never cross there.)
+const BRIDGE_X = 0, BRIDGE_HALF_W = 7, BRIDGE_Z0 = 160, BRIDGE_Z1 = 636, BRIDGE_Y = CURB + 0.4;
 const RIVERSIDE_Z0 = 640, RIVERSIDE_Z1 = 780, RIVERSIDE_X0 = -80, RIVERSIDE_X1 = 80;
 const CAPITAL_X0 = 120, CAPITAL_X1 = 440, CAPITAL_Z0 = 680, CAPITAL_Z1 = 920;
 // Bascule lift section of the river bridge — raises for ship traffic.
@@ -3250,7 +3253,8 @@ function signboard(text, x, y, z, width = 10, colour = '#15364a') {
     for (const [z0, z1] of runs) {
       { const a = Math.max(z0, BRIDGE_RAMP_A.z1), b = Math.min(z1, BRIDGE_RAMP_R.z0); if (b > a) box(0.3, 1.1, b - a, BRIDGE_X + side * (BRIDGE_HALF_W - 0.2), BRIDGE_Y + 0.55, (a + b) / 2, 0x3a3f45, false); }   // (the ramps have their own sloping railings)
       // Thin collider strip along each railing so you can't walk/drive off the edge into the water.
-      colliders.push({ minX: BRIDGE_X + side * (BRIDGE_HALF_W - 0.1) - 0.2, maxX: BRIDGE_X + side * (BRIDGE_HALF_W - 0.1) + 0.2, minZ: z0, maxZ: z1 });
+      // (on the Riverside end it runs on along the ramp's railing to the gate post, so the ramp has no open side)
+      colliders.push({ minX: BRIDGE_X + side * (BRIDGE_HALF_W - 0.1) - 0.2, maxX: BRIDGE_X + side * (BRIDGE_HALF_W - 0.1) + 0.2, minZ: z0, maxZ: z1 === BRIDGE_Z1 ? RIVERSIDE_Z0 - 0.3 : z1 });
     }
     for (let z = BRIDGE_Z0 + 10; z < BRIDGE_Z1; z += 24) addLampSpot(BRIDGE_X + side * (BRIDGE_HALF_W - 0.7), BRIDGE_Y, z);
   }
@@ -3331,7 +3335,7 @@ for (let cx = -2; cx <= 1; cx++) for (let cz = 16; cz <= 18; cz++) {
 }
 // Perimeter wall with a single gated entrance lined up with the bridge.
 {
-  const gateHalf = 6, wallH = 3, wallMatRiver = 0xcfc6ab;
+  const gateHalf = BRIDGE_HALF_W, wallH = 3, wallMatRiver = 0xcfc6ab;   // as wide as the bridge that lands here: its railings end on the gate posts
   // north wall, split either side of the gate
   box((RIVERSIDE_X1 - RIVERSIDE_X0) / 2 - gateHalf, wallH, 0.6, (RIVERSIDE_X0 - gateHalf) / 2, wallH / 2, RIVERSIDE_Z0, wallMatRiver);
   box((RIVERSIDE_X1 - RIVERSIDE_X0) / 2 - gateHalf, wallH, 0.6, (RIVERSIDE_X1 + gateHalf) / 2, wallH / 2, RIVERSIDE_Z0, wallMatRiver);
