@@ -9,6 +9,9 @@
 // - Death: wait 24 real hours. Then you come back as a new player: the opening plays again, you're level 1
 //   with nothing, and nobody remembers you. The server records every death and every new life (story-rebirth.sql).
 // - Some numbers are hidden from the player (tracked, never shown).
+// - The opening is the same for everyone: work out, then beat the Cinder Row bully. Only then do the daily
+//   quests begin. The world is open, so a step the player has already done (the bully already beaten) counts
+//   at once. The quests' own words can come from the story table (node ch1.opening); these are only the defaults.
 import * as THREE from 'three';
 
 export const DEATH_WAIT_MS = 24 * 60 * 60 * 1000;
@@ -43,6 +46,7 @@ export function createSystem(ctx) {
 
   function fresh() {
     return { on: false, day: null, quests: [], log: [], level5: false, deadUntil: 0, dropped: [], seen: [], life: 1, reborn: false,
+      opening: null, openingFirst: false, flags: {},   // the opening's step ('workout', 'bully', 'done'), and things the player has done
       // hidden: never shown to the player
       hidden: { bloodPower: 100, bloodMemory: 100, loyalty: 0, protagonistPoints: 0 } };
   }
@@ -172,7 +176,7 @@ body.cinema #hud,body.cinema #hotbar,body.cinema #inventoryBtn,body.cinema #nyCo
     }
     save();
     page.className = ''; ctx.cinema.end(); close();
-    if (st.on) refreshDay();
+    if (st.on) { startOpening(); refreshDay(); }
   }
 
   async function play(key) {
@@ -188,7 +192,7 @@ body.cinema #hud,body.cinema #hotbar,body.cinema #inventoryBtn,body.cinema #nyCo
       });
       if (choice) { st.log.push({ t: Date.now(), kind: 'choice', detail: (n.title || key) + ': ' + choice.label }); if (choice.flag) st.hidden[choice.flag] = (st.hidden[choice.flag] || 0) + (choice.by || 1); save(); return play(choice.next); }
     }
-    if (n.enable === 'system') { st.on = true; btn.hidden = false; refreshDay(); }
+    if (n.enable === 'system') { st.on = true; btn.hidden = false; startOpening(); refreshDay(); }
     save();
     if (n.next) return play(n.next);
     close();
@@ -249,9 +253,52 @@ body.cinema #hud,body.cinema #hotbar,body.cinema #inventoryBtn,body.cinema #nyCo
       return c;
     }).filter(Boolean);
   }
+  // ---- the opening: the same two quests for everyone, in order ----
+  const OPENING = {
+    workout: { id: 'open.workout', title: 'Work out', detail: 'Twenty push-ups. Open the System and do them, one at a time.', kind: 'reps', exercise: 'push-up', target: 20, xp: 40 },
+    bully: { id: 'open.bully', title: 'Beat the bully', detail: 'A man on the main lane of Cinder Row pushes people around. Stand up to him and put him on the ground.', kind: 'beat', target: 1, xp: 120 },
+  };
+  async function openingQuest(step) {
+    const words = (await node('ch1.opening'))?.quests?.find(q => q.id === OPENING[step].id);   // the story table may word them its own way
+    const q = { ...OPENING[step], progress: 0, done: false, daily: false, opening: true };
+    if (words?.title) q.title = String(words.title).slice(0, 80);
+    if (words?.detail) q.detail = String(words.detail).slice(0, 400);
+    return q;
+  }
+  let openingBusy = false;
+  async function startOpening() {
+    if (!st.on || openingBusy || st.opening === 'done') return;
+    openingBusy = true;
+    try {
+      st.opening ||= 'workout';
+      const step = st.opening, want = OPENING[step];
+      if (!st.quests.some(q => q.id === want.id)) {
+        const q = await openingQuest(step);
+        st.quests.unshift(q);
+        ctx.toast(`◆ [SYSTEM] New quest: ${q.title}`);
+        if (step === 'bully' && !st.flags.bully) { const at = ctx.bullySpot?.(); if (at) ctx.setWaypoint?.({ name: 'The bully, Cinder Row main lane', x: at.x, z: at.z }); }
+        save();
+      }
+      // already done before the quest asked for it: it counts at once
+      const q = st.quests.find(x => x.id === want.id);
+      if (q && !q.done && step === 'bully' && st.flags.bully) { q.progress = q.target; complete(q, 'already beaten'); }
+    } finally { openingBusy = false; }
+  }
+  function openingStepDone(q) {
+    if (q.id === OPENING.workout.id) { st.opening = 'bully'; save(); setTimeout(startOpening, 1500); }
+    else if (q.id === OPENING.bully.id) { st.opening = 'done'; save(); setTimeout(refreshDay, 2500); }
+  }
+  // something the player did that a quest may ask for later (kept even before any quest asks)
+  function mark(flag) {
+    if (st.flags[flag]) return;
+    st.flags[flag] = Date.now(); save();
+    if (flag === 'bully') bump('beat', 1);
+  }
+
   async function refreshDay() {
     const today = dayKey();
     if (st.day === today) return;
+    if (st.openingFirst && st.opening !== 'done') return;   // a new game: the dailies wait until the opening is done
     st.day = today;
     st.quests = st.quests.filter(q => !q.daily && !q.done && !q.failed);   // story quests carry over, dailies don't
     save();
@@ -281,6 +328,7 @@ body.cinema #hud,body.cinema #hotbar,body.cinema #inventoryBtn,body.cinema #nyCo
     const dailies = st.quests.filter(x => x.daily);
     if (q.daily && dailies.every(x => x.done)) ctx.toast('◆ [SYSTEM] All daily quests complete.');
     if (ctx.level() > before) st.log.push({ t: Date.now(), kind: 'level', detail: 'reached level ' + ctx.level() });
+    if (q.opening) openingStepDone(q);
     if (before < 5 && ctx.level() >= 5 && !st.level5) { st.level5 = true; node('ch1.level5').then(n => n && setTimeout(() => play('ch1.level5'), 1200)); }
     save(); askSoon();
   }
@@ -297,11 +345,11 @@ body.cinema #hud,body.cinema #hotbar,body.cinema #inventoryBtn,body.cinema #nyCo
     for (const q of shown) {
       const d = document.createElement('div'); d.className = 'q' + (q.done ? ' done' : '');
       const unit = q.kind === 'run' ? ' m' : q.kind === 'gold' ? ' gold' : '';
-      const measured = q.kind !== 'open' && q.kind !== 'visit';
+      const measured = q.kind !== 'open' && q.kind !== 'visit' && q.kind !== 'beat';
       d.innerHTML = `<b></b><div class="d"></div><div class="m"></div>` + (measured ? `<div class="bar"><i style="width:${Math.round(q.progress / q.target * 100)}%"></i></div>` : '');
       d.querySelector('b').textContent = (q.done ? '✓ ' : '') + q.title + (q.daily ? '' : '   [ quest ]');
       d.querySelector('.d').textContent = q.detail || '';
-      d.querySelector('.m').textContent = (measured ? `${Math.floor(q.progress)}${unit} / ${q.target}${unit}   ·   ` : q.kind === 'visit' ? `Go to: ${q.place}   ·   ` : '') + `+${q.xp} XP`;
+      d.querySelector('.m').textContent = (measured ? `${Math.floor(q.progress)}${unit} / ${q.target}${unit}   ·   ` : q.kind === 'visit' ? `Go to: ${q.place}   ·   ` : q.kind === 'beat' ? 'Cinder Row, the main lane   ·   ' : '') + `+${q.xp} XP`;
       if (q.kind === 'reps' && !q.done) {
         const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Do one ' + q.exercise; b.style.marginTop = '8px';
         b.onclick = () => rep(q.exercise, b); d.append(b);
@@ -397,7 +445,7 @@ body.cinema #hud,body.cinema #hotbar,body.cinema #inventoryBtn,body.cinema #nyCo
     active: () => st.on,
     dead: () => st.deadUntil > Date.now(),
     // a brand-new Story Mode game: wipe the System and play the opening
-    async begin(life = 1) { st = fresh(); st.life = life; save(); btn.hidden = true; ctx.server?.start().catch(() => {}); if (ctx.cinema) await film(START_KEY); else await play(START_KEY); },
+    async begin(life = 1) { st = fresh(); st.life = life; st.openingFirst = true; save(); btn.hidden = true; ctx.server?.start().catch(() => {}); if (ctx.cinema) await film(START_KEY); else await play(START_KEY); },
     // continuing: restore the button, the markers, and the death wait if it isn't over
     // `run` is the server's record: if it exists the System stays on even when this device lost its save,
     // and its death wait counts even if the browser's was wiped
@@ -410,11 +458,17 @@ body.cinema #hud,body.cinema #hotbar,body.cinema #inventoryBtn,body.cinema #nyCo
         else if (run.life > st.life && !st.reborn) st.life = run.life;
         save();
       }
+      st.flags ||= {};
+      // saves from before the opening existed: a new-ish player still gets it, anyone further on has outgrown it
+      if (st.on && !st.opening) { st.opening = ctx.level() < 5 ? 'workout' : 'done'; save(); }
       btn.hidden = !st.on; placeDropped();
       if (st.reborn) { if (st.deadUntil > Date.now()) deathScreen(); else startOver(); }   // died last time: wait, then start again as someone new
-      else if (st.on) refreshDay(); },
+      else if (st.on) { startOpening(); refreshDay(); } },
     died,
     note,
+    mark,
+    // the bully's quest is open: he'll take it up when you come close
+    bullyWanted: () => st.on && st.opening === 'bully' && !st.flags.bully,
     quests: () => st.quests.filter(q => !q.failed),
     toggle() { if (open && page.dataset.view === 'window') close(); else showWindow(); },
     show() { if (!(open && page.dataset.view === 'window')) showWindow(); },
