@@ -68,7 +68,7 @@ export function buildMotorcade(ctx) {
     ['ambulance', 0xf5f6fa, null, 'Motorcade ambulance', { s: main.along(291, 760) }],
     ['police', 0xf5f6fa, null, 'Motorcade police car (tail)', { s: main.along(300, 760) }],
   ];
-  const homeS = i => main.along(612, 972) - i * GAP;   // parked at home: in a line along the forecourt, the motorbikes in front
+  const homeS = i => main.along(606, 972) - i * GAP;   // parked at home: in a line along the forecourt, the motorbikes in front
   const cars = LINE.map(([kind, colour, style, name, park], i) => {
     const v = makeVehicle(kind === 'limo' ? 'car' : kind, colour, style); if (!v) return null;
     if (kind === 'limo') { v.group.scale.set(1.08, 1.06, 1.34); v.limo = true; }   // a stretched, heavy saloon
@@ -180,12 +180,12 @@ export function buildMotorcade(ctx) {
         let stop = false;
         for (let j = 0; j < k; j++) if (ahead(order[j].v.group.position, GAP - 1)) { stop = true; break; }
         if (!stop && ahead(p, 6)) stop = true;   // you, on foot or in a car, in its way
-        if (!stop && c.blockedFor < 4) for (const o of ctx.vehicles) if (!o.motorcade && !o.disabled && ahead(o.group.position, 7)) { stop = true; break; }
-        c.blockedFor = stop ? c.blockedFor + dt : 0;
-        if (stop && c.blockedFor > 4) stop = order.slice(0, k).some(o => ahead(o.v.group.position, GAP - 1)) || ahead(p, 6);   // traffic that won't move: the police wave it aside
+        // other traffic in the way: it waits a moment, then the police wave it aside and the motorcade goes by
+        c.passFor = Math.max(0, (c.passFor || 0) - dt);
+        if (!stop && !c.passFor) { let traffic = false; for (const o of ctx.vehicles) if (!o.motorcade && !o.disabled && ahead(o.group.position, 7)) { traffic = true; break; } if (traffic) { c.blockedFor += dt; if (c.blockedFor > 3) { c.passFor = 10; c.blockedFor = 0; } else stop = true; } else c.blockedFor = 0; }
         if (c.yaw != null && facingOff(c) > 0.5) want = facingOff(c) > 1.6 ? 0 : Math.min(want, 1.2);   // still turning round: it turns on the spot first, then creeps
         c.v.speed = THREE.MathUtils.lerp(c.v.speed, stop ? 0 : want, Math.min(1, dt * (stop ? 6 : 1.6)));
-        turnDt = dt; place(c, c.s + dir * c.v.speed * dt); turnDt = null;
+        turnDt = dt; place(c, Math.max(0, Math.min(c.path.total, c.s + dir * c.v.speed * dt))); turnDt = null;
         if (c.v.bikeRider) c.v.bikeRider.root.visible = true;
       });
       if (done) arrive();
