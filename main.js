@@ -54,8 +54,8 @@ import {buildCityServices,taxiRoute} from './city-services.js';
 import {requireUsername,createOnlineAvatars} from './online-players.js';
 import {createRoomChat} from './room-chat.js';
 import {buildCityLife,waterFootprint} from './city-life.js';
-import {buildPoisonLand,poisonBossMultiplier,SPUR as POISON_SPUR} from './poison-land.js';
-import {buildHighlandForest,buildVolcanicIsland} from './forest-volcano.js';
+import {buildPoisonLand,poisonBossMultiplier} from './poison-land.js';
+import {buildHighlandForest} from './forest-volcano.js';
 import {buildGhostIsland} from './ghost-island.js';
 import {createWorldAudio} from './world-audio.js';
 import {createHosting,ROOM_CITIES} from './hosting.js';
@@ -548,7 +548,7 @@ let interiorFloorAt = null;   // upper floors, lifts and stairs inside buildings
 let resistingUntil = 0;   // you fought the police or the military recently: the patrol ships may open fire (arrest first otherwise)
 let wilds = null;   // the forests along the south, the hidden church and the snow monsters outside the shield (wilds.js)
 let skyCity = null, deepCity = null, shipyard = null, spaceWing = null;   // shipyard: Orbital Forge (spaceships.js)   // Skyhaven (sky-city.js) and Deephaven (deep-city.js)
-let spaceCentre = null, volcanicIsland = null, ghostIsland = null, worldAudio = null;
+let spaceCentre = null, ghostIsland = null, worldAudio = null;
 let harbour = null, townPlaces = null, transport = null, harbourBridge = null, urban = null, sewers = null, regionalEnvironment = null, metro = null;
 const buildings = [];      // every city building, so it can be destroyed
 
@@ -718,7 +718,6 @@ function bridgeRamp(z, h) {
 const liftPlaneBlocks=[];
 let bridgeLeafNorth = null, bridgeLeafSouth = null, bridgeLiftAngle = 0, bridgeLiftState = 'down', bridgeLiftT = 20;
 const bridgePostLights = [], bridgeWarnStrips = [];
-const ISLAND = new THREE.Vector3(-220, 0, 500), ISLAND_R = 24;
 const ROUNDABOUT_CENTRES=[];
 function groundY(x, z, bodyY = null) {
   if (z < -9000) { const raceFloor = race?.groundAt(x, z); if (raceFloor != null) return raceFloor; }   // Ashford Racing track worlds
@@ -746,7 +745,6 @@ function groundY(x, z, bodyY = null) {
   const baseFloor=basements?.groundAt(x,z);if(baseFloor!=null)return baseFloor;   // the mansions' basement level (its pool is sunk)
   const adminFloor=adminEstate?.groundAt(x,z,bodyY??player?.position.y??0);if(adminFloor!=null)return adminFloor;   // the admin estate (its raised pool deck)
   const slumFloor=slumGroundAt(x,z,bodyY??(inCar&&driving?driving.group.position.y:player?.position.y));if(slumFloor!=null)return slumFloor;   // (the tenement's floors, stairs and balcony depend on how high you are)   // Cinder Row: dirt plots and lanes
-  const volcanicFloor=volcanicIsland?.groundAt(x,z);if(volcanicFloor!=null)return volcanicFloor;
   const ghostFloor=ghostIsland?.groundAt(x,z);if(ghostFloor!=null)return ghostFloor;
   const spaceFloor=spaceCentre?.groundAt(x,z,bodyY??player.position.y);if(spaceFloor!=null)return spaceFloor;
   if(ROUNDABOUT_CENTRES.some(([cx,cz])=>Math.hypot(x-cx,z-cz)<9.5))return .17;
@@ -773,7 +771,6 @@ function groundY(x, z, bodyY = null) {
     const lx3 = ((x % 40) + 40) % 40, lz3 = ((z % 40) + 40) % 40;
     return lx3 > 6 && lx3 < 34 && lz3 > 6 && lz3 < 34 ? CURB : 0;
   }
-  if (Math.hypot(x - ISLAND.x, z - ISLAND.z) < ISLAND_R) return CURB;   // Driftwood Island, out in the sea
   if (x >= -300 && x <= 300 && z > 187 && z < 900 && !(x > 18 && x < 22 && z < 206)) return -2;
   if (x > 1000) return 0;                                    // dungeon arena floor
   if (x > 18 && x < 22 && z > 164 && z < 206) return CURB;   // harbour pier
@@ -3248,8 +3245,8 @@ function signboard(text, x, y, z, width = 10, colour = '#15364a') {
     bridgeWarnStrips.push(strip);
   }
   for (const side of [-1, 1]) {
-    // (the west railing stops where the road to Poison Land's island branches off: poison-land.js)
-    const runs = side < 0 ? [[BRIDGE_Z0, POISON_SPUR.z - POISON_SPUR.half], [POISON_SPUR.z + POISON_SPUR.half, BRIDGE_Z1]] : [[BRIDGE_Z0, BRIDGE_Z1]];
+    // (both railings run the whole way: the spur to Poison Land's island went when Poison Land was buried)
+    const runs = [[BRIDGE_Z0, BRIDGE_Z1]];
     for (const [z0, z1] of runs) {
       { const a = Math.max(z0, BRIDGE_RAMP_A.z1), b = Math.min(z1, BRIDGE_RAMP_R.z0); if (b > a) box(0.3, 1.1, b - a, BRIDGE_X + side * (BRIDGE_HALF_W - 0.2), BRIDGE_Y + 0.55, (a + b) / 2, 0x3a3f45, false); }   // (the ramps have their own sloping railings)
       // Thin collider strip along each railing so you can't walk/drive off the edge into the water.
@@ -3919,80 +3916,7 @@ function makeBoat() {
 const boat = makeBoat();
 boat.group.position.set(PIER.x + 4, 0, 195);
 
-// =====================================================================
-// DRIFTWOOD ISLAND: a small island out in the sea, plus a public ferry
-// running between it and the harbour pier (board/leave like a bus).
-// =====================================================================
-{
-  const sand = new THREE.Mesh(new THREE.CircleGeometry(ISLAND_R, 32), sandMat);
-  sand.rotation.x = -Math.PI / 2; sand.position.set(ISLAND.x, CURB + 0.02, ISLAND.z); scene.add(sand);
-  for (let i = 0; i < 10; i++) {
-    const a = rand() * Math.PI * 2, r = rand() * (ISLAND_R - 4);
-    const px = ISLAND.x + Math.cos(a) * r, pz = ISLAND.z + Math.sin(a) * r;
-    const trunk = mesh(new THREE.CylinderGeometry(0.18, 0.26, 4.5, 6), 0x8a6b45);
-    trunk.position.set(px, CURB + 2.25, pz); trunk.rotation.z = (rand() - 0.5) * 0.25;
-    for (let f = 0; f < 6; f++) {
-      const frond = mesh(new THREE.ConeGeometry(0.35, 2.6, 4), 0x2f8f4a);
-      frond.position.set(px, CURB + 4.6, pz);
-      frond.rotation.set(Math.PI / 2.3, 0, (f / 6) * Math.PI * 2);
-    }
-    colliders.push({ minX: px - 0.3, maxX: px + 0.3, minZ: pz - 0.3, maxZ: pz + 0.3 });
-  }
-  box(3, 0.3, 10, ISLAND.x, CURB + 0.15, ISLAND.z - ISLAND_R - 4, woodMatPlain, false);
-  signboard('DRIFTWOOD ISLAND', ISLAND.x, CURB + 3, ISLAND.z - ISLAND_R - 10, 12, '#1d4a3a');
-  addBench(ISLAND.x + 4, ISLAND.z, Math.PI / 2);
-
-  const ferry = makeBoat();
-  const ferryDockA = new THREE.Vector3(PIER.x + 4, 0, 192), ferryDockB = new THREE.Vector3(ISLAND.x, 0, ISLAND.z - ISLAND_R - 8);
-  ferry.group.position.copy(ferryDockA);
-  const ferryState = { at: 'A', doors: true, wait: 6, routeIndex:0 };
-  const ferryRoute=[ferryDockA,new THREE.Vector3(25,0,220),new THREE.Vector3(25,0,408),new THREE.Vector3(-45,0,408),new THREE.Vector3(-270,0,408),new THREE.Vector3(-270,0,460),ferryDockB];
-  const ferryInteract = { pos: ferryDockA.clone(), r: 3, label: 'Board the ferry to Driftwood Island', action: () => {
-    if (riding || inCar || sitting) { toast("Finish what you're doing first."); return; }
-    if (ferryRider) { ctxLeaveFerry(); return; }
-    if (!ferryState.doors) { toast('Wait for the ferry to dock.'); return; }
-    boardFerry();
-  } };
-  interactables.push(ferryInteract);
-  let ferryRider = null;
-  function boardFerry() {
-    ferryRider = player.position.clone();
-    player.visible = false;
-    ferryInteract.label = 'Leave the ferry';
-  }
-  function ctxLeaveFerry() {
-    const dock = ferryState.at === 'A' ? ferryDockA : ferryDockB;
-    player.position.set(dock.x + 3, 0, dock.z);
-    player.position.y = groundY(player.position.x, player.position.z);
-    player.visible = true;
-    ferryRider = null;
-    ferryInteract.label = 'Board the ferry to Driftwood Island';
-  }
-  addTask({ dur: 1e9, update(dt) {
-    ferryInteract.pos.copy(ferry.group.position);
-    if (ferryRider) player.position.set(ferry.group.position.x, groundY(ferry.group.position.x, ferry.group.position.z), ferry.group.position.z);
-    if (ferryState.doors) {
-      ferryState.wait -= dt;
-      if (ferryState.wait <= 0) { ferryState.doors = false;ferryState.routeIndex=ferryState.at==='A'?1:ferryRoute.length-2; }
-      return;
-    }
-    const target = ferryRoute[ferryState.routeIndex];
-    const delta = target.clone().sub(ferry.group.position), dist = delta.length();
-    if (dist < 1) {
-      ferry.group.position.copy(target);
-      const final=ferryState.at==='A'?ferryRoute.length-1:0;
-      if(ferryState.routeIndex!==final){ferryState.routeIndex+=ferryState.at==='A'?1:-1;return;}
-      ferryState.at = ferryState.at === 'A' ? 'B' : 'A';
-      ferryState.doors = true; ferryState.wait = 8;
-      if (ferryRider) ctxLeaveFerry();
-      return;
-    }
-    const next=ferry.group.position.clone().addScaledVector(delta.normalize(),Math.min(dist,9*dt));
-    if(!shipCanAdvance({x:ferry.group.position.x,z:ferry.group.position.z,length:5},next.x,BRIDGE_X,GAP0,GAP1,bridgeLiftAngle)||!waterFootprint(next.x,next.z,Math.atan2(delta.x,delta.z),5,2.2,navigableSea)){return;}
-    ferry.group.position.copy(next);
-    ferry.group.rotation.y = Math.atan2(delta.x, delta.z);
-  } });
-}
+// (Driftwood Island and its ferry were removed: the sea islands are gone)
 
 // =====================================================================
 // AIRFIELD + FLYABLE PLANES (west of the city)
@@ -6771,7 +6695,6 @@ function exitVehicle(force = false) {
   if (v.kind === 'boat') {   // step off onto the pier
     const island=regionalEnvironment?.islands.find(i=>Math.hypot(v.group.position.x-i.x,v.group.position.z-i.z)<i.r+14);
     if(island)player.position.set(island.x,.2,island.z-island.r+2);
-    else if(Math.hypot(v.group.position.x-ISLAND.x,v.group.position.z-ISLAND.z)<ISLAND_R+14)player.position.set(ISLAND.x,CURB,ISLAND.z-ISLAND_R+2);
     else player.position.copy(v.group.position).add(new THREE.Vector3(2,.2,0));
   } else {
     const side = v.kind === 'bus' ? 2.4 : v.kind === 'plane' ? 4 : v.kind === 'mech' ? 3.2 : v.kind === 'tank' ? 2.4 : v.workMachine ? v.radius + 0.8 : 2;
@@ -7796,7 +7719,6 @@ function isSeaWater(x,z,bodyY = null) {
   if (x > BRIDGE_X - BRIDGE_HALF_W && x < BRIDGE_X + BRIDGE_HALF_W) return z>=GAP0&&z<=GAP1&&liftBridgeSurface(z,bridgeLiftAngle,BRIDGE_Y,GAP0,GAP1).height==null;
   if (x >= RIVERSIDE_X0 && x <= RIVERSIDE_X1 && z >= RIVERSIDE_Z0) return false;
   if (x >= CAPITAL_X0 && x <= CAPITAL_X1 && z >= CAPITAL_Z0) return false;
-  if (Math.hypot(x - ISLAND.x, z - ISLAND.z) < ISLAND_R) return false;
   return x>=-300&&x<=300&&z>SEA_Z&&z<900&&!(x>18&&x<22&&z<206)&&harbour?.groundAt(x,z)==null;
 }
 function updateSwimming(dt) {
@@ -9036,15 +8958,20 @@ mobileControls = setupMobileControls({
   shiftGear,gateInfo:()=>{const gate=inspectedGate||nearestGate();return gate?gateInfoHtml(gate):null;},resume:requestGameControl,layoutChanged:applyLayout,
   editingLayout: () => layoutEditMode
 });
-poisonLand=buildPoisonLand({scene,box,makeTex,colliders,bridgeY:BRIDGE_Y,interactables,toast,makeMonster,removeEnemy,removeGate,destinations:townPlaces.destinations,playerPosition:()=>player.position,inDungeon:()=>!!dungeon,hurt:(d,p,k)=>hurtPlayer(d,p,k,'Toxic gas and waste (Poison Land)'),
-createGate(o){const gm=makeGateMesh(0x92ed2a),pos=new THREE.Vector3(o.x,o.y||0,o.z),rank=rankOf(o.level),gate=Object.assign(gm,{pos,level:o.level,rank,stars:rank+1,theme:'poison',tier:tierOf(o.level),name:o.name,persistent:o.persistent,finalBoss:o.finalBoss,poisonCity:true});gm.group.position.copy(pos);gm.disc.userData.gate=gate;gates.push(gate);return gate;}});
-await startupStage(35,'Preparing islands and countryside...');
+// BURIED PLACES: Poison Land and the ghost island (Boneharrow, with the Bone Crypt) are no longer out in the sea.
+// They're kept for the story (the poison power user and the necromancer), buried deep under the ground where they
+// stood: built as before, then moved into a hidden group far below the surface, with nothing of them left up top
+// (no walls, no signs, no prompts, no monsters, no gates, no map entries, no road). Nothing runs in them. The admin
+// still has their locations (admin tools > places).
+const BURIED_DEPTH=500,buried=new THREE.Group();buried.name='Buried places';buried.position.y=-BURIED_DEPTH;buried.visible=false;scene.add(buried);
+const buriedPlaces={places:[]};
+function bury(build){const before=new Set(scene.children),dest=[];const r=build(dest);for(const o of [...scene.children])if(!before.has(o)&&o!==buried){scene.remove(o);buried.add(o);}for(const d of dest)buriedPlaces.places.push({...d,name:`${d.name} (buried underground)`});return r;}
+const buriedBox=(w,h,d,x,y,z,c)=>box(w,h,d,x,y,z,c,false),noMonster=()=>({alive:false,root:new THREE.Object3D()});
+buriedPlaces.poisonLand=bury(dest=>buildPoisonLand({scene,box:buriedBox,makeTex,colliders:[],bridgeY:BRIDGE_Y,interactables:[],toast,makeMonster:noMonster,removeEnemy(){},removeGate(){},createGate:o=>({...o}),destinations:dest,playerPosition:()=>player.position,inDungeon:()=>false,hurt(){}}));
+buriedPlaces.ghostIsland=bury(dest=>buildGhostIsland({scene,box:buriedBox,interactables:[],toast,stats,destinations:dest,signboard,rand}));
+await startupStage(35,'Preparing the countryside...');
 buildHighlandForest({scene,colliders,insideCollider,groundY,addBird});
-volcanicIsland=buildVolcanicIsland({scene,box,interactables,toast,playerPosition:()=>player.position,hurt:(d,p,k)=>hurtPlayer(d,p,k,'Lava and volcanic heat')});regionalEnvironment.islands.push(volcanicIsland.island);
-ghostIsland=buildGhostIsland({scene,box,interactables,toast,stats,destinations:townPlaces.destinations,signboard,rand});regionalEnvironment.islands.push(ghostIsland.island);
-cityLife=buildCityLife({level:()=>prog.level,openSkills:()=>supportSkills?.show(true),scene,interactables,toast,islands:[...regionalEnvironment.islands,{name:'Driftwood Island',x:ISLAND.x,z:ISLAND.z,r:ISLAND_R}],groundY,makePerson:makeHumanoid,animatePerson:(h,moving,dt)=>animateHumanoid(h,null,moving,false,true,dt),killCount:()=>monsterQuestKills,reward(gold,xp){stats.gold+=gold;gainXp(xp);},removeGate,createGate(o){const gm=makeGateMesh(0xa883ff),pos=new THREE.Vector3(o.x,0,o.z),rank=rankOf(o.level),gate=Object.assign(gm,{pos,level:o.level,rank,stars:rank+1,theme:o.theme,tier:tierOf(o.level),name:o.name,persistent:o.persistent,capitalGate:true});gm.group.position.copy(pos);gm.disc.userData.gate=gate;gates.push(gate);return gate;}});
-for(let i=0;i<6;i++)addWildlife('skeleton',ghostIsland.chamberCentre.x+(rand()-0.5)*14,ghostIsland.chamberCentre.z+(rand()-0.5)*14);
-for(let i=0;i<12;i++)addWildlife('skeleton',-80+Math.sin(i*2)*18,480+Math.cos(i*2)*17);
+cityLife=buildCityLife({level:()=>prog.level,openSkills:()=>supportSkills?.show(true),scene,interactables,toast,islands:[...regionalEnvironment.islands],groundY,makePerson:makeHumanoid,animatePerson:(h,moving,dt)=>animateHumanoid(h,null,moving,false,true,dt),killCount:()=>monsterQuestKills,reward(gold,xp){stats.gold+=gold;gainXp(xp);},removeGate,createGate(o){const gm=makeGateMesh(0xa883ff),pos=new THREE.Vector3(o.x,0,o.z),rank=rankOf(o.level),gate=Object.assign(gm,{pos,level:o.level,rank,stars:rank+1,theme:o.theme,tier:tierOf(o.level),name:o.name,persistent:o.persistent,capitalGate:true});gm.group.position.copy(pos);gm.disc.userData.gate=gate;gates.push(gate);return gate;}});
 supportSkills=createSupportSkills({level:()=>prog.level,counters:()=>({kills:monsterQuestKills,dungeons:supportCounters.dungeons,bosses:supportCounters.bosses}),toast,
 changed(){specialUnlocked=!!supportSkills?.equipped;buildHotbar();if(alignmentUserId)try{localStorage.setItem('support:'+alignmentUserId,JSON.stringify({skill:supportSkills.snapshot(),counters:supportCounters,kills:monsterQuestKills}));}catch{}},
 pause(){locked=false;mouseHeld=false;for(const key in keys)keys[key]=false;document.exitPointerLock();$('start').style.display='none';},resume(){if(!boardOpen&&!settingsOpen)requestGameControl();},
@@ -9437,7 +9364,7 @@ system=createSystem({bullySpot:()=>bully?.spot(),setWaypoint,systemVoice,mood:(m
   onFoot:()=>!inCar&&!riding&&!swimming&&!sitting&&!busRide&&!skyCity?.rider&&!metro?.rider&&!transport?.rider&&!cityServices?.rider&&!intercityRail?.rider&&!navy?.rider&&!helipads?.flying&&!spaceCentre?.rider,
   takeBelongings:()=>{const b={gold:stats.gold,items:inventory.splice(0)};stats.gold=0;renderInventory?.();return b;},
   giveBelongings:b=>{stats.gold+=b.gold||0;inventory.push(...(b.items||[]));renderInventory?.();},
-  gold:()=>stats.gold,places:()=>townPlaces?.destinations||[],
+  gold:()=>stats.gold,places:()=>[...(townPlaces?.destinations||[]),...buriedPlaces.places],
   // what the Quest Director sees of the player right now
   snapshot:()=>{const p=player.position,pl=(townPlaces?.destinations||[]).reduce((b,d)=>{const dd=Math.hypot(d.x-p.x,d.z-p.z);return dd<b.d?{d:dd,name:d.name}:b;},{d:Infinity,name:''});
     return{gold:Math.floor(stats.gold),hp:Math.round(stats.hp),maxHp:Math.round(maxHp()),hunger:Math.round(stats.hunger),energy:Math.round(stats.energy),wanted:Math.round(wanted),
@@ -9859,7 +9786,7 @@ const GRASS_TUFTS = true;
 const GRASS_DENSITY = { low: 3000, medium: 10000, high: 15000, ultra: 20000 };
 if (!GRASS_TUFTS) { grass.mesh.visible = false; grass.setCount(0); }
 const visualAssetsReady=upgradeWorldMaterials({scene,grass:grassTex,lawn:lawnTex,ground:groundTex,paving:paveTex,wood:woodTex,roof:roofTex,roadMaterial:roads.material,facades:facades.map(f=>f.color),anisotropy:Math.min(maxAniso,8),detailed:gfxQuality!=='low'});
-worldMap=createWorldMap({buildings:()=>buildings,landmarks:()=>[...civicBuildings.filter(b=>/school|hospital|museum|police|bank/i.test(b.name||'')).map(b=>({x:b.x,z:b.z,w:b.maxX-b.minX,d:b.maxZ-b.minZ,h:b.type==='school'?7:9,color:b.type==='school'?0xd8b880:0xb4bdc8})),...townPlaces.rooms.map(r=>({x:r.x,z:r.z,w:r.w,d:r.d,h:6})),...(capitalServiceBuildings?.services||[]).map(([name,x,z,color])=>({x,z,w:22,d:18,h:6,color})),...cityServices.dealers.map(d=>({x:d.x,z:d.z,w:22,d:20,h:5,color:0x789bb1}))],destinations:()=>[...townPlaces.destinations,...(isAdmin?wilds?.hidden||[]:[]),...civicBuildings.filter(b=>/school|hospital|museum|police|bank/i.test(b.name||'')).map(b=>({name:b.name,x:b.x,z:b.z})),...(capitalServiceBuildings?.services||[]).map(([name,x,z])=>({name,x,z})),...regionalEnvironment.islands.map(i=>({name:i.name,x:i.x,z:i.z-i.r+3})),...cityServices.dealers.map((d,i)=>({name:d.city+' car dealership '+(i%3+1),x:d.x,z:d.z-12})),...cityServices.offices.map(d=>({name:d.city+' tourist office',x:d.x,z:d.z-12})),...metro.stations.map(s=>({name:s.name+' subway station',x:s.x,z:s.z}))],islands:()=>[...regionalEnvironment.islands,{name:'Driftwood Island',x:ISLAND.x,z:ISLAND.z,r:ISLAND_R}],position:()=>inCivicInterior?civicReturnPos:metro.underground?metro.stations.reduce((a,b)=>Math.abs(player.position.x-a.tx)<Math.abs(player.position.x-b.tx)?a:b):spaceCentre.inSpace?{x:420,z:684}:player.position,layers:()=>{const cops=vehicles.filter(v=>v.kind==='police'&&!v.disabled),me=inCar&&driving?driving.group.position:player.position,P=o=>({x:o.x,z:o.z});   // map filters: green safe, blue police, red pursuit, and the rest
+worldMap=createWorldMap({buildings:()=>buildings,landmarks:()=>[...civicBuildings.filter(b=>/school|hospital|museum|police|bank/i.test(b.name||'')).map(b=>({x:b.x,z:b.z,w:b.maxX-b.minX,d:b.maxZ-b.minZ,h:b.type==='school'?7:9,color:b.type==='school'?0xd8b880:0xb4bdc8})),...townPlaces.rooms.map(r=>({x:r.x,z:r.z,w:r.w,d:r.d,h:6})),...(capitalServiceBuildings?.services||[]).map(([name,x,z,color])=>({x,z,w:22,d:18,h:6,color})),...cityServices.dealers.map(d=>({x:d.x,z:d.z,w:22,d:20,h:5,color:0x789bb1}))],destinations:()=>[...townPlaces.destinations,...(isAdmin?wilds?.hidden||[]:[]),...civicBuildings.filter(b=>/school|hospital|museum|police|bank/i.test(b.name||'')).map(b=>({name:b.name,x:b.x,z:b.z})),...(capitalServiceBuildings?.services||[]).map(([name,x,z])=>({name,x,z})),...regionalEnvironment.islands.map(i=>({name:i.name,x:i.x,z:i.z-i.r+3})),...cityServices.dealers.map((d,i)=>({name:d.city+' car dealership '+(i%3+1),x:d.x,z:d.z-12})),...cityServices.offices.map(d=>({name:d.city+' tourist office',x:d.x,z:d.z-12})),...metro.stations.map(s=>({name:s.name+' subway station',x:s.x,z:s.z}))],islands:()=>[...regionalEnvironment.islands],position:()=>inCivicInterior?civicReturnPos:metro.underground?metro.stations.reduce((a,b)=>Math.abs(player.position.x-a.tx)<Math.abs(player.position.x-b.tx)?a:b):spaceCentre.inSpace?{x:420,z:684}:player.position,layers:()=>{const cops=vehicles.filter(v=>v.kind==='police'&&!v.disabled),me=inCar&&driving?driving.group.position:player.position,P=o=>({x:o.x,z:o.z});   // map filters: green safe, blue police, red pursuit, and the rest
  return [{key:'safe',label:'Safe places',color:0x2ecc71,points:[{x:HOME.x,z:(HOME.minZ+HOME.maxZ)/2,r:14},...civicBuildings.filter(b=>b.type==='hospital').map(b=>({x:b.x,z:b.z,r:Math.max(b.maxX-b.minX,b.maxZ-b.minZ)/2+8}))]},
   {key:'police',label:'Police cars',color:0x2e86de,points:cops.map(v=>P(v.group.position))},
   {key:'pursuit',label:'Police after you',color:0xe74c3c,points:wanted>0?[{x:me.x,z:me.z,ring:true},...cops.filter(v=>v.ai?.alerted||v.ai?.dispatch).map(v=>P(v.group.position))]:[]},
@@ -9990,7 +9917,7 @@ function frame() {
     transport.update(dt);
     activeRoadUsers.update(dt);
     for(const v of vehicles)resolveRailCollision(v,v.group.position.clone());
-    metro.update(dt,reconstructionDays*DAY_LEN);bg('regionalEnv',dt,()=>regionalEnvironment.update(reconstructionDays*DAY_LEN));bg('volcanic',dt,d=>volcanicIsland?.update(reconstructionDays*DAY_LEN,d));bg('ghostIsland',dt,d=>ghostIsland?.update(reconstructionDays*DAY_LEN,d));poisonLand?.update(dt);bg('cityLife',dt,d=>cityLife?.update(d));bg('supportSkills',dt,d=>supportSkills?.update(d));bg('cityServices',dt,d=>cityServices?.update(d));bridgeTraffic?.update(dt);bg('adventure',dt,d=>adventureServices?.update(d));navy?.update(dt);intercityRail?.update(dt);bg('regionalFac',dt,d=>regionalFacilities?.update(d));presidentialResidence?.update(dt,inCar&&driving?driving.group.position:player.position);motorcade?.update(dt,inCar&&driving?driving.group.position:player.position);guardedSites?.update(dt,inCar&&driving?driving.group.position:player.position,motorcade?.positions());bg('worldExp',dt,d=>worldExpansion?.update(d));npcConversations?.update(dt);bg('society',dt,d=>society?.update(d));story?.update(dt);system?.update(dt);bully?.update();seasons?.update(rawDt,dayTime>.55&&dayTime<.95);updateAdminGod();phone?.update(player.position,!inCar&&!swimming);systemOrb?.update(rawDt);bg('worldIds',dt,d=>worldIds?.update(d));bg('worldRegistry',dt,d=>worldRegistry?.update(d));bg('atlas',dt,d=>atlasWorld?.update(d,player.position));bg('worldWatch',dt,d=>worldWatch?.update(d));for(const b of innovationsBuilt)b.update(dt);
+    metro.update(dt,reconstructionDays*DAY_LEN);bg('regionalEnv',dt,()=>regionalEnvironment.update(reconstructionDays*DAY_LEN));bg('ghostIsland',dt,d=>ghostIsland?.update(reconstructionDays*DAY_LEN,d));poisonLand?.update(dt);bg('cityLife',dt,d=>cityLife?.update(d));bg('supportSkills',dt,d=>supportSkills?.update(d));bg('cityServices',dt,d=>cityServices?.update(d));bridgeTraffic?.update(dt);bg('adventure',dt,d=>adventureServices?.update(d));navy?.update(dt);intercityRail?.update(dt);bg('regionalFac',dt,d=>regionalFacilities?.update(d));presidentialResidence?.update(dt,inCar&&driving?driving.group.position:player.position);motorcade?.update(dt,inCar&&driving?driving.group.position:player.position);guardedSites?.update(dt,inCar&&driving?driving.group.position:player.position,motorcade?.positions());bg('worldExp',dt,d=>worldExpansion?.update(d));npcConversations?.update(dt);bg('society',dt,d=>society?.update(d));story?.update(dt);system?.update(dt);bully?.update();seasons?.update(rawDt,dayTime>.55&&dayTime<.95);updateAdminGod();phone?.update(player.position,!inCar&&!swimming);systemOrb?.update(rawDt);bg('worldIds',dt,d=>worldIds?.update(d));bg('worldRegistry',dt,d=>worldRegistry?.update(d));bg('atlas',dt,d=>atlasWorld?.update(d,player.position));bg('worldWatch',dt,d=>worldWatch?.update(d));for(const b of innovationsBuilt)b.update(dt);
     urban.update(dayTime,dt);
     updateGates(dt);
     updateDungeon(dt);
