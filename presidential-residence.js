@@ -204,12 +204,8 @@ export function buildPresidentialResidence(ctx) {
   wallX(PY, 4.4, MP.z1 + 0.3, MP.x0, MP.x1);
   B(root, 8.4, 0.05, MP.z0 - 976, 672, PY + 0.05, (976 + MP.z0) / 2, tarmac, false);   // out to the forecourt drive
   B(root, 70, 0.05, 8.4, 637, PY + 0.05, 972, tarmac, false);
+  // (the motorcade parks out on the forecourt and drives the President to the Capitol and back: motorcade.js)
   const cars = [];
-  for (const [i, kind, colour, style] of [[0, 'car', 0x0b0b0d, 'saloon'], [1, 'car', 0x0b0b0d, 'suv'], [2, 'car', 0x0b0b0d, 'suv'], [3, 'police', 0xffffff, null]]) {
-    const v = ctx.makeVehicle?.(kind, colour, style); if (!v) continue;
-    const x = MP.x0 + 6 + i * 10, z = 999; v.group.position.set(x, PY + (v.group.position.y || 0.45), z); v.group.rotation.y = Math.PI; v.ai = null; v.speed = 0; v.residenceCar = true; v.name = i === 0 ? 'Presidential limousine' : i === 3 ? 'Escort car' : 'Motorcade SUV';
-    cars.push(v);
-  }
 
   // ---------------- the people who work here ----------------
   const soldier = { outfit: 0x4b5320, pants: 0x3b3f2a, hair: 0x111111 }, butler = { outfit: 0x111111, pants: 0x111111 }, cook = { outfit: 0xf4f4f4, pants: 0x2d2d2d }, driver = { outfit: 0x1d2b44, pants: 0x1d2b44 };
@@ -228,11 +224,12 @@ export function buildPresidentialResidence(ctx) {
   K.walker([[604, 979], [612, 985], [628, 983], [628, 991], [612, 985]], { ...butler, speed: 0.9, t: 20, y: PY + 0.05 });
   K.sitter(598, 1009.6, 0, PY + 0.55, { ...butler }); K.sitter(602, 1009.6, 0, PY + 0.55, { ...butler });
   K.walker([[593, 1010], [607, 1010], [607, 1000], [593, 1000]], { outfit: 0x2b2b2b, pants: 0x2b2b2b, speed: 0.8, y: U + 0.05 });
-  for (const [i, v] of cars.entries()) if (i < 3) K.stander(v.group.position.x + 1.8, v.group.position.z + 2.6, Math.PI, { ...driver, y: PY + 0.05 });
+  for (const x of [656, 668]) K.stander(x, 1012, Math.PI, { ...driver, y: PY + 0.05 });   // the motorcade's drivers, waiting in the motor pool
   // the President (unless the President is you), at the desk in the study
   const pres = ctx.playerIsPresident?.() ? null : K.sitter(628, 1007.3, Math.PI, U + 0.55, { outfit: 0x1b2433, pants: 0x1b2433, task: 'talk' });
-  spotAt(U, 628, 1004.5, 2.4, () => ctx.playerIsPresident?.() ? 'Your study' : `Speak to President ${ctx.presidentName?.() || ''}`.trim(), () => {
+  spotAt(U, 628, 1004.5, 2.4, () => ctx.playerIsPresident?.() ? 'Your study' : ctx.presidentAway?.() ? 'The President\'s study (the President is out)' : `Speak to President ${ctx.presidentName?.() || ''}`.trim(), () => {
     if (ctx.playerIsPresident?.()) return toast('🏛 Your study. The country is waiting on your decisions.');
+    if (ctx.presidentAway?.()) return toast('🏛 The study is empty. The President is out with the motorcade (at the Capitol, or on the way).');
     toast(`🏛 President ${ctx.presidentName?.() || ''} looks up from the papers: "Thank you for coming. Mind the guards on your way out."`);
   });
 
