@@ -2,6 +2,28 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-12 (afternoon) — Every job has real hours, shifts and a rota
+
+**Owner's request (live):** residents commuting by car and bicycle (and train, since not everyone has a car), parking at home and walking in, the same at offices and the supermarket; work hours per sector (some 6 hours, some 5; some places close at midnight, some at 1, some never) with shift planning; and every sector of the economy and of industry present. The owner chose to do it in parts, work hours first.
+
+**Found:** the sectors are already in the game. `organisations.js` has primary, secondary, tertiary, quaternary and quinary, and public, private, charity, co-operative, social enterprise and NGO employers. Nothing to add there. Hours were not: every resident with a paid job worked 08:00–17:00, seven days a week.
+
+**Decision:** new `work-hours.js`. Each of the 42 paid jobs in `society.js` follows the pattern of where it's done: offices and the council Monday to Friday 09:00–17:00; courts sit 10:00–16:00 (judges 09:00–17:00); school 08:00–16:00 (pupils 08:45–15:15); the supermarket open till midnight on earlies and lates; restaurants till 01:00; buses 05:00–01:00 on three shifts; hospitals and the power station round the clock on 12-hour days and nights; police, factories and the army round the clock on three 8-hour shifts; trades, building sites, garages, farms, mines, the zoo, the parks and so on in their own hours. Places open more days than one person works share the days out: each worker keeps one shift and a fixed run of 4 or 5 days, starting on a different day, so somebody is always on.
+- `society.js`: residents work only on shift, sleep around their shift (a night nurse sleeps in the day), walk to work for their shift and home after it, and hurry when a shift starts soon. Asked "What do you do?", they say their hours, e.g. "My hours: nights, 19:00 to 07:00, Thursday to Sunday."
+- Pay is per hour worked, scaled so a full week on any rota pays what the old 63-hour week did. Weekly pay doesn't drop by a third.
+
+**Tested:** `npm run build`, `npm test` 91/91 (6 new in `work-hours.test.mjs`: every job has hours; every open hour of every workplace is staffed by the rota; round-the-clock places are never empty; a Sunday night shift ends on Monday morning; no shift over 12.5 h, no week over 50 h, nobody asleep on shift, 7–9 h of sleep; residents never name a day their workplace is shut). In the game (Story Mode, headless, no page errors):
+- Over one city week (168 ticks), 95% of all money workers gained came inside their own shift. The rest is savings, fees, inheritance and crime. Weekends are quiet: about 1,600 and 1,150 pay events against about 3,600 on weekdays.
+- Total paid to workers in a week: before 352,673 / 350,044; after 351k, 371k, 364k, 374k (about +4%).
+- Residents' answers checked for 14 jobs; 110 of 600 residents on screen were heading to work at the starting hour.
+
+**Problems noted for later (the next parts of the owner's request):**
+- Commuting: residents near the player should leave home for their shift and drive, cycle, take the train or metro, take the bus or walk (a car only for those who can afford one). They should park on their own drive or the workplace car park, walk to the door and go in, and come home the same way. The supermarket is the first errand. Build on `rotaOf`/`atWork` and the road router.
+- Opening hours: `PATTERNS.*.open` says when each place is open, but shops in the game don't close yet. Closing the supermarket at midnight etc. is a gameplay change for the player; do it with commuting, not silently.
+- At night `society.js` still hides about 70% of residents at random, night-shift workers included. With commuting they should be at work, not hidden.
+- The society's hourly clock (`S.tick`) and the sky's clock (`dayTime`) are separate, as before; the rota uses the society's for pay and the sky's hour for walking. Worth joining one day.
+- `jobLine` lowercases job names ("an ai researcher").
+
 ## 2026-12-12 — The town's pavement blocks are no longer filed as road
 
 **Player reports (world_bugs):** one unfixed, `petition:note:0,26:1796427618476` (3, 655), already dealt with by #183 and #190 (both merged) and not reproducible since; it can be marked fixed. Nothing new from players.
