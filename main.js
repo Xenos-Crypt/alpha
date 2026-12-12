@@ -9615,7 +9615,10 @@ const roadGrid = new Map(), roadRectsByMesh = new Map(), ROAD_CELL = 20;
 // A box or plane is a road strip if it's dark, flat, low and at least 6 m long. The strip remembers its mesh, so when the
 // admin's Edit power moves, copies or deletes that mesh the road map follows (adminWorldChanged, below).
 function roadRectOf(o) {
-  const m = Array.isArray(o.material) ? o.material[0] : o.material, g = o.geometry; if (!m?.color || !g || o.isInstancedMesh) return null;
+  // a box with one material per face is judged by its TOP face (index 2), the one you'd drive on: the town's pavement
+  // blocks have grey kerb sides (0x9a968d, just under the road-grey limit in linear colour) and paving on top, and used to
+  // be read by their kerb, so every block, lawns and houses included, counted as road (grass "on the road", routes across blocks)
+  const g = o.geometry, m = Array.isArray(o.material) ? o.material[g?.type === 'BoxGeometry' && o.material.length === 6 ? 2 : 0] : o.material; if (!m?.color || !g || o.isInstancedMesh) return null;
   if (!['BoxGeometry', 'PlaneGeometry'].includes(g.type)) return null;
   const tmpC = new THREE.Color().copy(m.color), lum = tmpC.r * 0.3 + tmpC.g * 0.59 + tmpC.b * 0.11; if (lum > 0.08 && !m.map) { if (lum > 0.32) return null; }   // (up to mid-grey: the Capital's roads are 0x444b50)
   if (!m.map && tmpC.g > tmpC.r * 1.08 && tmpC.g > tmpC.b * 1.15) return null;   // green: a lawn or a field, never a road (the campus quad and the grey-green ground east of the city used to count as road, so traffic and taxis cut across them)

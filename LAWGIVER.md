@@ -2,6 +2,32 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-12 — The town's pavement blocks are no longer filed as road
+
+**Player reports (world_bugs):** one unfixed, `petition:note:0,26:1796427618476` (3, 655), already dealt with by #183 and #190 (both merged) and not reproducible since; it can be marked fixed. Nothing new from players.
+
+**Cause (`main.js`, `roadRectOf`):** the road scan judged a mesh by `material[0]`. The town's 97 pavement blocks (24 × 24 m boxes at (±20 + 40k, ±20 + 40k), top 0.15) have one material per face: kerb grey on the sides (`0x9a968d`), paving on top. Kerb grey in linear colour has a luminance of 0.306, just under the 0.32 "road grey" limit, so every block, with its lawn, pavement and houses, went into `roadGrid` as road, and `isRoadAt` said yes on all of them. Effects:
+- The world audit filed the home lawns' grass as "grass on a road" (the 10 petitions around spawn).
+- The road router snapped any trip that started or ended at a home onto the block itself, so routed vehicles were sent 14–22 m over the kerb and across the lawn towards the house (5 of 6 test trips), or found no route and fell back to driving straight.
+- Residents never stopped to chat on the town's pavements (`society.js` only lets people chat off the road).
+
+**Decision:** a box with six face materials is judged by its top face (index 2, the one you drive on). The paving is textured and light, so the blocks are no longer road. Nothing else in the world is a multi-material road box (the scan found 97 such rects, all pavement blocks).
+
+**Tested:** `npm run build`, `npm test` 85/85, no page errors. In the game, before → after:
+- The 10 reported spots (-17, 11) … (13, 28): `isRoadAt` true → false; grass still grows on the lawns (correct).
+- Streets (0, 20), (40, -60), (-80, 100), (20, 0), (120, 40), (0, 0): road before and after.
+- Block-sized road rects: 97 → 0.
+- Router trips ending at or starting from homes, metres driven inside blocks: (0, -100)→(-20, 20) 22 → 0; (60, 0)→(100, 20) 14 → 0; (-60, 0)→(-140, 60) 14 → 0; (-100, -40)→(20, 60) 18 → 0; (40, 40)→(-60, -60) 14 → 0; (0, 0)→(128, 125) 0 → 0.
+
+**Petitions this answers:** the 10 `grass-on-road` keys `-1,0`, `-1,1`, `-1,2`, `-1,3`, `0,0`, `0,1`, `0,2`, `0,3`, `1,0`, `1,1`. Likely also `car-in-building` `4,1` (100, 20), `5,5` (128, 125) and `-6,2` (-140, 60): all inside town blocks, where routed cars were sent; watch whether they come back before marking them.
+
+**Rejected / deferred:** no open issues. Open PR #163 (National Museum) left alone.
+
+**Problems noted for later:**
+- `grass-on-road` `9,3`…`9,8` (x ≈ 215, z 85–188): not a lawn; `isRoadAt` is true there but `grassSpot` returns ground height. A different cause (a road that `grassSpot`'s own checks miss); look next.
+- `building-on-road` petitions in Riverside (x -60…60, z 655–746) and (215, 775), (246, 820); `grass-in-building` (12, 171), (17, 171); `surface-overlap` (-32, 1194), (-74, 1194).
+- Still open from earlier runs: Riverside's 0.08/0.2 m steps on the x 0 street; its perimeter wall down the middle of the z 640 street.
+
 ## 2026-12-11 (later) — The river bridge lands at Riverside's gate instead of 14 m inside the estate
 
 **Player report (world_bugs):** `petition:note:0,26:1796427618476` at (3, 655), still unfixed in the table. Its picture (described in the 12-10 entry) shows a resident standing still on the pavement corner east of the gate (about 9, 649). The walker loop behind it was fixed by #183, merged 2026-12-10; no `person-stuck` or other petition has arrived since (the newest row in world_bugs is from 12-09). In a headless watch at the spot this run, no Riverside walker stood still in `wander` apart from waiting at signals, so the report could not be reproduced after #183. It can be marked fixed. What was still wrong at that exact spot is the problem below, noted by the 12-10 run.
