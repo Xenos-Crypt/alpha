@@ -41,6 +41,7 @@ import { createHistory, sourceFor, garble, SOURCES } from './history.js';
 import { createCitySystems, DISTRICTS, SYSTEMS } from './city-systems.js';
 import { RAW, MADE, SERVICES, ALL, consume } from './supply-chain.js';
 import { ORGS, STAGES, TYPES, STAGE_OF_SECTOR } from './organisations.js';
+import { atWork, asleep, rotaOf, rotaText, weeklyHours, OLD_WEEK_HOURS } from './work-hours.js';
 
 const KEY = 'aw.society.v1', TICK = 60e3, POP = 500;
 const FIRST = ['Amara','Ben','Chloe','Dev','Ella','Femi','Grace','Hassan','Isla','Jamal','Kemi','Liam','Maya','Noah','Olu','Priya','Quinn','Ravi','Sara','Tom','Uma','Victor','Wen','Yusuf','Zara','Aidan','Bisi','Cara','Dami','Ethan','Fatima','George','Hana','Ibrahim','Jade','Kofi','Lena','Marcus','Nia','Oscar','Pearl','Rhys','Sofia','Tunde','Vera','Will','Ada','Bola','Leo','Mia','Omar','Ruth','Sam','Tara','Joel','Kira','Luca','Nora','Ola','Seun'];
@@ -131,18 +132,19 @@ export function createSociety(ctx) {
   // ---- one city hour: every citizen decides what to do ---------------------------------------------
   function tick() {
     S.tick++;
-    const hour = S.tick % 24, r = Math.random, policeStrength = S.budget.police * (S.laws.cctv ? 1.4 : 1) * (S.laws.watch ? 1.15 : 1);
+    const hour = S.tick % 24, day = Math.floor(S.tick / 24) % 7, r = Math.random, policeStrength = S.budget.police * (S.laws.cctv ? 1.4 : 1) * (S.laws.watch ? 1.15 : 1);
     let taxIn = 0, thefts = 0, helps = 0, vandals = 0;
     for (const c of citizens) {
       if (c.dead) continue;
       if (c.jail > 0) { c.jail--; if (!c.jail) remember(c, 'Got out of jail'); continue; }
       c.hunger = clamp(c.hunger - 3, 0, 100); c.energy = clamp(c.energy - 2, 0, 100); c.social = clamp(c.social - 1.5, 0, 100);
       const J = JOB[c.job] || { wage: 0 }, night = hour < 6 || hour > 21;
-      // utilities: how much does this person want each thing right now?
+      // utilities: how much does this person want each thing right now? They work their own shift on their
+      // own days (work-hours.js), and sleep when their shift lets them (a night nurse sleeps in the day)
       const want = {
-        sleep: night ? 2 - c.energy / 100 : (100 - c.energy) / 120,
+        sleep: asleep(c.job, c.id, hour) ? 2 - c.energy / 100 : (100 - c.energy) / 120,
         eat: (100 - c.hunger) / 70,
-        work: J.wage && hour >= 8 && hour < 17 ? .7 + c.traits.diligence : 0,
+        work: J.wage && atWork(c.job, c.id, hour, day) ? .7 + c.traits.diligence : 0,
         friends: (100 - c.social) / 90 * (.5 + c.traits.sociability),
         help: c.traits.kindness > .75 ? .35 + (100 - S.clean) / 200 : 0,
         crime: c.crook && !(S.laws.curfew && night && r() < .6) ? (c.wealth < 150 ? 1.2 : .8) + (night ? .5 : 0) - policeStrength * 2 : 0,
@@ -150,7 +152,7 @@ export function createSociety(ctx) {
       const act = Object.entries(want).sort((a, b) => b[1] - a[1])[0][0];
       if (act === 'sleep') c.energy = clamp(c.energy + 12, 0, 100);
       else if (act === 'eat') { c.hunger = clamp(c.hunger + 45, 0, 100); c.wealth -= 6; }
-      else if (act === 'work') { const pay = J.wage * (.6 + c.traits.diligence * .5) * (1 + (c.skills?.[c.job] || 0) / 200 + (c.wealthBonus || 0)); const t = pay * S.tax / 100; c.wealth += pay - t; taxIn += t; c.energy -= 2; }
+      else if (act === 'work') { const pay = J.wage * OLD_WEEK_HOURS / weeklyHours(c.job, c.id) * (.6 + c.traits.diligence * .5) * (1 + (c.skills?.[c.job] || 0) / 200 + (c.wealthBonus || 0)); const t = pay * S.tax / 100; c.wealth += pay - t; taxIn += t; c.energy -= 2; }
       else if (act === 'friends') { c.social = clamp(c.social + 30, 0, 100); c.mood += 1.5; gossip(c); }
       else if (act === 'help') { helps++; c.mood += 1; c.helped = (c.helped || 0) + 1; }
       else if (act === 'crime') {
@@ -395,6 +397,7 @@ export function createSociety(ctx) {
   const leaks = [], leakGeo = new THREE.ConeGeometry(.35, 1.2, 10, 1, true), leakMat = new THREE.MeshBasicMaterial({ color: 0x6fc7ff, transparent: true, opacity: .55 }), lampClaims = new Set();
   let leakT = 60;
   let visT = 0, chatT = 2, crimeT = 40, protest = null, catchupT = 0;
+  const late = (c, h) => { const R = JOB[c.job]?.wage && rotaOf(c.job, c.id); return !!R && (R.shift[0] - h + 24) % 24 < 1.5 && R.days.includes(Math.floor(S.tick / 24) % 7); };   // hurrying to a shift that starts soon
   const free = e => e.alive && !e.hidden && e.ped?.state === 'wander' && !e.socLock;
   function own(e, job) { e.ped.state = 'soc'; e.soc = job; }
   function release(e) { if (e.h?.rig) e.h.rig.rotation.x = 0; if (e.soc?.kind === 'lamp') lampClaims.delete(e.soc.b.i); if (e.soc?.kind === 'leak' && e.soc.L) e.soc.L.claimed = null; e.soc = null; if (e.placard) placard(e, false); ctx.resumeWander(e); }
@@ -569,7 +572,8 @@ export function createSociety(ctx) {
       : stage === 0 ? (famous ? pickR(Math.random, ["You're the newcomer everyone's talking about, aren't you?", 'Oh! I know your face from the news.']) : pickR(Math.random, ['Sorry, do I know you?', 'Hm? Can I help you?', "Hello. You're not from round here, are you?"]))
       : P.office === 'President' ? 'President! It is an honour.' : c.mood < 35 ? 'Hi. Not having a great day, honestly.' : stage >= 3 ? `There you are! I was hoping I'd see you.` : stage >= 2 ? 'Good to see you again.' : pickR(Math.random, ['Hello again.', 'Oh, hi.', 'Afternoon.']);
     const skillWord = v => v >= 90 ? 'a master' : v >= 70 ? 'very good' : v >= 45 ? 'decent' : v >= 20 ? 'still learning' : 'a beginner';
-    const jobLine = () => `${c.job === 'Unemployed' ? "I'm out of work at the moment." : c.job === 'Retired' ? "I'm retired." : c.job === 'Student' ? "I'm a student." : `I work as ${/^[AEIOU]/.test(c.job) ? 'an' : 'a'} ${c.job.toLowerCase()}${c.tenure >= 1 ? `, ${Math.round(c.tenure)} years now` : ', just started'}.`}${c.title ? ` (${c.title}.)` : ''}`;
+    const J_HOURS = c => { const t = JOB[c.job]?.wage ? rotaText(c.job, c.id) : ''; return t ? ` My hours: ${t}.` : ''; };   // their place on the rota (work-hours.js)
+    const jobLine = () => `${c.job === 'Unemployed' ? "I'm out of work at the moment." : c.job === 'Retired' ? "I'm retired." : c.job === 'Student' ? "I'm a student." : `I work as ${/^[AEIOU]/.test(c.job) ? 'an' : 'a'} ${c.job.toLowerCase()}${c.tenure >= 1 ? `, ${Math.round(c.tenure)} years now` : ', just started'}.`}${c.title ? ` (${c.title}.)` : ''}${J_HOURS(c)}`;
     const choices = [];
     choices.push(['How do you see my reputation?', `${standing.title} (${standing.score}). ${faction==='yatan'?'The Church of Yatan':'The people'} see you as ${standing.relationship.toLowerCase()}.`]);
     if(faction==='yatan') choices.push(['Tell me about the Church of Yatan', 'We are believers of Yatan. Those rejected by the people find friendship with us. The darker your reputation, the closer you are to our church.']);
@@ -784,15 +788,17 @@ export function createSociety(ctx) {
     },
     speedOf(e) {   // how this person walks: the old slower, the young quicker, the tired dragging, the late hurrying
       const c = cit(e); if (!c) return 1; const h = hour();
-      return (c.age > 70 ? .7 : c.age > 60 ? .82 : c.age < 25 ? 1.1 : 1) * (c.energy < 30 ? .8 : 1) * (h >= 7.5 && h < 9 && JOB[c.job]?.wage ? 1.25 : 1) * (c.health < 40 ? .8 : 1);
+      return (c.age > 70 ? .7 : c.age > 60 ? .82 : c.age < 25 ? 1.1 : 1) * (c.energy < 30 ? .8 : 1) * (late(c, h) ? 1.25 : 1) * (c.health < 40 ? .8 : 1);
     }, save, citizens, state: S, tick, goOnline, say, news, gov, nation,
     election: () => gov.election(false), session: () => gov.tick(allPolicies, score, apply),
     petitionFiled(r, name) { const c = citizens.find(c => c.name.startsWith(name)); if (c) remember(c, 'Reported to the Lawgiver: ' + r.title.toLowerCase()); if (r.cat !== 'note') news(`${name} petitioned the Lawgiver: ${r.title.toLowerCase()} near (${r.x}, ${r.z}).`); },
     get open() { return !panel.hidden; },
     citizenOf: cit,
     goal(e) {   // where this person is heading: work by day, home in the evening
-      const c = cit(e); if (!c) return null; const h = hour();
-      if (h >= 8 && h < 17 && JOB[c.job]?.wage) {
+      // workers go to work for their own shift (work-hours.js) and head home for the five hours after it ends
+      const c = cit(e); if (!c) return null; const h = hour(), day = Math.floor(S.tick / 24) % 7, R = JOB[c.job]?.wage ? rotaOf(c.job, c.id) : null;
+      if (R && !atWork(c.job, c.id, h, day)) return (h - R.shift[1] % 24 + 24) % 24 < 5 && !asleep(c.job, c.id, h) ? e.home || null : null;
+      if (R) {
         if (e.work === undefined) { const t = JOB[c.job].place, home = e.home || e.root.position; e.work = ctx.civicBuildings.filter(b => (!t || b.type === t) && Math.hypot(b.x - home.x, b.z - home.z) < 160).sort((a, b) => Math.hypot(a.x - home.x, a.z - home.z) - Math.hypot(b.x - home.x, b.z - home.z))[0] || null; }
         return e.work ? new THREE.Vector3(e.work.x, 0, e.work.z) : null;
       }
