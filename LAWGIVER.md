@@ -2,6 +2,28 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-13 — Riverside's and the Capital's streets no longer have a 12 cm step at every zebra crossing
+
+**Player reports (world_bugs):** one unfixed, `petition:note:0,26:1796427618476` at (3, 655) (one picture: a resident standing still on the pavement corner east of the Riverside gate). Already dealt with by #183 and #190 (both merged) and not reproduced since, again this run: walkers sampled around (9, 649) kept moving. It can be marked fixed. No new player reports. Vercel production logs: no `[world-report]` lines in the last hour (the plan keeps only one hour).
+
+**Cause (`regional-environment.js`, `groundAt`):** Riverside (x -80…80, z 640…780) and the Capital (x 120…440, z 680…920) get their street heights from this layer. It checked the 8–12 m pavement band before the 16 m carriageway, so the band ran on across every street, although the pavement kerbs it stands for (the 2 × 24 m boxes) run along each block only, never across the road. Where it crossed a street, exactly on the painted zebra crossings at ±10 m from each junction, the flat road read 0.2 m instead of 0.08 (Capital 0.4 instead of 0.28): a 12 cm invisible step, twice per junction, on every street of both districts. Cars rode up onto it, walkers on the zebra floated above the paint. Logged since 12-11 ("0.08 and 0.2 in turn along the x 0 street").
+
+**Decision:** the carriageway is checked first; the pavement band applies only off the road. Real practice: a zebra is painted on the carriageway at road level (a raised table would be a visible hump with ramps, and there is none). Kerb heights where the pavement really is, and the blocks, are unchanged.
+
+**Tested:** `npm run build`, `npm test` 91/91; `regional-streets.test.mjs` now walks every 0.5 m of both districts and asserts that every point `isRoad` calls carriageway has the road height (two of its old asserts, (169, 800) and (-71, 680), had pinned the step itself: both are on zebra crossings in the road). In the game (Story Mode, headless, no page errors):
+- Ground along the x 0 street, z 640…780: before, 0.08 and 0.2 in turn (0.2 at z 649–652, 668–671, 689–692, 708–711, 729–732, 748–751, 769–772); after, 0.08 the whole way.
+- Moving vehicles sampled in Riverside: before, 28 of 270 samples up at 0.2 on a crossing; after, none.
+- Street-level screenshots on the x 0 street and the Capital's x 160 street: flat painted zebras, now at the height you stand at.
+
+**Rejected / deferred:** no open issues. Open PR #163 (National Museum, the owner's to decide) touches other code; left alone.
+
+**Problems noted for later (unchanged from earlier runs):**
+- Riverside's perimeter wall (z 640) runs down the middle of the z 640 street.
+- The Capitol (280, 800) stands on the crossroads of the Capital's main avenue.
+- `grass-on-road` `9,3`…`9,8` (x ≈ 215, z 85–188); `surface-overlap` (-32, 1194), (-74, 1194); `grass-in-building` (12, 171), (17, 171).
+- Anthos State Prison cell blocks A–D (-932…-828, 511…546) can be entered by anyone who walks through the open sally port and inner fence gates; a real prison has one controlled entrance.
+- Headless testing: the page sometimes crashes (out of memory) after about 10–20 s of sampling in Riverside; keep runs short.
+
 ## 2026-12-12 (afternoon) — Every job has real hours, shifts and a rota
 
 **Owner's request (live):** residents commuting by car and bicycle (and train, since not everyone has a car), parking at home and walking in, the same at offices and the supermarket; work hours per sector (some 6 hours, some 5; some places close at midnight, some at 1, some never) with shift planning; and every sector of the economy and of industry present. The owner chose to do it in parts, work hours first.
