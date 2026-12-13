@@ -2,6 +2,28 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-13 (evening) — A car you steal has an owner, who reports it (consequences, part 2)
+
+**Owner's request (live):** part 2 of consequences. A stolen car is reported, and the police either catch you or don't.
+
+**Found:** carjacking (`main.js` `enterVehicle`) already pulled a resident out as the driver and raised the wanted level by 25, but the car belonged to nobody and the theft was forgotten as soon as the chase ended.
+
+**Decision:**
+- The driver pulled out of a car, van, lorry, pickup, SUV or motorbike is its owner (`society.js` `carStolen`). They saw your face: opinion −35 and the memory "The newcomer dragged me out of my car and took it". Anyone within 25 m remembers it too. The owner reports it to the police (`S.carReports`, kept in the save) and it is in the news. Taxis (a company's cab) are left out.
+- A patrol car within 35 m that can see the reported car recognises its plates and comes after you, even after the first chase is over (`updatePursuit`).
+- If the police arrest you, every open report is solved, and the owner remembers "The police caught the newcomer who stole my car".
+- If not, after two city days the report is written off, and the owner remembers "The police never found my car".
+
+**Tested:** `npm run build`, `npm test` 91/91, no page errors. In the game (headless, temporary hook not committed): a carjacked car got a report and its owner remembered (opinion −35). With the wanted level back at 0, a patrol car 12 m away recognised the car (wanted 0 → 60). An arrest solved the report, and the owner was told.
+
+**Owner's notes, recorded:**
+- Named NPCs who give quests: the owner wants them, to be dealt with later.
+- Head count asked by the owner: 604 residents with a full simulated life (job, family, money, memories), all walking the streets; about 2,250 human figures in all (the other ~1,650 are police, staff, guards, prisoners, fair and venue people, etc., without a life of their own); plus children born in the game (no body yet).
+
+**Problems noted for later:**
+- The "driver" put out of a carjacked car is a resident taken from at least 60 m away (existing code), so the owner is somebody who just happened to be far off. A car should know its owner from the start (and park at their home).
+- A stolen car's plate is reprinted with the owner code STO at once (world-ids.js), so it reads "stolen" before anyone has reported it.
+
 ## 2026-12-13 (later) — Residents you kill stay dead (consequences, part 1)
 
 **Owner's request (live):** what the player does should change residents' stories. Kill a father and his family struggles; a stolen car is reported and the police may or may not catch you; a bereaved child may grow up hating you, train, and one day come for revenge. The owner agreed to build it in parts, starting with real deaths.

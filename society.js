@@ -134,6 +134,8 @@ export function createSociety(ctx) {
     S.tick++;
     const hour = S.tick % 24, day = Math.floor(S.tick / 24) % 7, r = Math.random, policeStrength = S.budget.police * (S.laws.cctv ? 1.4 : 1) * (S.laws.watch ? 1.15 : 1);
     let taxIn = 0, thefts = 0, helps = 0, vandals = 0;
+    // cars the newcomer stole: a report the police never close in two days is written off, and the owner knows it
+    for (const k of S.carReports || []) if (k.state === 'reported' && S.tick - k.at >= 48) { k.state = 'unsolved'; const o = citizens[k.owner]; if (o && !o.dead) { o.mood -= 10; remember(o, 'The police never found my car'); } }
     for (const c of citizens) {
       if (c.dead) continue;
       if (c.jail > 0) { c.jail--; if (!c.jail) remember(c, 'Got out of jail'); continue; }
@@ -826,6 +828,23 @@ export function createSociety(ctx) {
       if (seen.length) history.L.controversies.push(`Killed ${c.name}`);
       save();
       return true;
+    },
+    // The newcomer dragged this resident out of their own car and drove off (main.js enterVehicle). The owner saw who
+    // did it, and so did anyone within 25 m. The owner reports it to the police; the report stays open until the police
+    // catch the newcomer (carTheftsSolved) or give up after two days (tick). Returns the report, or null.
+    carStolen(e, what = 'car') {
+      const c = cit(e); if (!c || c.dead) return null;
+      c.metPlayer = true; c.opinion = clamp(c.opinion - 35, -100, 100); c.mood -= 15; remember(c, `The newcomer dragged me out of my ${what} and took it`);
+      for (const o of peds()) if (o !== e && o.alive && !o.hidden && o.root.position.distanceTo(e.root.position) < 25) { const k = cit(o); if (k && !k.dead) { k.metPlayer = true; k.opinion = clamp(k.opinion - 10, -100, 100); remember(k, `Saw the newcomer steal ${c.name}'s ${what}`); } }
+      const k = { owner: c.id, what, at: S.tick, state: 'reported' };
+      (S.carReports ||= []).unshift(k); S.carReports.length = Math.min(S.carReports.length, 40);
+      news(`🚗 ${c.name}'s ${what} was stolen in ${c.city || 'town'}. The owner has reported it to the police.`);
+      save(); return k;
+    },
+    carTheftsSolved() {   // the police arrested the newcomer: every open report on a car they took is solved
+      let n = 0;
+      for (const k of S.carReports || []) if (k.state === 'reported') { k.state = 'solved'; n++; const o = citizens[k.owner]; if (o && !o.dead) { o.mood += 5; remember(o, 'The police caught the newcomer who stole my car'); } }
+      if (n) save(); return n;
     },
     onHit(e, byPlayer) {
       const c = cit(e); if (!c || !byPlayer) return;
