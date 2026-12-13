@@ -1,9 +1,12 @@
 import * as THREE from 'three';
 import {createLift} from './lifts.js';
-// Where the complex stands (the 9-storey centre's front door); its pad is 150 m north. It used to be at (985, -470),
-// which put it on the admin's Xenos Estate (the mansion's forecourt): it's on open land east of the Capital now, beside
-// the Orbital Forge shipyard, 190 m from The Reserve's homes and 240 m from the Capital's streets.
-export const SPACE_CENTRE={x:698,z:855};
+// Where the complex stands (the 9-storey centre's front door); its launch pad is 175 m south of it. A launch site is
+// kept as far from homes as the land allows, as real ones are (a rocket can fail on the pad or soon after lift-off,
+// so they have a clear zone round them). It stood at (698, 855), east of the Capital, with its pad 82 m from the Cinder
+// Row homes and its grounds against the Presidential Residence. It is on the empty land in the far south now
+// (grounds x -215..15, z -1270..-1000): the pad is about 590 m from the nearest homes (Frontier Lane) and nearly 900 m
+// from the towns, with its own road north to the z -808 road. (Before that it was on the admin's Xenos Estate.)
+export const SPACE_CENTRE={x:-178,z:-1055};
 // The complex was built round (420, 720) in Capital; it now stands on open land in the north-east, well away from
 // any other building. Everything below is still written in the old coordinates and shifted as a whole: meshes sit in
 // `root` (moved), and colliders, interactables, people, the player and teleports go through the helpers below.

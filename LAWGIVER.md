@@ -2,6 +2,29 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-13 (night) — The space centre and its launch pad move away from homes
+
+**Owner's request (live):** rockets, aircraft and dangerous labs should be far from where people live, as in real life (sports grounds and homes may be near each other). Also asked for: 10,000 people in all (everyone together), at least 500 per city, only about 200 shown at once, and cities that only draw in full when you're near (like Free Fire); caravans; overhead bridges on express roads.
+
+**Found (map of the whole world from the game):** the launch pad stood at (778, 680), 82 m from the Cinder Row homes and about 330 m from the Capital's. The centre's grounds backed onto the Presidential Residence, and its access road was the Residence's road. Real launch sites keep a clear zone of kilometres round the pad. The "Home Runway" (60, 200) is inside Ashford's town. Everywhere else in the north-east is now the edge of the world or The Reserve's mansions (No. 4 at 1120, 705).
+
+**Decision:** `SPACE_CENTRE` moves to (-178, -1055), the empty flat land in the far south. The grounds are x -218…12, z -1270…-1000; the pad is at (-98, -1230). The centre was written to move as a whole (`OX`/`OZ`), and the mission platforms in space move with it.
+- The pad is now about 590 m from the nearest homes (Frontier Lane) and nearly 900 m from the towns' residents.
+- It has its own heavy-haul road (13 m) from the west gate north to the z -808 road (`access-roads.js`). On the way it joins up the z -952 stretch (x -368…-192), which had been a piece of road connected to nothing.
+- The Presidential Residence keeps its road, now ending at its drive (x 600) instead of running on to the old gate.
+
+**Tested:** `npm run build`, `npm test` 91/91, no page errors. In the game (headless, temporary hook not committed):
+- The road from the gate is part of the main road network (connectivity check over the 8 m road grid, from (0, 0)).
+- No collider is in the way of the road.
+- "Enter nine-storey space centre" takes you inside; "Enter rocket cabin" is at the new pad (-98, -1202).
+- Screenshots: the gate road and the grounds.
+
+**Owner's other ideas, decided and recorded:**
+- **Population:** 10,000 people in all (residents plus staff, police, etc.) and at least 500 per city, with about 200 bodies drawn at a time that take on whoever is near you. Needs a compact save (10,000 in today's format is over the browser's 5 MB), bodies decoupled from residents, then the numbers raised. Also distance-based drawing of whole districts (far districts as simple shapes or not at all). `performance-budget.js` already culls small meshes and sets view distance per quality level; whole-district streaming is not there yet.
+- **The Home Runway (60, 200):** to move out to the airport (x -550).
+- **Caravans:** a caravan park on the edge of town, and caravans towed on the roads.
+- **Overhead bridges:** yes, together with the first express road (there is none: every road is a town street with zebras and signals, where real towns don't build footbridges).
+
 ## 2026-12-13 (evening) — A car you steal has an owner, who reports it (consequences, part 2)
 
 **Owner's request (live):** part 2 of consequences. A stolen car is reported, and the police either catch you or don't.
