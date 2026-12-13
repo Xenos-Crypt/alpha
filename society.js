@@ -115,7 +115,7 @@ export function createSociety(ctx) {
     Object.assign(S, saved.S); S.research ||= {}; S.projects ||= {};
     for (const k of saved.kids || []) { if (citizens[k.id]) continue; while (citizens.length < k.id) { const f = makeCitizen(citizens.length, 'Child'); seedLife(f); f.dead = true; f.jail = Infinity; citizens.push(f); } const c = makeCitizen(k.id, 'Child'); seedLife(c); Object.assign(c, k); citizens.push(c); }
     for (const [i, w, m, o, j, job, mem, met, crook] of saved.c || []) { const c = citizens[i]; if (!c) continue; Object.assign(c, { wealth: w, mood: m, opinion: o, jail: j, job: job || c.job, memory: mem || [], metPlayer: !!met, knowsCrook: !!crook }); }
-    for (const [i, x] of Object.entries(saved.x || {})) { const c = citizens[i]; if (!c || !x) continue; if (x.fm) c.family = x.fm; if (x.wr) c.wear = x.wr; if (x.pr) c.pram = x.pr; if (x.ph !== undefined) c.phone = x.ph; if (x.em != null) c.employer = x.em; if (x.q) c.quals = x.q; if (x.gr != null) c.grade = x.gr; if (x.sd) c.study = x.sd; if (x.rk) c.rank = x.rk; if (x.sc) c.school = x.sc; if (x.ly) c.lawYears = x.ly; Object.assign(c, { savings: x.sv || 0, loans: x.ln, pensionPot: x.pp || 0, bank: x.bk, bankrupt: x.br, bought: x.bo, missedEver: x.me }); if (x.hm) c.home = x.hm; if (x.ll != null) c.landlord = x.ll; if (x.dd) { c.dead = true; c.jail = Infinity; } if (x.si) c.sick = x.si; c.convictions = x.cv || 0; c.record = !!x.rc; if (x.fl) c.file = x.fl; Object.assign(c, { skills: x.sk || c.skills, tenure: x.t ?? c.tenure, ambition: x.a || c.ambition, ambitionDone: x.ad, failures: x.f || 0, health: x.h ?? c.health, illnesses: x.il || [], achievements: x.ach || c.achievements, bond: x.b || 0, story: x.st || c.story, visited: x.v || c.visited, title: x.ti || null, helped: x.hp || 0, age: x.ag || c.age }); if (x.n) { c.name = x.n; c.uniqueName = true; } }
+    for (const [i, x] of Object.entries(saved.x || {})) { const c = citizens[i]; if (!c || !x) continue; if (x.fm) c.family = x.fm; if (x.wr) c.wear = x.wr; if (x.pr) c.pram = x.pr; if (x.ph !== undefined) c.phone = x.ph; if (x.em != null) c.employer = x.em; if (x.q) c.quals = x.q; if (x.gr != null) c.grade = x.gr; if (x.sd) c.study = x.sd; if (x.rk) c.rank = x.rk; if (x.sc) c.school = x.sc; if (x.ly) c.lawYears = x.ly; Object.assign(c, { savings: x.sv || 0, loans: x.ln, pensionPot: x.pp || 0, bank: x.bk, bankrupt: x.br, bought: x.bo, missedEver: x.me }); if (x.hm) c.home = x.hm; if (x.ll != null) c.landlord = x.ll; if (x.dd) { c.dead = true; c.jail = Infinity; } if (x.kd) c.killed = x.kd; if (x.si) c.sick = x.si; c.convictions = x.cv || 0; c.record = !!x.rc; if (x.fl) c.file = x.fl; Object.assign(c, { skills: x.sk || c.skills, tenure: x.t ?? c.tenure, ambition: x.a || c.ambition, ambitionDone: x.ad, failures: x.f || 0, health: x.h ?? c.health, illnesses: x.il || [], achievements: x.ach || c.achievements, bond: x.b || 0, story: x.st || c.story, visited: x.v || c.visited, title: x.ti || null, helped: x.hp || 0, age: x.ag || c.age }); if (x.n) { c.name = x.n; c.uniqueName = true; } }
   }
   const unemployedPct = () => 100 * citizens.filter(c => c.job === 'Unemployed').length / citizens.length;
   const stats = () => ({ ...S, unemployed: unemployedPct() });
@@ -342,7 +342,7 @@ export function createSociety(ctx) {
     live = true;
   }
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify({ v: 1, S, kids: citizens.filter(c => c.born != null).map(c => ({ id: c.id, name: c.name, age: c.age, city: c.city, traits: c.traits, econ: c.econ, order: c.order, born: c.born, look: c.look })), c: citizens.map(c => [c.id, Math.round(c.wealth), Math.round(c.mood), Math.round(c.opinion), c.jail, c.job, c.memory, c.metPlayer ? 1 : 0, c.knowsCrook ? 1 : 0]), x: Object.fromEntries(citizens.map(c => [c.id, { wr: c.wear, pr: c.pram, ph: c.phone, em: c.employer, q: c.quals, gr: c.grade != null ? Math.round(c.grade) : undefined, sd: c.study, rk: c.rank, sc: c.school, ly: c.lawYears, sv: c.savings ? Math.round(c.savings) : undefined, ln: c.loans, pp: c.pensionPot ? Math.round(c.pensionPot) : undefined, bk: c.bank, br: c.bankrupt, bo: c.bought, me: c.missedEver, sk: Object.fromEntries(Object.entries(c.skills || {}).map(([k, v]) => [k, Math.round(v)])), t: Math.round((c.tenure || 0) * 10) / 10, a: c.ambition, ad: c.ambitionDone, f: c.failures, h: Math.round(c.health), il: c.illnesses, ach: c.achievements, b: Math.round(c.bond || 0), st: c.story, v: c.visited, ti: c.title, hp: c.helped, ag: c.age, n: c.uniqueName ? c.name : undefined, fm: c.family, hm: c.home, ll: c.landlord, dd: c.dead ? 1 : 0, si: c.sick, cv: c.convictions, rc: c.record ? 1 : 0, fl: c.file }])) })); } catch { }
+    try { localStorage.setItem(KEY, JSON.stringify({ v: 1, S, kids: citizens.filter(c => c.born != null).map(c => ({ id: c.id, name: c.name, age: c.age, city: c.city, traits: c.traits, econ: c.econ, order: c.order, born: c.born, look: c.look })), c: citizens.map(c => [c.id, Math.round(c.wealth), Math.round(c.mood), Math.round(c.opinion), c.jail, c.job, c.memory, c.metPlayer ? 1 : 0, c.knowsCrook ? 1 : 0]), x: Object.fromEntries(citizens.map(c => [c.id, { wr: c.wear, pr: c.pram, ph: c.phone, em: c.employer, q: c.quals, gr: c.grade != null ? Math.round(c.grade) : undefined, sd: c.study, rk: c.rank, sc: c.school, ly: c.lawYears, sv: c.savings ? Math.round(c.savings) : undefined, ln: c.loans, pp: c.pensionPot ? Math.round(c.pensionPot) : undefined, bk: c.bank, br: c.bankrupt, bo: c.bought, me: c.missedEver, sk: Object.fromEntries(Object.entries(c.skills || {}).map(([k, v]) => [k, Math.round(v)])), t: Math.round((c.tenure || 0) * 10) / 10, a: c.ambition, ad: c.ambitionDone, f: c.failures, h: Math.round(c.health), il: c.illnesses, ach: c.achievements, b: Math.round(c.bond || 0), st: c.story, v: c.visited, ti: c.title, hp: c.helped, ag: c.age, n: c.uniqueName ? c.name : undefined, fm: c.family, hm: c.home, ll: c.landlord, dd: c.dead ? 1 : 0, kd: c.killed, si: c.sick, cv: c.convictions, rc: c.record ? 1 : 0, fl: c.file }])) })); } catch { }
   }
   addEventListener('beforeunload', save);
 
@@ -803,6 +803,29 @@ export function createSociety(ctx) {
         return e.work ? new THREE.Vector3(e.work.x, 0, e.work.z) : null;
       }
       return h >= 17 && h < 22 ? e.home || null : null;
+    },
+    // The newcomer killed this resident (main.js decides a blow was fatal, not a knock-out). They are dead for good:
+    // their family inherits and grieves (community.js die()). Who did it is only known if somebody saw it: the people
+    // within 25 m who saw it remember, and the family learns it was the newcomer only then. Otherwise it is an
+    // unsolved death, and the family doesn't know whom to blame. Returns false if this body has no resident behind it.
+    killed(e) {
+      const c = cit(e); if (!c || c.dead) return false;
+      const seen = peds().filter(o => o !== e && o.alive && !o.hidden && o.root.position.distanceTo(e.root.position) < 25);
+      for (const o of seen) { const k = cit(o); if (k && !k.dead) { k.metPlayer = true; k.opinion = clamp(k.opinion - 40, -100, 100); k.mood -= 10; remember(k, `Saw the newcomer kill ${c.name}`); } }
+      c.killed = seen.length ? 'seen' : 'unseen';
+      S.killings = (S.killings || 0) + 1;
+      const where = c.city || 'town';
+      community.die(c, seen.length ? `🕯 ${c.name} of ${where} was killed in the street. ${seen.length} witness${seen.length > 1 ? 'es say' : ' says'} it was the newcomer.` : `🕯 ${c.name} of ${where} was found dead. The police are asking for witnesses.`);
+      const family = [c.family?.partner, ...(c.family?.children || []), ...(c.family?.parents || [])].map(i => citizens[i]).filter(k => k && !k.dead);
+      for (const k of family) {
+        k.mood -= 15;
+        if (seen.length) { k.opinion = clamp(k.opinion - 60, -100, 100); remember(k, `The newcomer killed ${c.name}`); }
+        else remember(k, `${c.name} was killed. Nobody knows who did it`);
+      }
+      history.record('death', `${c.name} was killed`, seen.length ? 'witnesses say the newcomer did it' : 'nobody saw who did it', { who: c.name, where, player: seen.length > 0 });
+      if (seen.length) history.L.controversies.push(`Killed ${c.name}`);
+      save();
+      return true;
     },
     onHit(e, byPlayer) {
       const c = cit(e); if (!c || !byPlayer) return;

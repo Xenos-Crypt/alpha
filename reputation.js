@@ -1,5 +1,5 @@
 // Public reputation is independent of XP and personal relationships.
-export const REPUTATION_ACTIONS = Object.freeze({kindness: 1, monster: 2, assault: -10, knockout: -50, theft: -15, destruction: -20});
+export const REPUTATION_ACTIONS = Object.freeze({kindness: 1, monster: 2, assault: -10, knockout: -50, killing: -100, theft: -15, destruction: -20});
 export function normalizeReputation(value) { return typeof value === 'number' && Number.isFinite(value) ? Math.max(-1000, Math.min(1000, Math.trunc(value))) : 0; }
 export function reputationStanding(value, faction = 'citizens') {
   const score = normalizeReputation(value), favor = faction === 'yatan' ? -score : score;

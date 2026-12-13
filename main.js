@@ -4215,6 +4215,9 @@ function applyHit(e, h) {
   if(byPlayer && e.bully) bully?.provoked();   // you hit the bully: he hits back
   let dmg = h.dmg * dmgMul()*(byPlayer?(supportSkills?.damageMultiplier||1):1);
   e.lastHit = 0;
+  // Would this blow kill a resident, not just knock them out? Fists knock people out. A weapon (sword, gun), a car
+  // at speed, or a single blow strong enough to fell a healthy person outright (a power) kills them.
+  e.fatal = byPlayer && e.kind === 'npc' && !e.cop && !e.profession && (!!h.lethal || dmg >= e.maxHp);
   if (e.kind === 'npc' && !e.cop) society?.onHit(e, byPlayer);   // they remember, and so do the people who saw it
 
   // Blocking: only works against hits from the front
@@ -4336,6 +4339,11 @@ function killEnemy(e, byPlayer = true) {
   } else if (e.kind === 'npc' && e.cop) {
     e.respawn = 1e9; popText(at(e.root.position, 2.2), 'K.O.', 'break');
     if (byPlayer) { raiseWanted(Math.min(240, Math.max(110, wanted + 50))); toast('🚨 Officer down! Every unit in the area is coming for you.'); gainXp(10); reputation.record('knockout');villainKills++; try { localStorage.setItem('villainKills', String(villainKills)); } catch {}  saveAlignment(); }
+  } else if (e.kind === 'npc' && e.fatal && society?.killed(e)) {   // killed, not knocked out: they never get up again (society.js)
+    e.respawn = Infinity;
+    toast(`💀 ${society.citizenOf(e)?.name || 'They'} won't get up again.`);
+    dispatchDeathAmbulance(e);
+    gainXp(10); reputation.record('killing', e); villainKills++; try { localStorage.setItem('villainKills', String(villainKills)); } catch {} saveAlignment();
   } else if (e.kind === 'npc') {
     e.respawn = 20;
     popText(at(e.root.position, 2.2), 'K.O.', 'break');
@@ -7988,7 +7996,7 @@ function resolveRoadMovement(v, start, dt) {
     if (segmentDistance(e.root.position, start, p) > v.radius * 0.65 + e.radius) continue;
     const relativeSpeed = Math.hypot(velocity.x - e.vel.x, velocity.z - e.vel.z);
     e.carCd = 1.2;
-    applyHit(e, { dmg: impactDamage(relativeSpeed, 0.65), from: e.root.position.clone().sub(new THREE.Vector3(velocity.x, 0, velocity.z)), kb: Math.min(22, relativeSpeed * 0.8), up: Math.min(6, relativeSpeed * 0.2), stun: Math.min(3, relativeSpeed * 0.12), heavy: true, impact: 0.4, police: v !== driving, fromPlayer: v === driving });
+    applyHit(e, { dmg: impactDamage(relativeSpeed, 0.65), from: e.root.position.clone().sub(new THREE.Vector3(velocity.x, 0, velocity.z)), kb: Math.min(22, relativeSpeed * 0.8), up: Math.min(6, relativeSpeed * 0.2), stun: Math.min(3, relativeSpeed * 0.12), heavy: true, impact: 0.4, police: v !== driving, fromPlayer: v === driving, lethal: relativeSpeed >= 12 });   // (above about 43 km/h a pedestrian hit is usually fatal)
     if (v !== driving && e.kind === 'npc') dispatchPoliceArrest(v, 'hit a pedestrian');
     v.speed *= 0.92;
     if (v === driving && e.kind === 'npc') raiseWanted(60);
@@ -9010,11 +9018,11 @@ const equippedGun=new THREE.Group();P.armR.pivot.add(equippedGun);equippedGun.po
 adventureServices=buildAdventureServices({licensed:id=>licences.has(id),licenceCheck:(id,c,who)=>licences.check(id,c,who),openLicences:name=>licences.open(name),illegalPurchase:()=>raiseWanted(60),showEquipment(id){swordGrip.visible=id==='sword'||!id&&!!origin?.weapon;equippedGun.visible=id==='pistol'||id==='rifle';equippedGun.scale.setScalar(id==='rifle'?1.5:1);},scene,box,makePerson:makeHumanoid,animatePerson:(h,moving,dt)=>animateHumanoid(h,null,moving,false,true,dt),sign:signboard,destinations:townPlaces.destinations,interactables,playerPosition:()=>player.position,toast,
 pause(){locked=false;mouseHeld=false;document.exitPointerLock();$('start').style.display='none';},resume:requestGameControl,counters:()=>({kills:monsterQuestKills,dungeons:supportCounters.dungeons}),pay(price,what){return payFare(price,what||'Payment',true);},reward(gold,xp){stats.gold+=gold;gainXp(xp);},changed(){saveSolo();},
 repair(price){const car=vehicles.find(v=>isRoadVehicle(v)&&!v.disabled&&!v.noSteal&&distXZ(v.group.position,player.position)<12);if(!car){toast('Bring an operational car within 12 metres of the shop.');return;}if(stats.gold<price){toast('Not enough gold.');return;}stats.gold-=price;car.health=100;applyVehicleCondition(car);toast('Vehicle repaired. Full power and steering restored.');},
-swordAttack(){hitCone(player.position,aimForward(),5,.1,new Set(),{dmg:35,kb:5,stun:.5,from:player.position.clone()},3);},
+swordAttack(){hitCone(player.position,aimForward(),5,.1,new Set(),{dmg:35,kb:5,stun:.5,from:player.position.clone(),lethal:true},3);},
 shoot(range,damage){lastPlayerGunshot=performance.now();const origin=at(player.position,1.5),dir=aimShot(range),ray=new THREE.Raycaster(origin,dir,.1,range),obstacle=ray.intersectObjects(camBlockers,true)[0],limit=obstacle?.distance??range;
  const objects=[...enemies.filter(e=>e.alive&&!e.hidden).map(e=>({entity:e,position:at(e.root.position,1),radius:(e.radius||.4)+.4})),...vehicles.filter(v=>!v.disabled).map(v=>({vehicle:v,position:at(v.group.position,.8),radius:v.radius||2}))];
  const target=objects.map(o=>{const delta=o.position.clone().sub(origin),along=delta.dot(dir),side=delta.clone().addScaledVector(dir,-along).length();return {...o,along,side};}).filter(o=>o.along>0&&o.along<limit&&o.side<o.radius).sort((a,b)=>a.along-b.along)[0];
- const end=origin.clone().addScaledVector(dir,target?.along??limit),tracer=new THREE.Line(new THREE.BufferGeometry().setFromPoints([origin,end]),new THREE.LineBasicMaterial({color:0xffe29a}));scene.add(tracer);setTimeout(()=>disposeObj(tracer),90);worldAudio?.impact(6);if(target?.entity)applyHit(target.entity,{dmg:damage,kb:2,stun:.2,from:origin});else monsterEnvironmentDamage(end,damage,1,true);
+ const end=origin.clone().addScaledVector(dir,target?.along??limit),tracer=new THREE.Line(new THREE.BufferGeometry().setFromPoints([origin,end]),new THREE.LineBasicMaterial({color:0xffe29a}));scene.add(tracer);setTimeout(()=>disposeObj(tracer),90);worldAudio?.impact(6);if(target?.entity)applyHit(target.entity,{dmg:damage,kb:2,stun:.2,from:origin,lethal:true});else monsterEnvironmentDamage(end,damage,1,true);
 },
 walk(h,target,speed,dt){const d=target.clone().sub(h.root.position).setY(0),distance=d.length();if(distance>.5){h.root.position.addScaledVector(d.normalize(),Math.min(distance,speed*dt));h.root.rotation.y=Math.atan2(d.x,d.z);collide(h.root.position,.4);}h.root.position.y=groundY(h.root.position.x,h.root.position.z,h.root.position.y);},
 makeRaidMonster(pos){const e=makeMonster('demon',8,pos);e.npcRaid=true;return e;},raidHit(e,damage){applyHit(e,{dmg:damage,kb:1,from:e.root.position.clone().add(new THREE.Vector3(0,0,1)),police:true,fromPlayer:false});},removeEnemy

@@ -118,7 +118,7 @@ export function createCommunity({ citizens, S, news, remember, lives, makeChild,
     F.births++; for (const x of [a, b]) { remember(x, 'Had a baby: ' + child.name.split(' ')[0]); lives.achieve(x, 'Became a parent'); x.mood += 15; }
     if (Math.random() < .3) news(`👶 ${a.name} and ${b.name} welcomed a baby, ${child.name.split(' ')[0]}.`);
   }
-  function die(c) {
+  function die(c, how = null) {   // how: a line for the news when it wasn't a natural death (a killing)
     c.dead = true; c.diedAt = S.tick; F.deaths++; D.deaths += c.sick ? 1 : 0;
     const heirs = [byId(c.family?.partner), ...(c.family?.children || []).map(byId)].filter(alive);
     const share = heirs.length ? c.wealth / heirs.length : 0;
@@ -129,8 +129,8 @@ export function createCommunity({ citizens, S, news, remember, lives, makeChild,
       if (h.family?.partner === c.id) h.family.partner = null;
     }
     c.wealth = 0;
-    news(`🕯 ${c.name} of ${c.city} has died, aged ${c.age}.${heirs.length ? ` Survived by ${heirs.length} family member${heirs.length > 1 ? 's' : ''}.` : ''}`);
+    news(how || `🕯 ${c.name} of ${c.city} has died, aged ${c.age}.${heirs.length ? ` Survived by ${heirs.length} family member${heirs.length > 1 ? 's' : ''}.` : ''}`);
     ctx.onDeath?.(c);
   }
-  return { hourly, daily, infect, stats: () => ({ ...H, ...D, ...F }), DISEASES, propose(c) { if (c.family?.partner != null) return false; c.family.partner = 'player'; S.playerPartner = c.id; F.marriages++; lives.achieve(c, 'Married the newcomer'); lives.achieve(null, 'Married'); news(`💍 The newcomer married ${c.name}.`, true); return true; } };
+  return { hourly, daily, infect, die, stats: () => ({ ...H, ...D, ...F }), DISEASES, propose(c) { if (c.family?.partner != null) return false; c.family.partner = 'player'; S.playerPartner = c.id; F.marriages++; lives.achieve(c, 'Married the newcomer'); lives.achieve(null, 'Married'); news(`💍 The newcomer married ${c.name}.`, true); return true; } };
 }

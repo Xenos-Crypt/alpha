@@ -2,6 +2,34 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-13 (later) — Residents you kill stay dead (consequences, part 1)
+
+**Owner's request (live):** what the player does should change residents' stories. Kill a father and his family struggles; a stolen car is reported and the police may or may not catch you; a bereaved child may grow up hating you, train, and one day come for revenge. The owner agreed to build it in parts, starting with real deaths.
+
+**Found:** families, children growing up, inheritance and inherited grudges already exist (`community.js`). Residents remember being hit (`society.js` `onHit`). But nobody could die at the player's hand: every resident brought to 0 HP was "K.O." and got up 20 s later somewhere else.
+
+**Decision:**
+- `main.js` `applyHit`: a blow is fatal to a resident when it comes from a weapon (sword, gun), from a car you drive at 12 m/s or more (about 43 km/h, where a pedestrian hit is usually fatal), or is strong enough on its own to fell a healthy person (damage ≥ their max HP, i.e. a power). Fists still only knock people out. Police officers and named professionals keep the old knock-out rule for now.
+- `society.js` `killed(e)`: the resident dies for good through `community.die()` (inheritance, the house, the partner widowed). Everyone within 25 m who saw it remembers ("Saw the newcomer kill …") and thinks much less of you. The family (partner, children, parents) grieves. Only if there were witnesses do they learn it was the newcomer (opinion −60, "The newcomer killed …"). Otherwise it's "Nobody knows who did it", and the news asks for witnesses. Recorded in the history (a controversy if seen).
+- The body never respawns. The ambulance takes it away, and after a reload the resident stays dead and their body stays hidden. Saves: one new optional field per resident (`kd`: seen/unseen). Nothing removed.
+- Reputation: new action `killing` (−100).
+
+**Tested:** `npm run build`, `npm test` 91/91, no page errors. In the game (headless, temporary hook not committed):
+- 12 small blows (fists): knocked out, still alive in the registry, back in 20 s.
+- Sword: dead for good; 3 witnesses remembered it; the family told.
+- An unseen killing far from anyone: "unseen"; the partner remembers "was killed. Nobody knows who did it".
+- Reload: the dead resident is still dead, and the body stays hidden.
+
+**Owner's further ideas, recorded (not built yet):**
+- Part 2: cars belong to residents; a stolen car is reported and investigated (evidence decides).
+- Part 3: a bereaved child who knows who did it trains and one day comes for revenge (fair level, earned skills; some choose otherwise).
+- How residents treat a feared newcomer: report you, flee or hide from you, follow you out of fear, or push to have you sent away. Built on opinion and fear, never by fiat.
+- People noticing you come back from the dead: declined for Story Mode. There, death is final (`system.js`: after 24 h you start again as someone new, and nobody remembers you), so nobody can see you return. It could fit the online world, where everyone respawns; to be decided with the owner.
+
+**Problems noted for later:**
+- Residents who die (killed or of old age) leave their body unused for good, and children born in the game get no body, so the streets slowly empty. New residents should move in or grow into those bodies (with a new look).
+- A notable resident's death can be written in the history twice (`onDeath` and `killed`).
+
 ## 2026-12-13 — Riverside's and the Capital's streets no longer have a 12 cm step at every zebra crossing
 
 **Player reports (world_bugs):** one unfixed, `petition:note:0,26:1796427618476` at (3, 655) (one picture: a resident standing still on the pavement corner east of the Riverside gate). Already dealt with by #183 and #190 (both merged) and not reproduced since, again this run: walkers sampled around (9, 649) kept moving. It can be marked fixed. No new player reports. Vercel production logs: no `[world-report]` lines in the last hour (the plan keeps only one hour).
