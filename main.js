@@ -6672,6 +6672,8 @@ function enterVehicle(v) {
       driver.root.position.copy(v.group.position).add(new THREE.Vector3(Math.cos(h) * 2, 0, -Math.sin(h) * 2));
       driver.root.position.y = groundY(driver.root.position.x, driver.root.position.z);
       driver.ped.state = 'panic'; driver.ped.panicT = 6;
+      // the driver is the car's owner: they saw your face and report it (society.js); the police know the plate now
+      if (['car', 'van', 'truck', 'pickup', 'suv', 'motorcycle'].includes(v.kind) && !v.cab && !v.theft) v.theft = society?.carStolen(driver, v.kind === 'motorcycle' ? 'motorbike' : v.kind) || null;
     }
     if (v.passengers?.length) {
       const door = busDoor(v);
@@ -8285,6 +8287,11 @@ function requestPoliceBackup() {
 function updatePursuit(dt) {
   if(wanted>0&&transitArrestTarget(transport))wanted=Math.max(wanted,30);
   pursuitBackupCooldown = Math.max(0, pursuitBackupCooldown - dt);
+  // a reported stolen car: any patrol that sees its plate comes after it, even once the first chase is over
+  if (inCar && driving?.theft?.state === 'reported' && wanted <= 0 && !dungeon) {
+    const at = driving.group.position;
+    if (vehicles.some(v => v !== driving && v.kind === 'police' && v.ai && !v.disabled && distXZ(v.group.position, at) < 35 && policeCanSee(v, at))) { raiseWanted(60); toast('🚔 A patrol has recognised the plates of the car you stole.'); }
+  }
   if (wanted <= 0) { for (const v of vehicles) if (v.kind === 'police' && v.ai && (v.ai.alerted || v.ai.dispatch)) { v.ai.alerted = false; v.ai.dispatch = null; v.ai.route = null; if (!v.stationHome) v.ai.rejoin = true; } return; }
   const target = inCar && driving ? driving.group.position : player.position;
   const seen = !dungeon && !inCivicInterior && !sewers?.underground && !metro?.underground && vehicles.some(v => v.kind === 'police' && v.ai && !v.disabled && policeCanSee(v, target));
@@ -8364,6 +8371,7 @@ function arrestPlayer() {
   vy = 0; pvel.set(0, 0, 0);
   toast(fine > 0 ? `Arrested! Released after paying a $${fine} fine.` : 'Arrested! You had nothing on you to fine — released with a warning.');
   careers?.convict('Arrested by the police');   // it goes on your criminal record
+  if (society?.carTheftsSolved()) for (const v of vehicles) if (v.theft?.state === 'solved') v.theft = null;   // the cars you stole are closed cases now
 }
 function policeChase(v, dt) {
   const ai = v.ai, p = v.group.position;
