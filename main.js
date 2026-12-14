@@ -702,11 +702,16 @@ const insideCollider = p => colliders.some(c => c.circleRadius!=null ? Math.hypo
 
 // City layout: roads every 40m (10m wide), blocks in between with 15cm-high pavements.
 const CURB = 0.15;
-// The bridge lands at Riverside's bank: its ramp ends at the gate in the perimeter wall (z 640), where the land
+// The bridge lands at Riverside's bank: its ramp ends at the gate in the perimeter wall (z 632), where the land
 // begins. (It used to run on 14 m into the estate, to z 658, so its railings stood across the street along the wall
 // and the pavement crossing at z 649: residents on either side of the gate could never cross there.)
-const BRIDGE_X = 0, BRIDGE_HALF_W = 7, BRIDGE_Z0 = 160, BRIDGE_Z1 = 636, BRIDGE_Y = CURB + 0.4;
+const BRIDGE_X = 0, BRIDGE_HALF_W = 7, BRIDGE_Z0 = 160, BRIDGE_Z1 = 628, BRIDGE_Y = CURB + 0.4;
 const RIVERSIDE_Z0 = 640, RIVERSIDE_Z1 = 780, RIVERSIDE_X0 = -80, RIVERSIDE_X1 = 80;
+// Riverside's perimeter wall stands at the edge of its land (8 m out from the centre line of the outer streets, where
+// the bank ends), so the outer streets (x -80, x 80, z 640) lie whole inside it. It used to stand on those centre
+// lines, down the middle of three streets: half of each was a strip outside the wall going nowhere, and cars turning
+// at the corners met the wall. A gated estate's wall runs behind its perimeter road, never along its middle.
+const RIVERSIDE_WALL = { x0: RIVERSIDE_X0 - 7.7, x1: RIVERSIDE_X1 + 7.7, z0: RIVERSIDE_Z0 - 7.7, z1: RIVERSIDE_Z1 };
 const CAPITAL_X0 = 120, CAPITAL_X1 = 440, CAPITAL_Z0 = 680, CAPITAL_Z1 = 920;
 // Bascule lift section of the river bridge — raises for ship traffic.
 const GAP0 = 400, GAP1 = 416, GAP_JUMP_SPEED = 18;
@@ -3254,7 +3259,7 @@ function signboard(text, x, y, z, width = 10, colour = '#15364a') {
       { const a = Math.max(z0, BRIDGE_RAMP_A.z1), b = Math.min(z1, BRIDGE_RAMP_R.z0); if (b > a) box(0.3, 1.1, b - a, BRIDGE_X + side * (BRIDGE_HALF_W - 0.2), BRIDGE_Y + 0.55, (a + b) / 2, 0x3a3f45, false); }   // (the ramps have their own sloping railings)
       // Thin collider strip along each railing so you can't walk/drive off the edge into the water.
       // (on the Riverside end it runs on along the ramp's railing to the gate post, so the ramp has no open side)
-      colliders.push({ minX: BRIDGE_X + side * (BRIDGE_HALF_W - 0.1) - 0.2, maxX: BRIDGE_X + side * (BRIDGE_HALF_W - 0.1) + 0.2, minZ: z0, maxZ: z1 === BRIDGE_Z1 ? RIVERSIDE_Z0 - 0.3 : z1 });
+      colliders.push({ minX: BRIDGE_X + side * (BRIDGE_HALF_W - 0.1) - 0.2, maxX: BRIDGE_X + side * (BRIDGE_HALF_W - 0.1) + 0.2, minZ: z0, maxZ: z1 === BRIDGE_Z1 ? RIVERSIDE_WALL.z0 - 0.3 : z1 });
     }
     for (let z = BRIDGE_Z0 + 10; z < BRIDGE_Z1; z += 24) addLampSpot(BRIDGE_X + side * (BRIDGE_HALF_W - 0.7), BRIDGE_Y, z);
   }
@@ -3337,14 +3342,15 @@ for (let cx = -2; cx <= 1; cx++) for (let cz = 16; cz <= 18; cz++) {
 {
   const gateHalf = BRIDGE_HALF_W, wallH = 3, wallMatRiver = 0xcfc6ab;   // as wide as the bridge that lands here: its railings end on the gate posts
   // north wall, split either side of the gate
-  box((RIVERSIDE_X1 - RIVERSIDE_X0) / 2 - gateHalf, wallH, 0.6, (RIVERSIDE_X0 - gateHalf) / 2, wallH / 2, RIVERSIDE_Z0, wallMatRiver);
-  box((RIVERSIDE_X1 - RIVERSIDE_X0) / 2 - gateHalf, wallH, 0.6, (RIVERSIDE_X1 + gateHalf) / 2, wallH / 2, RIVERSIDE_Z0, wallMatRiver);
-  box(0.6, wallH, RIVERSIDE_Z1 - RIVERSIDE_Z0, RIVERSIDE_X0, wallH / 2, (RIVERSIDE_Z0 + RIVERSIDE_Z1) / 2, wallMatRiver);
-  box(0.6, wallH, RIVERSIDE_Z1 - RIVERSIDE_Z0, RIVERSIDE_X1, wallH / 2, (RIVERSIDE_Z0 + RIVERSIDE_Z1) / 2, wallMatRiver);
-  box(RIVERSIDE_X1 - RIVERSIDE_X0, wallH, 0.6, (RIVERSIDE_X0 + RIVERSIDE_X1) / 2, wallH / 2, RIVERSIDE_Z1, wallMatRiver);
-  for (const s of [-1, 1]) box(0.5, wallH + 1, 0.5, s * gateHalf, (wallH + 1) / 2, RIVERSIDE_Z0, 0x8c8162, false);
+  const W = RIVERSIDE_WALL, wx = (W.x1 - W.x0) / 2 - gateHalf;
+  box(wx, wallH, 0.6, (W.x0 - gateHalf) / 2, wallH / 2, W.z0, wallMatRiver);
+  box(wx, wallH, 0.6, (W.x1 + gateHalf) / 2, wallH / 2, W.z0, wallMatRiver);
+  box(0.6, wallH, W.z1 - W.z0, W.x0, wallH / 2, (W.z0 + W.z1) / 2, wallMatRiver);
+  box(0.6, wallH, W.z1 - W.z0, W.x1, wallH / 2, (W.z0 + W.z1) / 2, wallMatRiver);
+  box(W.x1 - W.x0, wallH, 0.6, (W.x0 + W.x1) / 2, wallH / 2, W.z1, wallMatRiver);
+  for (const s of [-1, 1]) box(0.5, wallH + 1, 0.5, s * gateHalf, (wallH + 1) / 2, W.z0, 0x8c8162, false);
 }
-signboard('RIVERSIDE ESTATES — PRIVATE', BRIDGE_X, BRIDGE_Y + 2.4, RIVERSIDE_Z0 - 1, 13, '#4a3b1d');
+signboard('RIVERSIDE ESTATES — PRIVATE', BRIDGE_X, BRIDGE_Y + 2.4, RIVERSIDE_WALL.z0 - 1, 13, '#4a3b1d');
 
 // =====================================================================
 // ASHFORD CAPITAL: reached via the other (previously unconnected) bridge —
