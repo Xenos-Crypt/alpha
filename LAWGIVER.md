@@ -2,6 +2,32 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-14 — Riverside's perimeter wall stands behind its outer streets, not down their middle
+
+**Player reports (world_bugs):** one unfixed, `petition:note:0,26:1796427618476` at (3, 655) (one picture, described in the 12-11 entry: a resident standing still on the pavement corner east of the gate). Dealt with by #183 and #190 (both merged) and not reproduced in the runs since; no new player reports. It can be marked fixed. (Reading world_bugs worked through the Supabase connector; the shell itself cannot reach Supabase.)
+
+**Cause (`main.js`, the Riverside perimeter wall):** the wall stood on `RIVERSIDE_X0/X1/Z0` (x -80, x 80, z 640), which are the centre lines of Riverside's three outer streets, so it ran down the middle of each (logged since 12-10). Riverside's land runs 8 m further out (x -88…88, z 632…). Measured on main, headless:
+- 6 wall/railing pieces stood in the carriageway of the outer streets.
+- The outer half of the x -80 and x 80 streets lay outside the wall. A car driving south on it left the end of the land at z 788 and sank (y -1.23).
+- On the north half of the z 640 street, a car heading east hit the bridge railing at x -9, which ran on to the old gate line across that lane.
+- 13 traffic lights (and their zebras) stood on the far side of the outer streets, over the water.
+
+**Decision:** the wall stands at the edge of the land (`RIVERSIDE_WALL`: x ±87.7, z 632.3, south wall unchanged at z 780). This follows real gated estates, whose boundary wall runs behind the perimeter road, never along its middle. The bridge lands 8 m earlier (`BRIDGE_Z1` 636 → 628, ramp 620–632), so its ramp ends at the new gate on the bank, and its railings stop at the gate posts. `regional-environment.js` no longer puts a traffic light or zebra on the far side of an outer street, where there is no land (Riverside and the Capital).
+
+**Tested:** `npm run build`, `git checkout service-worker.js`, `npm test` 91/91, no page errors. Headless, with a temporary hook (not committed), stepping the game's own `driveVehicle` + `resolveRoadMovement`:
+- Outer-street lanes blocked by a collider: 6 → 0.
+- Car north along x 84 / x -84: before, it left the land and sank at z 789. After, it stops at the south wall (z 776).
+- Car east on the z 636 lane: before, it crashed into the bridge railing at x -9. After, it drives to the east wall (x 85).
+- Lights off the land: 13 → 0. The gate stays open, and the ramp runs down smoothly: 0.55 at z 620, 0.08 at z 632.
+- Screenshots: street level along z 636, and the north-east corner from above, before and after.
+
+**Rejected / deferred:** no open issues. Open PRs #196 (space centre: access-roads.js, space-centre.js) and #163 (museum: main.js, other lines) were left alone.
+
+**Problems noted for later:**
+- The 8 m strip inside the south wall (z 768–780) and the corners have no pavement. The outer streets have a kerb on the inner side only, which is normal for a perimeter road.
+- Still open: the Capitol (280, 800) stands on the crossroads of the Capital's main avenue. `grass-on-road` `9,3`…`9,8` (x ≈ 215, z 85–188). `surface-overlap` (-32, 1194), (-74, 1194). `grass-in-building` (12, 171), (17, 171). Anthos State Prison cell blocks reachable through the open sally port. Regional police cars parked in the carriageway.
+- Headless testing: the world only updates while the pointer is locked, and forcing that in Riverside runs out of memory. Stepping `driveVehicle` + `resolveRoadMovement` directly from a temporary hook works.
+
 ## 2026-12-13 (evening) — A car you steal has an owner, who reports it (consequences, part 2)
 
 **Owner's request (live):** part 2 of consequences. A stolen car is reported, and the police either catch you or don't.
