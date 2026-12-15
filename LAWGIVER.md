@@ -2,6 +2,26 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-15 — The Ashford Harbour Bridge's south end joins a road instead of landing on grass
+
+**Player reports (world_bugs):** one unfixed, `petition:note:0,26:1796427618476` at (3, 655) (the resident standing still by the Riverside gate). Dealt with by #183 and #190 (both merged) and not reproduced in the runs since; not re-watched this run (the headless world doesn't tick without pointer lock). It can be marked fixed. No new player reports. (Read through the Supabase connector; the shell cannot reach Supabase.)
+
+**Found (streets audit, while looking at the `grass-on-road` petitions `9,3`…`9,8`, x ≈ 215, z 85–188):** the harbour bridge's deck (`bridge.js`, carriageway x 213–227) starts at z 90, but the only road nearby (access road x 178.5–241.5, z 74.5–81.5, the continuation of the town's z 80 street) passes 8.5 m short of it. From street level the bridge rose out of a field: no car could reach it on tarmac, and the road router had nothing joining the bridge to the network. `isRoadAt` already called that strip of grass road (the bridge clause runs to `startZ - 14`), so the game said "road" where the player saw grass, and grass grew there (`grass-on-road` `9,3`, (216, 85)).
+
+**Decision:** one access-road stretch, `[213, 227, 81.5, 90]` in `access-roads.js`: the bridge's full carriageway width carried on to a T-junction with the z 74.5–81.5 road, as every real bridge approach does. Edge to edge with the existing stretch (no overlapping surface), clear of the sign gantry's posts (x 208 and 232).
+
+**Tested:** `npm run build`, `git checkout service-worker.js`, `npm test` 91/91, no page errors. Headless with a temporary hook (not committed):
+- The stretch is laid (not dropped by the collider check) and enters the road map: `grassSpot(216, 85)` grass → none.
+- A car driven north from (220, 78) by the game's own `driveVehicle` + `resolveRoadMovement`: on road the whole way, onto the deck at z 90 with no step (y 0 → 0.25 → 1.6 at z 104).
+- Screenshots from above and at street level, before (bridge ending on grass, an 8 m gap) and after (a T-junction).
+
+**Rejected / deferred:** no open issues. Open PRs #196 (space centre, also edits `access-roads.js`, but other lines; no conflict) and #163 (museum, `main.js`) were left alone.
+
+**Problems noted for later:**
+- `grass-on-road` `9,4`…`9,8` (x ≈ 215, z 88–188): grass on the ground under the raised deck. `isRoadAt`'s harbour-bridge clause has no height, so it calls the ground under the whole deck road (z 76–736). Grass under a high bridge is normal; the fix is a height-aware check, but cars on the deck rely on that clause, so it needs care.
+- The access road at z 74.5–81.5 continues the town street at z 75.5–84.5 with a 2–3 m offset at x 178–180 (a kink where they meet).
+- Still open: the Capitol (280, 800) on the Capital's main avenue crossroads; `surface-overlap` (-32, 1194), (-74, 1194); `grass-in-building` (12, 171), (17, 171); Anthos State Prison cell blocks reachable through the open sally port; regional police cars parked in the carriageway; the town's `grass-on-road` `1,1` (13, 28) was filed again on 12-14 after the 12-11 fix (possibly an old cached client; watch).
+
 ## 2026-12-14 — Riverside's perimeter wall stands behind its outer streets, not down their middle
 
 **Player reports (world_bugs):** one unfixed, `petition:note:0,26:1796427618476` at (3, 655) (one picture, described in the 12-11 entry: a resident standing still on the pavement corner east of the gate). Dealt with by #183 and #190 (both merged) and not reproduced in the runs since; no new player reports. It can be marked fixed. (Reading world_bugs worked through the Supabase connector; the shell itself cannot reach Supabase.)

@@ -19,6 +19,10 @@ export const ACCESS_ROADS = [
   // the space centre's own road (13 m wide, a heavy-haul road): out of its west gate and north to the z -808 road, crossing
   // the z -952 stretch on the way (which had been a piece of road joined to nothing)
   [-241.5, -212.5, -1074.5, -1061.5], [-241.5, -228.5, -1074.5, -803.5],
+  // the Ashford Harbour Bridge's south approach: the deck (14 m of carriageway, x 213-227) begins at z 90, but the
+  // road along z 74.5-81.5 passed 8.5 m short of it, so the bridge landed on grass. Like any real bridge approach,
+  // the carriageway now runs on at full width from the deck's end to a T-junction with that road.
+  [213, 227, 81.5, 90],
   [-883.5, -876.5, 682, 692.5], [390, 400.2, 736.5, 743.5], [390, 400.2, 776.5, 783.5], [350, 360.2, 856.5, 863.5], [390, 400.2, 856.5, 863.5], [983.7, 993.9, 1056.5, 1063.5],
   [23.7, 33.9, -303.5, -296.5], [23.7, 33.9, -358.5, -351.5], [983.7, 993.9, 1006.5, 1013.5], [-298.5, -288.3, -200.5, -193.5], [-1001.5, -994.5, 258.5, 693.5],
   [-1001.5, -874.5, 690.5, 697.5], [-881.5, -874.5, 686.5, 693.5], [-881.5, -874.5, 694.5, 753.5], [-881.5, -738.5, 750.5, 757.5], [-745.5, -738.5, 746.5, 753.5], [-745.5, -638.5, 742.5, 749.5],
