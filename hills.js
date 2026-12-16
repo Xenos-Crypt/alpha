@@ -213,7 +213,7 @@ export function buildHills({ doors, basement, scene, colliders, civicBuildings, 
     colliders.push(gateCollider);
     const gatePos = new THREE.Vector3(0, 0, 9).applyMatrix4(g.matrixWorld);
     gates.push({ gateL, gateR, open: 0, pos: gatePos, collider: gateCollider, name: m.name });
-    civicBuildings?.push({ type: 'mansion', name: m.name, x: (hb.minX + hb.maxX) / 2, z: (hb.minZ + hb.maxZ) / 2, ...hb, noDoor: true });
+    civicBuildings?.push({ type: 'mansion', name: m.name, x: (hb.minX + hb.maxX) / 2, z: (hb.minZ + hb.maxZ) / 2, ...hb, noDoor: true, walkThrough: true });   // a real house you walk into (see estate.js)
     // a proper front door (double, swings as you come up the steps)
     const door = new THREE.Group(); door.position.set(-1, 0, 2.1); g.add(door); const leaf = new THREE.Mesh(geo, mat(0x4a2c18)); leaf.scale.set(2, 3, 0.12); leaf.position.set(1, 1.5, 0); door.add(leaf);
     gates.at(-1).door = door; gates.at(-1).doorPos = new THREE.Vector3(0, 0, 3).applyMatrix4(g.matrixWorld);

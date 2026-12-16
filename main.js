@@ -7195,6 +7195,7 @@ function nearestCivicBuilding() {
   let best = null, bestD = 6;
   for (const b of civicBuildings) {
     if (b.walkIn) continue;   // walk-in buildings: you open the door yourself and walk in (walkin.js)
+    if (b.walkThrough) continue;   // the mansions: real houses with a real front door (estate.js, hills.js), not a jump to a stand-in hall
     // Distance to the footprint's nearest edge, not its centroid — the centroid is
     // well inside solid walls for anything bigger than a small house, which made
     // most of the city effectively unenterable (you could never get "close enough").

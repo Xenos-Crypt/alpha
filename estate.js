@@ -368,9 +368,10 @@ export function buildEstate(ctx) {
       act(tx - 8, tz + 2, 2.5, 'Play tennis against the ball machine', () => toast(Math.random() < 0.5 ? '🎾 6–4 to you. Great serve.' : '🎾 The machine wins 6–3. It never gets tired.'));
     }
 
-    // register for buying, the map and the indoor camera
+    // register for buying, the map and the indoor camera. walkThrough: you walk in through the real front door
+    // below, so the game must not also offer "Enter" (a jump to a stand-in hall) from every wall and from inside.
     const hb = rect(GX0, SX1, SZ0, Z1);
-    civicBuildings?.push({ type: 'mansion', name: P.name, x: (hb.minX + hb.maxX) / 2, z: (hb.minZ + hb.maxZ) / 2, ...hb, noDoor: true });
+    civicBuildings?.push({ type: 'mansion', name: P.name, x: (hb.minX + hb.maxX) / 2, z: (hb.minZ + hb.maxZ) / 2, ...hb, noDoor: true, walkThrough: true });
 
     // the front door: a double door that swings in as you come up (and stops against anyone in the way)
     const fd = { leaves: [], open: 0, pos: new THREE.Vector3(W(0, Z1)[0], 0, W(0, Z1)[1]) };

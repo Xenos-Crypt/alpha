@@ -2,6 +2,30 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-16 — The mansions are entered through their front door, not from any wall (or from inside)
+
+**Player reports (world_bugs):** one unfixed, `petition:note:0,26:1796427618476` at (3, 655) (the resident standing still by the Riverside gate). Dealt with by #183 and #190 (both merged) and not reproduced since; it can be marked fixed. No new player reports and no new petitions since 12-14. (Read through the Supabase connector; the shell cannot reach Supabase.)
+
+**Found ("what if I do this?" audit):** walking round all 207 enterable buildings that are not walk-ins and asking at the middle of each side what E offers: every building with a door is entered only at its door (0 found enterable from a second side). 9 buildings with no door record were enterable from any wall: the four Highcliff Hills mansions, the four Reserve mansions and the St. Mary Hospital car park. The mansions are real houses you walk into (estate.js, hills.js: a double front door that swings open as you come up, a hall, stairs, rooms). But they are also registered in `civicBuildings` (for buying, the map and the indoor camera) with `noDoor: true`, so `nearestCivicBuilding` used the old any-wall rule for them. At The Reserve (x 1100–1136, z 165–765, ground level):
+- "E: Enter The Reserve No. 1 · Bel Vista" was offered at the north and south side walls, at the front door, and while standing inside the real hall at the foot of the stairs (all four houses).
+- Pressing it at a blank side wall took you away to the stand-in civic hall (to (-5100, 0, 6)), not into the house you were next to.
+The Highcliff mansions stand on the hill at y 24, where the prompt is already switched off ("not from a rooftop or mountain"), so they only had the same fault in principle.
+
+**Decision:** the mansions' registrations carry `walkThrough: true`, and `nearestCivicBuilding` skips such buildings as it already skips walk-ins. They are still in `civicBuildings`, so buying, the map, and a save made inside a stand-in hall (`resumeIndoors` finds it by name) are unchanged. In real life you go into a house through its door, and you do not get offered a way into a building you are already standing in.
+
+**Tested:** `npm run build`, `git checkout service-worker.js`, `npm test` 91/91, no page errors. Headless (Story Mode, a temporary hook, not committed), the prompt at each Reserve house, before → after:
+- North side wall, south side wall, inside the hall: "Enter The Reserve No. N" → nothing (all four houses).
+- Front door: "Enter …" → nothing; the front door's own collider is the only thing on the line from the drive into the hall, and estate.js lifts it as the door swings open (unchanged).
+- E at the north side wall of No. 1: took you to (-5100, 0, 6) → no Enter offered.
+- Screenshots in the hall at the foot of the stairs, before (prompt shown) and after (no prompt).
+
+**Rejected / deferred:** no open issues. Open PRs #196 (space centre) and #163 (museum, `main.js`, other lines) left alone.
+
+**Problems noted for later:**
+- St. Mary Hospital car park (-318, -197, 34 × 56, `noDoor`): "Enter" from any side; it is open-sided with four decks and no ramps, so "Enter" (a jump to a stand-in interior) is the only way to the decks. It should have a ramp from its entrance (`accessPoints` at x -300.5) instead.
+- Online: another player's owned mansion no longer offers "knock, or break in" (house-visits.js), because that menu hung on the Enter prompt; the house was always physically open. A real knock at the front door would need a locked front door.
+- Still open from 12-15: `grass-on-road` `9,4`…`9,8` under the harbour bridge deck; the 2–3 m kink at x 178–180 where the z 74.5–81.5 access road meets the town street; the Capitol (280, 800) on the Capital's main crossroads; `surface-overlap` (-32, 1194), (-74, 1194); `grass-in-building` (12, 171), (17, 171); Anthos State Prison cell blocks reachable through the open sally port; regional police cars parked in the carriageway.
+
 ## 2026-12-15 — The Ashford Harbour Bridge's south end joins a road instead of landing on grass
 
 **Player reports (world_bugs):** one unfixed, `petition:note:0,26:1796427618476` at (3, 655) (the resident standing still by the Riverside gate). Dealt with by #183 and #190 (both merged) and not reproduced in the runs since; not re-watched this run (the headless world doesn't tick without pointer lock). It can be marked fixed. No new player reports. (Read through the Supabase connector; the shell cannot reach Supabase.)
