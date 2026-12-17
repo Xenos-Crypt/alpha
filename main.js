@@ -7,6 +7,8 @@ import { createSeatedResidents } from './seated-residents.js';
 import { createBankPanel } from './bank-panel.js';
 import {buildWorldExpansion,insideExclusionZone} from './world-expansion.js';
 import {duplicateEmailMessage,verificationEmailMessage} from './auth-feedback.js';
+import { createInjuries } from './injuries.js';
+import { Reflector } from 'three/addons/objects/Reflector.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {upgradeWorldMaterials} from './visual-upgrade.js';
 import {detailHome,detailNearbyTower} from './neighbourhood-design.js';
@@ -1664,6 +1666,9 @@ let kitchen = null, chores = null;
 const homeRooms = furnishHouse({ makeTex, floorMaterial, scene, colliders, sitSpots, interactables, sweep: (...a) => doorSweep(...a), blocked: by => doorBlocked(by), chore: (k, o) => doChore(k, o), kitchen: () => kitchen, sleep: () => rent?.lockedOut() ? toast('🔒 The landlord padlocked your flat. Pay the rent first.') : sleep(), rest: (n, msg) => { stats.energy = clamp(stats.energy + n, 0, 100); toast(msg); }, toast: m => toast(m) },
   { cx: HOME.x, front: HOME.minZ, dir: 1, W: HOME.maxX - HOME.minX, D: HOME.maxZ - HOME.minZ, y: HOME_Y, sideWindows: [(HOME.maxZ - HOME.minZ) * 0.3, (HOME.maxZ - HOME.minZ) * 0.75] });
 for (const c of colliders.slice(homeCol0)) if (!c.baseYAt) c.baseYAt = () => HOME_Y;
+// The bathroom mirror reflects for real: a mirror surface drawn from the other side of the glass. It only draws
+// when you're (or the camera is) in the bathroom, so it costs nothing anywhere else.
+const homeMirror = (() => { const m = homeRooms.mirror; if (!m) return null; const r = new Reflector(new THREE.PlaneGeometry(m.w, m.h), { textureWidth: 1024, textureHeight: 1024, color: 0xc4ccd0, clipBias: 0.003 }); r.position.set(m.x, m.y, m.z); r.rotation.y = Math.atan2(m.facing.x, m.facing.z); r.visible = false; scene.add(r); return r; })();
 { const bb = new THREE.Box3(); for (const o of scene.children.slice(homeObj0)) o.traverse(m => { if (!m.isMesh) return; bb.setFromObject(m); const h = bb.max.y - bb.min.y, t = Math.min(bb.max.x - bb.min.x, bb.max.z - bb.min.z); if (h > 2 && t < 0.45 && !camBlockers.includes(m)) camBlockers.push(m); }); }   // the flat's walls keep the camera inside   // the flat's walls, doors and furniture only block you up on the top floor
 const houseRoomList = [homeRooms];
 
@@ -2256,6 +2261,7 @@ savePlayerLook();
 const P = makeHumanoid({ outfit: characters[0].color, hair: characters[0].hair, look: playerLook, always: true, followMats: true });
 P.hurry = true;   // you move at 5 m/s, a jog: the jog animation keeps your feet under you (a walk at that speed slides along the ground)
 const player = P.root;
+const playerInjuries = createInjuries(P);   // the marks of the opening's fight on your face (injuries.js)
 const swordGrip = new THREE.Group();
 swordGrip.position.copy(P.armR.end.position);
 swordGrip.rotation.x = 1.0;
@@ -9374,19 +9380,24 @@ adminEdit=createAdminEdit({THREE,scene,camera,canvas:renderer.domElement,toast,
   roomDoors:()=>roomDoors,entranceDoors:()=>doors,walkIns:()=>walkIns,worldIdOf:o=>worldIds?.idOf(o),glow:m=>glowMats.push(m),
   near:(x,y,z,r)=>{const p=inCar&&driving?driving.group.position:player.position;if(Math.abs(p.y-y)<3.5&&Math.hypot(p.x-x,p.z-z)<r)return true;for(const v of vehicles)if(!v.disabled&&Math.abs(v.speed||0)>0.3&&Math.abs(v.group.position.y-y)<3.5&&Math.hypot(v.group.position.x-x,v.group.position.z-z)<r)return true;return false;}});
 adminToolsSetUp();
-system=createSystem({bullySpot:()=>bully?.spot(),setWaypoint,systemVoice,mood:(m,s)=>systemOrb?.feel(m,s),onOpen:()=>{systemOrb?.talk(3.5);},userId:()=>soloUserId||'guest',
+// In the opening film you're the camera, so your body is hidden; a mark that shows you (the reflection at the
+// mirror) stands you at the basin facing the glass, and the camera looks past your head into it.
+let cinemaFov=0;
+function cinemaBody(show){if(!cinemaFov)cinemaFov=camera.fov;camera.fov=show?40:cinemaFov;camera.updateProjectionMatrix();if(!show){player.visible=false;return;}const e=homeRooms.spots.end;player.position.set(e.x,HOME_Y,e.z);vy=0;yaw=Math.atan2(-e.facing.x,-e.facing.z);player.rotation.y=Math.atan2(e.facing.x,e.facing.z);player.visible=true;}
+system=createSystem({gameDays:()=>reconstructionDays,injured:()=>{stats.hp=Math.round(maxHp()*0.35);},bullySpot:()=>bully?.spot(),setWaypoint,systemVoice,mood:(m,s)=>systemOrb?.feel(m,s),onOpen:()=>{systemOrb?.talk(3.5);},userId:()=>soloUserId||'guest',
   admin:{on:()=>isAdmin,god:()=>adminGod,edit:()=>adminEdit?.toggle(true),tools:()=>adminTools?.open(),goHome:()=>{if(!adminEstate)return;if(inCar)exitVehicle(true);player.position.set(adminEstate.home.x,CURB,adminEstate.home.z);vy=0;toast('🏛 Home: Xenos Estate.');},toggleGod:()=>{adminGod=!adminGod;adminMaxed=false;try{localStorage.setItem('adminGod',adminGod?'1':'0');}catch{}toast(adminGod?'🛠 God mode on.':'🛠 God mode off: you can get hurt, hungry and tired again.');},revive:async()=>{await supabase.rpc('story_run_revive');},levelUp:()=>{gainXp(Math.max(1,xpToNext()-prog.xp));},
     questions:async()=>{const r=await supabase.rpc('dev_queries_open');if(r.error)throw r.error;return r.data||[];}},
   // the opening plays like a film: the camera moves through the home, the player can't control anything,
   // and when it ends the player is standing where the last shot was (at the bathroom mirror), not outside
   cinema:{
-    start(){const s0=homeRooms.spots.ceiling[0],v=o=>new THREE.Vector3(o.x,o.y,o.z);cutCam={pos:v(s0.to),look:v(s0.look),steps:[],walked:0,name:'ceiling'};player.visible=false;document.body.classList.add('cinema');},
+    // (it opens on the first page's mark, already there: the Story Mode opening starts at the bathroom mirror)
+    start(first){const name=homeRooms.spots[first]?first:'ceiling',s0=homeRooms.spots[name].at(-1),v=o=>new THREE.Vector3(o.x,o.y,o.z);cutCam={pos:v(s0.to),look:v(s0.look),steps:[],walked:0,name};cinemaBody(homeRooms.spots[name].body);document.body.classList.add('cinema');},
     // a new mark: walk its steps. The same mark twice in a row stays put. busy() says whether it's still walking.
-    shot(name){const sp=homeRooms.spots[name];if(!cutCam||!sp||cutCam.name===name)return;cutCam.name=name;cutCam.steps=sp.map(x=>({...x,opened:false}));},
+    shot(name){const sp=homeRooms.spots[name];if(!cutCam||!sp||cutCam.name===name)return;cutCam.name=name;cutCam.steps=sp.map(x=>({...x,opened:false}));cinemaBody(sp.body);},
     busy(){return !!cutCam?.steps.length;},
     // skipping ahead: finish the current walk at once (doors on the way still open)
     finish(){if(!cutCam)return;const last=cutCam.steps.at(-1);for(const x of cutCam.steps)if(x.open)homeRooms.openDoor(x.open);if(last){cutCam.pos.set(last.to.x,last.to.y,last.to.z);cutCam.look.set(last.look.x,last.look.y,last.look.z);}cutCam.steps=[];cutCam.hold=0;},
-    end(){const e=homeRooms.spots.end;player.position.set(e.x,HOME_Y,e.z);vy=0;yaw=Math.atan2(-e.facing.x,-e.facing.z);pitch=0;cutCam=null;player.visible=true;document.body.classList.remove('cinema');releaseHeldToasts();},
+    end(){if(cinemaFov){camera.fov=cinemaFov;camera.updateProjectionMatrix();cinemaFov=0;}const e=homeRooms.spots.end;player.position.set(e.x,HOME_Y,e.z);vy=0;yaw=Math.atan2(-e.facing.x,-e.facing.z);pitch=0;cutCam=null;player.visible=true;document.body.classList.remove('cinema');releaseHeldToasts();},
   },
   // the server keeps the run and the death wait, so clearing the browser can't restart or skip them (signed-in players)
   server:{start:async()=>registryUserId?(await supabase.rpc('story_run_start')).data:null,
@@ -10000,6 +10011,8 @@ function frame() {
   seatedResidents?.update(rawDt); neighbours?.update(rawDt);
     OBST.length = 0; for (const v of vehicles) if (!v.disabled) OBST.push(v.group.position); OBST.push(player.position); roamTraffic.update(hitStop > 0 ? 0 : rawDt); actionMenu.update(rawDt, { moved: playerMoving }); if (REAL_BODIES) people.update(hitStop > 0 ? 0 : rawDt); syncPlayerHeld(); syncArmour(); updateDroppedBag(rawDt);
   if(lensJob){const j=lensJob;lensJob=null;j(coveredByOverlay());}if(lensLive)try{lensLive(coveredByOverlay());}catch{lensLive=null;}   // the phone camera's viewfinder: drawn just before the game view, which then covers it
+  if(homeMirror)homeMirror.visible=player.visible&&camera.position.distanceTo(homeMirror.position)<3.2;   // (with no body to show, e.g. the film's first-person shots, it stays a plain shiny glass)
+  playerInjuries.update(soloMode?(system?.injury?.()||0):0);
   let drawMs=0;if(!coveredByOverlay()){if(++shadowFrame%optimiser.shadowEvery===0)renderer.shadowMap.needsUpdate=true;const d0=performance.now();renderer.render(scene, camera);drawMs=performance.now()-d0;}
   optimiser.sample(simMs, drawMs, frameMs, rawDt, locked && !document.hidden && perfWarmup > 5000);
   requestAnimationFrame(frame);
