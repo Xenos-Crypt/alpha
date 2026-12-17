@@ -2,6 +2,27 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-17 — The hospital car park is entered at its entrance, not from any side
+
+**Player reports (world_bugs):** one unfixed, `petition:note:0,26:1796427618476` at (3, 655) (the resident standing still by the Riverside gate). Dealt with by #183 and #190 (both merged) and not reproduced since; it can be marked fixed. No new player reports, no new world_bugs rows since 12-15. (Read through the Supabase connector; the shell cannot reach Supabase.)
+
+**Found ("what if I do this?" audit, the last of the any-wall buildings from 12-16):** the St. Mary Hospital car park (centre (-318, -197), 34 × 56 m, four open decks on columns) was registered with `noDoor: true` and nothing else, so `nearestCivicBuilding` measured to the nearest edge of its footprint. Headless, standing at each side: "Enter St. Mary Hospital car park" at the east side, at the west side (-337, -197), north (-318, -227), south (-318, -167), 18 m along the east side (-299, -215), and on the ground deck inside (-305, -197). Nothing at the east side showed where the way in was, though a driveway (`access-roads.js` `[-301.5, -290.5, -201.5, -194.5]`) runs into it there.
+
+**Decision:** the car park gets a point door at the mouth of its driveway (x -301, z -198), which `doorReach` already handles (within 3.5 m, never from inside the footprint), and that entrance is made visible the way real multi-storey car parks mark theirs: a yellow height bar across the lane with a "P ENTRANCE · 2.1 m" sign, and a barrier post just off the lane with its arm raised (so traffic is not blocked). Said matches seen: the prompt appears only under the sign.
+
+**Tested:** `npm run build`, `git checkout service-worker.js`, `npm test` 91/91, no page errors (guest, Story Mode). Headless with a temporary hook (not committed), the prompt before → after:
+- East entrance (-299, -198): car park → car park.
+- West (-337, -197), north (-318, -227), south (-318, -167), east side away from the lane (-299, -215), ground deck inside (-305, -197): car park → nothing.
+- The West Wing's own door (-289.5, -197) still offers the West Wing.
+- Screenshots from above and at street level: before, an open deck with no sign of a way in; after, the height bar, sign and raised barrier over the driveway.
+
+**Rejected / deferred:** no open issues. Open PRs #196 (space centre) and #163 (museum) left alone (different lines).
+
+**Problems noted for later:**
+- `accessPoints` (main.js, 3 pushes: hospital car park, prison gate, space centre gate) is never read anywhere: dead data. The roads it was meant to make are in the precomputed `ACCESS_ROADS` list.
+- The car park's east column at (-302, -196) stands inside the driveway's lane (z -201.5 to -194.5), just inside the deck edge. There are still no ramps to the upper decks, so "Enter" (a jump to a stand-in interior) is the only way up.
+- Still open from 12-15/16: `grass-on-road` `9,4`…`9,8` under the harbour bridge deck; the 2–3 m kink at x 178–180 where the z 74.5–81.5 access road meets the town street; the Capitol (280, 800) on the Capital's main crossroads; `surface-overlap` (-32, 1194), (-74, 1194); `grass-in-building` (12, 171), (17, 171); Anthos State Prison cell blocks reachable through the open sally port; regional police cars parked in the carriageway; another player's mansion offers no knock.
+
 ## 2026-12-16 — The mansions are entered through their front door, not from any wall (or from inside)
 
 **Player reports (world_bugs):** one unfixed, `petition:note:0,26:1796427618476` at (3, 655) (the resident standing still by the Riverside gate). Dealt with by #183 and #190 (both merged) and not reproduced since; it can be marked fixed. No new player reports and no new petitions since 12-14. (Read through the Supabase connector; the shell cannot reach Supabase.)

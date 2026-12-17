@@ -3576,7 +3576,17 @@ const accessPoints = [];   // places that must be joined to the road network (a 
     for (const cx2 of [px - pw / 2 + 1, px, px + pw / 2 - 1]) for (let zz = pz - pd / 2 + 2; zz <= pz + pd / 2 - 2; zz += 9) box(0.6, 12.8, 0.6, cx2, 6.4, zz, 0x7b7f84);
     for (const s of [-1, 1]) box(pw, 1, 0.25, px, 13.6, pz + s * pd / 2, 0x7b7f84, false);
     signboard('HOSPITAL CAR PARK', px, 14.6, pz - pd / 2 - 0.1, 12, '#1f5fa8');
-    civicBuildings.push({ type: 'parking', name: 'St. Mary Hospital car park', x: px, z: pz, minX: px - pw / 2, maxX: px + pw / 2, minZ: pz - pd / 2, maxZ: pz + pd / 2, noDoor: true });
+    // Its way in is the entrance on the east side, where the driveway arrives: a height bar with a
+    // sign and a raised barrier arm. It used to have no door at all (noDoor), so "Enter" was offered
+    // at every side and even standing on the ground deck inside; a point door ties it to the entrance.
+    const ex = px + pw / 2, ez = -198;   // ez: the middle of its driveway (access-roads.js, z -201.5 to -194.5)
+    { const t = makeTex(512, 96, g => { g.fillStyle = '#1f5fa8'; g.fillRect(0, 0, 512, 96); g.fillStyle = '#fff'; g.font = 'bold 50px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('P  ENTRANCE · 2.1 m', 256, 50, 490); });
+      const s = new THREE.Mesh(new THREE.PlaneGeometry(5, 0.94), new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide }));
+      s.position.set(ex + 0.35, 2.6, ez); s.rotation.y = Math.PI / 2; scene.add(s); }
+    box(0.25, 0.25, 7.4, ex + 0.3, 2.05, ez, 0xf2c200, false);   // the height bar the sign hangs on
+    box(0.35, 1.1, 0.35, ex + 0.6, 0.55, ez - 4.1, 0xd0d4d8);    // barrier post, just off the lane
+    { const arm = box(0.12, 3.2, 0.12, ex + 0.6, 2.6, ez - 4.1, 0xe53935, false); arm.rotation.x = -0.35; }   // arm raised
+    civicBuildings.push({ type: 'parking', name: 'St. Mary Hospital car park', x: px, z: pz, minX: px - pw / 2, maxX: px + pw / 2, minZ: pz - pd / 2, maxZ: pz + pd / 2, noDoor: true, door: { x: ex, z: ez } });
     accessPoints.push({ x: px + pw / 2 + 0.5, z: pz, dir: [1, 0], name: 'Hospital car park entrance' }); }
 })();
 // Hand-placed fire station, next door to the hospital — firefighters standing by.
