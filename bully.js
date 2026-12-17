@@ -17,7 +17,7 @@ export function createBully(ctx) {
   const spot = new THREE.Vector3(BULLY_SPOT.x, ctx.groundY(BULLY_SPOT.x, BULLY_SPOT.z), BULLY_SPOT.z);
   h.root.position.copy(spot); h.root.rotation.y = Math.PI;   // facing the lane
   if (!h.root.parent) ctx.scene.add(h.root);
-  const e = ctx.makeEnemy({ kind: 'fighter', bully: true, calm: true, whoName: 'the Cinder Row bully', h, root: h.root, radius: 0.45, height: 2.1, maxHp: 120,
+  const e = ctx.makeEnemy({ kind: 'fighter', bully: true, calm: true, whoName: 'Mike', h, root: h.root, radius: 0.45, height: 2.1, maxHp: 120,
     hitScale: 0.6, spot: spot.clone(), flashMats: h.flashMats, ai: { state: 'idle', t: 0, combo: 0, cd: 1.2, dashCd: 3, hitDone: false } });
   let warned = false, spared = false;   // (after he's beaten you he leaves you be until you've walked away and come back)
 

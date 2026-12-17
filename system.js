@@ -81,7 +81,7 @@ export function createSystem(ctx) {
 #sysPage.cine .sub{position:relative;z-index:1;width:min(760px,100%);text-align:center;color:#fff;font:18px/1.6 Georgia,serif;text-shadow:0 2px 6px #000,0 0 2px #000}
 #sysPage.cine .sub.sys{font:15px/1.6 ui-monospace,Menlo,monospace;color:#d6e6ff;background:#0b1422e6;border:1px solid #4d7fd1;border-radius:12px;padding:16px 20px;text-shadow:none;box-shadow:0 0 40px #2a5fbf66;margin-bottom:6vh}
 #sysPage.cine .sub h2{font:700 13px system-ui;letter-spacing:.08em;margin:0 0 8px}#sysPage.cine p{margin:0}
-body.cinema #hud,body.cinema #hotbar,body.cinema #inventoryBtn,body.cinema #nyCountdown,body.cinema #toast,body.cinema #callout,body.cinema #minimap,body.cinema #settingsBtn,body.cinema #sysBtn,body.cinema #crosshair,body.cinema #mouseHint{visibility:hidden}`;
+body.cinema #hud,body.cinema #hotbar,body.cinema #inventoryBtn,body.cinema #nyCountdown,body.cinema #toast,body.cinema #callout,body.cinema #minimap,body.cinema #settingsBtn,body.cinema #sysBtn,body.cinema #crosshair,body.cinema #mouseHint,body.cinema #prompt{visibility:hidden}`;
   document.head.append(css);
   const page = document.createElement('section'); page.id = 'sysPage'; page.hidden = true; document.body.append(page);
   const btn = document.createElement('button'); btn.id = 'sysBtn'; btn.type = 'button'; btn.textContent = '◆ System'; btn.hidden = true;
@@ -158,7 +158,9 @@ body.cinema #hud,body.cinema #hotbar,body.cinema #inventoryBtn,body.cinema #nyCo
   }
   async function film(key) {
     try { window.speechSynthesis?.getVoices(); } catch {}   // voices load in the background on some browsers
-    ctx.cinema.start();
+    // the film opens on the first page's camera mark
+    const first = await node(key);
+    ctx.cinema.start((first?.shots || SHOTS[key] || [])[0]);
     let k = key;
     while (k) {
       const n = await node(k);
@@ -443,9 +445,13 @@ body.cinema #hud,body.cinema #hotbar,body.cinema #inventoryBtn,body.cinema #nyCo
   return {
     get open() { return open; },
     active: () => st.on,
+    // how badly your face is still marked from the opening's fight: 1 just after, down to 0 two game days later
+    injury: () => { const d = ctx.gameDays?.(); return st.injuredAt == null || d == null ? 0 : Math.max(0, Math.min(1, 1 - (d - st.injuredAt) / 2)); },
     dead: () => st.deadUntil > Date.now(),
     // a brand-new Story Mode game: wipe the System and play the opening
-    async begin(life = 1) { st = fresh(); st.life = life; st.openingFirst = true; save(); btn.hidden = true; ctx.server?.start().catch(() => {}); if (ctx.cinema) await film(START_KEY); else await play(START_KEY); },
+    // (a new life starts beaten up from the fight that got you expelled: hurt, and the marks on your face fade over
+    // two days of game time)
+    async begin(life = 1) { st = fresh(); st.life = life; st.openingFirst = true; st.injuredAt = ctx.gameDays?.() ?? null; ctx.injured?.(); save(); btn.hidden = true; ctx.server?.start().catch(() => {}); if (ctx.cinema) await film(START_KEY); else await play(START_KEY); },
     // continuing: restore the button, the markers, and the death wait if it isn't over
     // `run` is the server's record: if it exists the System stays on even when this device lost its save,
     // and its death wait counts even if the browser's was wiped

@@ -198,7 +198,21 @@ export function furnishHouse(ctx, h) {
     ],
     end: { x: X(1.75), z: Z(mirrorV), facing: { x: X(1.06) - X(1.75), z: 0 } },   // stand at the basin, facing the mirror
   };
-  return { tv, coffee, rooms, doors, spots, openDoor, update(dt = 1 / 60) { for (const d of doors) if (d.open !== d.target) {
+  // Over the shoulder at the basin: you stand at the mirror (the mark shows your body there) and the camera looks past
+  // your head into the glass, so what you see is your own face in it.
+  spots.reflection = [step(Math.min(hw - 0.2, 2.08), mirrorV + 0.2, 1.76, 1.06, mirrorV - 0.06, 1.56)];
+  spots.reflection.body = true;
+  // From the basin out to the bedroom: through the bathroom door, across the hall, in at the bedroom door, over to
+  // the clothes by the bed.
+  spots.tobedroom = [
+    step(1.6, mid + 1.05, 1.62, 0, mid + 1.05, 1.5, bathroomDoor),
+    step(0, mid + 1.05, 1.62, -1, mid + 0.8, 1.4),
+    step(-1.7, mid + 0.8, 1.62, bu, D - 1.4, 0.4, bedroomDoor),
+    step(bu + 0.9, mid + 1.6, 1.62, bu + 0.3, mid + 0.9, 0.15),
+  ];
+  // the mirror's glass, for a real reflection (main.js): its centre, size, and which way it faces
+  const mirror = { x: X(1.085), y: y + 1.475, z: Z(b0 + 0.38), w: 0.58, h: 0.63, facing: { x: X(2) - X(1), z: 0 } };
+  return { tv, coffee, rooms, doors, spots, openDoor, mirror, update(dt = 1 / 60) { for (const d of doors) if (d.open !== d.target) {
       const n = d.open + Math.sign(d.target - d.open) * Math.min(Math.abs(d.target - d.open), dt * 3);
       if (ctx.sweep) {   // the door stops against anyone standing in its swing
         const r = ctx.sweep(d.hinge.position.x, d.hinge.position.z, 0, d.dir, d.len, d.hinge.rotation.y, d.swing * n);
