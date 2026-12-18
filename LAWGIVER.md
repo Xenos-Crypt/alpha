@@ -2,6 +2,14 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-18 (later) — In Story Mode the Blood power comes with the System
+
+**The owner's decision:** the player is the story's hero, and gets the Blood power the moment the System switches on. The code said the opposite (you were a side character with no power, and the power was someone else's), and took it out of any save that had it.
+
+**Change:** `awakenBlood` (main.js), called by system.js whenever the System comes on, and when a game with the System already on is continued. Blood Whip works at once; the other skills still unlock at levels 3, 4, 6 and 10. Only a player with no power is changed: an old save with another element keeps it. The power no longer changes hair or clothes colour, so the mirror shows the same person.
+
+**Tested:** build, `npm test` 104/104. Headless, hook in a throwaway copy: new game has no power → System on → Blood, and saved; Blood Whip fires and costs 2 health; a continued save with no power gets Blood; a save with Blood keeps it; an old fire save stays fire. No page errors. The browser closed by itself once, right after the opening finished; the checks passed on a second run with the opening skipped (an earlier run noted the running world exhausts memory headless).
+
 ## 2026-12-18 — Cinder Row has streets out of it again (they were buried by mistake)
 
 **Player reports (world_bugs):** one unfixed, `petition:note:0,26:1796427618476` at (3, 655) (its picture: a resident standing at a street corner by the Riverside gate, cars waiting beside him). Dealt with by #183 and #190 (both merged) and not reproduced in the runs since; not re-watched this run. It can be marked fixed. No new player reports, no new world_bugs rows since 12-14. (Read through the Supabase connector; the shell cannot reach Supabase.)

@@ -172,7 +172,7 @@ body.cinema #hud,body.cinema #hotbar,body.cinema #inventoryBtn,body.cinema #nyCo
         subtitle(n.title, pages[i], n.type === 'system');
         await lineDone(pages[i], n.type === 'system');
       }
-      if (n.enable === 'system') { st.on = true; btn.hidden = false; }
+      if (n.enable === 'system') switchOn();
       // a film has no choices: it follows the first path
       k = n.choices ? n.choices[0].next : n.next;
     }
@@ -180,6 +180,9 @@ body.cinema #hud,body.cinema #hotbar,body.cinema #inventoryBtn,body.cinema #nyCo
     page.className = ''; ctx.cinema.end(); close();
     if (st.on) { startOpening(); refreshDay(); }
   }
+
+  // the System comes on, and the player's power wakes with it
+  function switchOn() { st.on = true; btn.hidden = false; ctx.awaken?.(); }
 
   async function play(key) {
     let n = await node(key);
@@ -194,7 +197,7 @@ body.cinema #hud,body.cinema #hotbar,body.cinema #inventoryBtn,body.cinema #nyCo
       });
       if (choice) { st.log.push({ t: Date.now(), kind: 'choice', detail: (n.title || key) + ': ' + choice.label }); if (choice.flag) st.hidden[choice.flag] = (st.hidden[choice.flag] || 0) + (choice.by || 1); save(); return play(choice.next); }
     }
-    if (n.enable === 'system') { st.on = true; btn.hidden = false; startOpening(); refreshDay(); }
+    if (n.enable === 'system') { switchOn(); startOpening(); refreshDay(); }
     save();
     if (n.next) return play(n.next);
     close();
@@ -469,6 +472,7 @@ body.cinema #hud,body.cinema #hotbar,body.cinema #inventoryBtn,body.cinema #nyCo
       // saves from before the opening existed: a new-ish player still gets it, anyone further on has outgrown it
       if (st.on && !st.opening) { st.opening = ctx.level() < 5 ? 'workout' : 'done'; save(); }
       btn.hidden = !st.on; placeDropped();
+      if (st.on && !st.reborn) ctx.awaken?.();   // (a game from before the power came with the System)
       if (st.reborn) { if (st.deadUntil > Date.now()) deathScreen(); else startOver(); }   // died last time: wait, then start again as someone new
       else if (st.on) { startOpening(); refreshDay(); } },
     died,
