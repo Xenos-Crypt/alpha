@@ -2,6 +2,22 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-18 (late) — Create Mode: people you can code and cast, and an AI mode with your own key
+
+**The owner's decision:** code NPCs too, give each a name, a character and a part in a fight (a sniper, say), let them think with an AI key, and an AI mode that works like the Lawgiver but only when the creator asks.
+
+**Change** (built on #204 and #205, which add world code and sharing):
+- `create-people.js` (new): who someone is. Character, side, weapon, clothes and a role: fighter, sniper, rusher, guard, medic. Roles are game rules and need no AI.
+- Code can tell people what to do: `me.goTo`, `follow`, `say`, `face`, `act`, `work`, with `talk`, `near`, `arrive` and `stuck` events, and `build.person` in world code.
+- `create-ai.js` (new): AI mode (Anthropic or OpenAI). It proposes; nothing changes until "Do it"; every change goes through the same placing rules; one press undoes it. Told to refuse what makes no sense.
+- People set to think get at most 60 AI calls per Play between them, talks included, and think by themselves only within 45 m of the player. Not for visitors to a shared world.
+- The key stays in the browser (this tab, or this device if ticked), goes only to its own company, and is never in a world.
+- People show their real bodies while you build.
+
+**Tested:** build, `npm test` 114/114 (7 new). Headless with a mock AI: key check, plan, apply, undo, code, talking, roles in a fight, phone layout. Not tested with a real key.
+
+**Noted for later:** coded and thinking people walk in straight lines and don't find their way round buildings.
+
 ## 2026-12-18 (night) — Create Mode's people are no longer drawn twice
 
 **The owner's report:** "NPC looking weird." In Create Mode, pressing Play, each person's real body was added while the blocky stand-in stayed visible inside it: a second head and a slab between the legs.

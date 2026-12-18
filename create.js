@@ -20,7 +20,10 @@ import { makeBuilding, toLocal, toWorld, STOREY, DOOR_STYLES } from './create-bu
 import { INSIDE, LIFT_SCRIPT, SIDEWAYS_LIFT_SCRIPT } from './create-inside.js';
 import { createScripts, EXAMPLES } from './create-code.js';
 import { CARS, carMesh, WEAPONS, weaponPickup, JOBS, personFigure, crates, barrier, sandbags, container } from './create-things.js';
-import { createPlay } from './create-play.js';
+import { createPlay, dressPerson } from './create-play.js';
+import { loadPeopleKit } from './people.js';
+import { ROLES, SIDES, setPerson, personKind } from './create-people.js';
+import { PROVIDERS, listModels, ask, systemPrompt, describeWorld, readAnswer, planLines, keyStore } from './create-ai.js';
 import { autoCreate, THEMES, SIZES } from './create-auto.js';
 
 const $ = id => document.getElementById(id);
@@ -256,8 +259,12 @@ function build(item) {
   obj.traverse(o => { o.userData.item = item; }); scene.add(obj);
   const p = { item, def, obj };
   if (def.pond) { const [w, d] = sizeOf(def, item.r); p.pond = digPond(scene, { x: item.x, z: item.z, rx: w / 2, rz: d / 2, rim: .01, level: -.3, bed: -1.4, materials: [groundMat] }); }
-  placed.push(p); cutaway(p); return p;
+  placed.push(p); cutaway(p); if (def.person) wantBody(p); return p;
 }
+// people get their real bodies while you build too, a couple a frame so a whole town doesn't stall the page
+let peopleKit = null, kitAsked = false; const bodyQueue = [];
+function wantBody(p) { bodyQueue.push(p); if (!kitAsked) { kitAsked = true; loadPeopleKit().then(k => { peopleKit = k; }).catch(() => { }); } }
+function dressSome() { if (peopleKit) for (let i = 0; i < 2 && bodyQueue.length; ) { const p = bodyQueue.shift(); if (placed.includes(p)) { dressPerson(peopleKit, p); i++; } } }
 // ---- inside things: the storey they stand on, the building they're in, and the holes their stairs and lifts cut
 function buildingAt(x, z, skip) {
   for (const p of placed) { if (p === skip || !p.def.building) continue; const parts = p.obj.userData.parts; if (!parts) continue; const L = toLocal(p.item, x, z), I = parts.inner; if (L.x > I.x0 && L.x < I.x1 && L.z > I.z0 && L.z < I.z1) return { p, parts, storeys: parts.storeys }; }
@@ -375,15 +382,18 @@ function select(p) {
   $('selNameIn').value = p.item.name || '';
   if (p.def.layer === 'inside') $('selBot').textContent = (p.item.s || 0) === 0 ? 'On the ground floor' : `On floor ${p.item.s}`;
   if (p.item.code || p.def.script) $('selBot').textContent += (p.item.code ? ' · has your code' : ' · moves by its code');
-  if (p.def.person) $('selMaker').textContent = `${JOBS[p.def.job]?.name}: ${JOBS[p.def.job]?.side === 'hostile' ? 'hostile: fights you and the police' : JOBS[p.def.job]?.side === 'law' ? 'fights the hostile ones' : 'goes to work and runs from trouble'}`;
+  showWho(p);
 }
 
 // ───────────────────────── playing in what you built (create-play.js) ─────────────────────────
 let walking = false; const me = { x: 0, z: 0, yaw: 0, pitch: 0 }; const keys = {};
+const ai = { provider: 'anthropic', key: null, model: null, models: null, keep: false, ...(keyStore.load() || {}) };   // (your own key: only ever in this browser, create-ai.js)
 const play = createPlay({ scene, camera, placed, keys, rectOf, hint: t => hint(t), get start() { return playStart; },
   baseY, buildingAt: (x, z) => buildingAt(x, z), worldCode: () => world.code, codeError: er => codeError(er), say: t => say(t),
   placeTemp: (id, o) => { const def = BY_ID[id]; if (!def) { codeError({ id: 'world', message: `build.place: there's nothing called '${id}' in the catalogue` }); return null; } const item = { p: id, x: +o.x || 0, z: +o.z || 0, r: ((Math.round((+o.turn || 0) / (Math.PI / 2)) % 4) + 4) % 4, s: Math.max(0, Math.round(+o.storey || 0)), seed: 'code' + (++codeSeeds) }; const p = build(item); if (p) p.temp = true; return p; },
   unplaceTemp: p => unbuild(p),
+  mind: { ready: () => !visiting && !!ai.key, ask: (system, text) => ask({ provider: ai.provider, key: ai.key, model: ai.model, system, messages: [{ role: 'user', content: text }], most: 1500 }) },
+  talk: who => openTalk(who),
   ui: { hud: $('playHud'), health: $('hpFill'), weapon: $('weaponLine'), prompt: $('usePrompt'), crosshair: $('crosshair'), flash: $('hurtFlash') } });
 let playStart = { x: 0, z: 12, yaw: 0 }, codeSeeds = 0;
 function startWalk() {
@@ -392,7 +402,7 @@ function startWalk() {
   document.body.classList.add('walking'); play.start();
 }
 function stopWalk() {
-  const m = play.me; walking = false; play.stop(); if (document.pointerLockElement) document.exitPointerLock();
+  const m = play.me; walking = false; $('talk').hidden = true; play.stop(); if (document.pointerLockElement) document.exitPointerLock();
   grid.visible = grid10.visible = true; document.body.classList.remove('walking');
   if (m) { view.tx = m.x; view.tz = m.z; }
   rebuildAll();   // playing changes nothing: everything goes back to where you put it
@@ -487,7 +497,7 @@ function openCode(target) {
     : 'How this thing behaves when you play. me.x, me.y, me.z and me.turn move it (and carry whoever stands on it); on(\'use\', …) runs when you press E by it, on(\'tick\', (dt, time) => …) every frame, on(\'touch\', …) when you step on it. say(text) shows a message; find(\'name\') gets another thing by its name.';
   const ex = $('codeEx'); ex.replaceChildren(new Option('—', ''));
   EXAMPLES.lift.code = LIFT_SCRIPT; EXAMPLES.sideways.code = SIDEWAYS_LIFT_SCRIPT;
-  for (const [k, e] of Object.entries(EXAMPLES)) if (!!e.world === isWorld) ex.append(new Option(e.name, k));
+  for (const [k, e] of Object.entries(EXAMPLES)) if (!!e.world === isWorld && (isWorld || !!e.person === !!def.person)) ex.append(new Option(e.name, k));
   $('codeText').value = isWorld ? (world.code || '') : (target.item.code ?? def.script ?? '// Code for this thing. Pick an example above to start from.\n');
   $('codeLog').textContent = ''; $('code').hidden = false; $('codeText').focus();
 }
@@ -589,7 +599,7 @@ const up = e => {
 el.addEventListener('pointerup', up); el.addEventListener('pointercancel', e => { pointers.delete(e.pointerId); drag = null; pinch = null; });
 el.addEventListener('wheel', e => { e.preventDefault(); view.dist = THREE.MathUtils.clamp(view.dist * (1 + Math.sign(e.deltaY) * .1), 12, 400); }, { passive: false });
 addEventListener('keydown', e => {
-  if (e.target.tagName === 'INPUT') return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
   keys[e.code] = true;
   if (walking && e.code !== 'Escape' && play.key(e.code)) { e.preventDefault(); return; }
   if (walking && e.code === 'Space') e.preventDefault();
@@ -612,6 +622,112 @@ if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch'
 $('pFire').addEventListener('pointerdown', e => { e.preventDefault(); play.fireDown(); }); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('pFire').addEventListener(ev, () => play.fireUp());
 $('pUse').onclick = () => play.use(); $('pSwap').onclick = () => play.cycle(1);
 $('pJump').addEventListener('pointerdown', e => { e.preventDefault(); keys.jump = true; }); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('pJump').addEventListener(ev, () => { keys.jump = false; });
+$('selX').onclick = () => select(null);
+// ---- who someone is: character, side, role, weapon, clothes (create-people.js)
+const opt = (sel, v, text) => sel.append(new Option(text, v));
+opt($('whoSide'), '', 'As their job'); for (const [k, v] of Object.entries(SIDES)) opt($('whoSide'), k, v);
+opt($('whoRole'), '', 'As their job'); for (const [k, r] of Object.entries(ROLES)) opt($('whoRole'), k, `${r.icon} ${r.name}: ${r.about}`);
+opt($('whoGun'), '', 'As their role'); opt($('whoGun'), 'none', 'None'); for (const [k, w] of Object.entries(WEAPONS)) opt($('whoGun'), k, `${w.icon} ${w.name}`);
+const hexStr = n => '#' + n.toString(16).padStart(6, '0');
+function showWho(p) {
+  $('whoBox').hidden = !p.def.person; if (!p.def.person) return;
+  const it = p.item, J = JOBS[p.def.job] || JOBS.resident, K = personKind(it, p.def.job);
+  if (it.name) $('selName').textContent = `${p.def.icon} ${it.name}`;
+  $('selMaker').textContent = `${J.name}: ${K.J.side === 'hostile' ? 'against you and the police' : K.J.side === 'law' ? 'on your side, fights the hostile ones' : 'goes to work and runs from trouble'}${K.R ? ` · ${K.R.name.toLowerCase()}: ${K.R.about}` : ''}`;
+  $('whoChar').value = it.character || ''; $('whoSide').value = it.side || ''; $('whoRole').value = it.role || ''; $('whoGun').value = it.gun || '';
+  $('whoShirt').value = it.shirt || hexStr(J.outfit[0]); $('whoTrousers').value = it.trousers || hexStr(J.outfit[1]); $('whoThink').checked = !!it.think;
+  $('whoNote').textContent = it.think && !ai.key ? 'They need your API key to think: open 🤖 AI and add it. Until then they act from their job and role.' : it.think ? 'Up to 60 AI thoughts between everyone each time you press Play. Press E by them to talk.' : '';
+}
+function setWho(o) {
+  if (!selected?.def.person || visiting) return; remember(); const it = selected.item; setPerson(it, o);
+  if ('character' in o || 'think' in o) showWho(selected); else { unbuild(selected); select(build(it)); }
+  autosave();
+}
+$('whoChar').onchange = e => setWho({ character: e.target.value.trim() }); $('whoSide').onchange = e => setWho({ side: e.target.value }); $('whoRole').onchange = e => setWho({ role: e.target.value }); $('whoGun').onchange = e => setWho({ gun: e.target.value });
+$('whoShirt').onchange = e => setWho({ shirt: e.target.value }); $('whoTrousers').onchange = e => setWho({ trousers: e.target.value }); $('whoThink').onchange = e => setWho({ think: e.target.checked });
+// talking to someone who thinks, while you play
+let talkTo = null;
+function openTalk(who) { talkTo = who; $('talkWho').textContent = who.name; $('talkSaid').textContent = ''; $('talk').hidden = false; if (document.pointerLockElement) document.exitPointerLock(); for (const k in keys) keys[k] = false; $('talkText').value = ''; $('talkText').focus(); }
+$('talkEnd').onclick = () => { $('talk').hidden = true; talkTo = null; $('talkText').blur(); };
+$('talkText').onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); $('talkEnd').onclick(); } };
+$('talkForm').onsubmit = async e => {
+  e.preventDefault(); const text = $('talkText').value.trim(), who = talkTo; if (!text || !who) return;
+  $('talkText').value = ''; $('talkSaid').textContent = '…'; const said = await who.say(text); if (talkTo === who) $('talkSaid').textContent = said ? `“${said}”` : `${who.name} says nothing.`;
+};
+
+// ---- AI mode: you ask, it proposes, you say yes (create-ai.js)
+for (const [k, p] of Object.entries(PROVIDERS)) opt($('aiWho'), k, p.name);
+let aiTalk = [], aiStop = null;
+function aiShow(setup) { $('aiSetup').hidden = !setup; $('aiChat').hidden = setup; $('aiKeyBtn').hidden = setup || !ai.key; $('aiForget').hidden = !ai.key; }
+function aiModels(list, now) { $('aiModel').replaceChildren(...list.map(id => new Option(id, id))); ai.model = list.includes(now) ? now : list[0]; $('aiModel').value = ai.model; }
+$('aiBtn').onclick = () => { const s = !$('ai').hidden; $('ai').hidden = s; if (!s) { select(null); cancelTool(); aiShow(!ai.key); if (ai.key && !$('aiModel').options.length) aiModels(ai.models || [ai.model], ai.model); } };
+$('aiClose').onclick = () => { $('ai').hidden = true; }; $('aiKeyBtn').onclick = () => aiShow(true);
+$('aiWho').onchange = () => { $('aiKey').placeholder = PROVIDERS[$('aiWho').value].hint; }; $('aiWho').onchange();
+$('aiModel').onchange = e => { ai.model = e.target.value; saveKey(); };
+const saveKey = () => keyStore.save({ provider: ai.provider, key: ai.key, model: ai.model, models: ai.models }, ai.keep);
+$('aiSave').onclick = async () => {
+  const provider = $('aiWho').value, key = $('aiKey').value.trim(); if (!key) { $('aiMsg').textContent = 'Paste your API key first.'; return; }
+  $('aiSave').disabled = true; $('aiMsg').textContent = 'Checking…';
+  try { const models = await listModels(provider, key); Object.assign(ai, { provider, key, models, keep: $('aiKeep').checked }); aiModels(models); saveKey(); $('aiKey').value = ''; $('aiMsg').textContent = ''; aiShow(false); if (!$('aiLog').children.length) aiLine('it', 'Ready. What shall we make?'); $('aiText').focus(); }
+  catch (e) { $('aiMsg').textContent = e.message; } finally { $('aiSave').disabled = false; }
+};
+$('aiForget').onclick = () => { keyStore.forget(); Object.assign(ai, { key: null, model: null, models: null }); $('aiModel').replaceChildren(); $('aiMsg').textContent = 'Your key is gone from this browser.'; aiShow(true); };
+function aiLine(cls, text) { const d = document.createElement('div'); d.className = cls; d.textContent = text; $('aiLog').append(d); $('aiLog').scrollTop = 1e6; return d; }
+$('aiText').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('aiSend').onclick(); } };
+$('aiSend').onclick = async () => {
+  if (aiStop) { aiStop.abort(); return; }
+  const text = $('aiText').value.trim(); if (!text || visiting || !ai.key) return;
+  $('aiText').value = ''; aiLine('you', text); const wait = aiLine('it', 'Thinking…'), forWorld = world.id; aiStop = new AbortController(); $('aiSend').textContent = 'Stop';
+  const say = `${describeWorld(world, { selected: selected?.item, centre: { x: view.tx, z: view.tz } })}\n\nThe creator asks: ${text}`;
+  try {
+    const raw = await ask({ provider: ai.provider, key: ai.key, model: ai.model, system: systemPrompt(CATALOGUE.map(d => (d.building ? { ...d, storeys: d.spec?.floors || +(/floors:\s*(\d+)/.exec(String(d.make))?.[1] || 1) } : d))), messages: [...aiTalk, { role: 'user', content: say }], signal: aiStop.signal });
+    const A = readAnswer(raw, BY_ID); wait.remove(); aiPlan(A, forWorld);
+    // it remembers what was said, not every old copy of the world
+    aiTalk.push({ role: 'user', content: text }, { role: 'assistant', content: JSON.stringify({ reply: A.reply, actions: A.actions.length ? `(${A.actions.length} proposed)` : [] }) }); aiTalk = aiTalk.slice(-12);
+  } catch (e) { wait.className = 'it bad'; wait.textContent = e.message; } finally { aiStop = null; $('aiSend').textContent = 'Ask'; }
+};
+function aiPlan(A, forWorld) {
+  const d = aiLine('it', A.reply), name = n => { const i = world.items.find(i => i.seed === n); return i ? (i.name || BY_ID[i.p]?.name.toLowerCase() || 'a thing') : `number ${n} (not there)`; };
+  const list = (lines, cls) => { if (!lines.length) return; const u = document.createElement('ul'); u.className = cls; for (const l of lines) { const li = document.createElement('li'); li.textContent = l; u.append(li); } d.append(u); };
+  list(planLines(A.actions, BY_ID, name), ''); list([...new Set(A.refused)].slice(0, 6), 'no');
+  if (!A.actions.length) return;
+  const row = document.createElement('div'); row.className = 'acts'; const yes = document.createElement('button'), no = document.createElement('button'); yes.type = no.type = 'button'; yes.className = 'go'; yes.textContent = 'Do it'; no.textContent = 'No thanks'; row.append(yes, no); d.append(row); $('aiLog').scrollTop = 1e6;
+  no.onclick = () => { row.replaceChildren('Left as it was.'); };
+  yes.onclick = () => {
+    if (world.id !== forWorld || visiting) { row.replaceChildren('You have opened another world since. Ask again here.'); return; }
+    const before = { items: JSON.stringify(world.items), code: world.code, start: world.start, next: world.next }, R = aiApply(A.actions);
+    row.remove(); list([`Done: ${R.done} of ${A.actions.length}.`], ''); list([...new Set(R.failed)].slice(0, 8), 'no');
+    if (R.failed.length) aiTalk.push({ role: 'user', content: 'These did not fit and were left out: ' + R.failed.slice(0, 20).join('; ') }, { role: 'assistant', content: '{"reply":"Understood.","actions":[]}' });
+    const un = document.createElement('button'); un.type = 'button'; un.textContent = '↶ Undo all of this'; un.onclick = () => { if (world.id !== forWorld) return; remember(); world.code = before.code; world.start = before.start; restore(before.items); un.remove(); list(['Undone.'], ''); }; d.append(un); $('aiLog').scrollTop = 1e6;
+  };
+}
+// do what it proposed, by the same rules as placing things by hand
+function aiApply(actions) {
+  remember(); let done = 0; const failed = [], byN = n => placed.find(p => p.item.seed === n), cuts = [];
+  const fits = (def, x, z, r, s, skip) => { // the spot asked for, or the nearest free one within a few metres
+    let why = null; const step = def.layer === 'inside' ? .5 : def.snap >= 10 ? 10 : 1, rings = def.snap >= 10 ? 0 : 5;
+    for (let k = 0; k <= rings; k++) for (let i = -k; i <= k; i++) for (let j = -k; j <= k; j++) { if (Math.max(Math.abs(i), Math.abs(j)) !== k) continue; const at = snap(def, { x: x + i * step, z: z + j * step }, r); const no = blocked(def, at.x, at.z, r, skip, s); if (!no) return at; why ||= no; }
+    return { why };
+  };
+  for (const a of actions) {
+    if (a.do === 'place') {
+      const def = BY_ID[a.id], s = def.layer === 'inside' ? a.storey : 0, at = fits(def, a.x, a.z, a.turn, s); if (at.why) { failed.push(`${def.name} at ${Math.round(a.x)}, ${Math.round(a.z)}: ${at.why.toLowerCase()}`); continue; }
+      const item = { p: a.id, x: at.x, z: at.z, r: a.turn, seed: world.next++ }; if (def.layer === 'inside') item.s = s; if (a.name) item.name = a.name; if (a.code) item.code = a.code; if (def.person) setPerson(item, a);
+      world.items.push(item); build(item); if (def.cut) cuts.push([at.x, at.z]); done++;
+    } else if (a.do === 'worldCode') { if (a.code.trim()) world.code = a.code; else delete world.code; done++; }
+    else if (a.do === 'start') { world.start = { x: a.x, z: a.z }; done++; }
+    else {
+      const p = a.n != null ? byN(a.n) : [...placed].reverse().find(p => p.def.building && p.item.name === a.name); if (!p) { failed.push(`Nothing in the world is ${a.n != null ? 'number ' + a.n : `called "${a.name}"`}`); continue; }
+      const it = p.item;
+      if (a.do === 'remove') { if (p.def.building) for (const o of insideOf(p)) { world.items.splice(world.items.indexOf(o.item), 1); unbuild(o); } world.items.splice(world.items.indexOf(it), 1); unbuild(p); if (p.def.cut) cuts.push([it.x, it.z]); done++; }
+      else if (a.do === 'move') { if (p.def.building && insideOf(p).length) { failed.push(`The ${p.def.name.toLowerCase()} has things inside: move it by hand so they go with it`); continue; } const r = a.turn ?? it.r, at = fits(p.def, a.x, a.z, r, it.s || 0, p); if (at.why) { failed.push(`Moving the ${p.def.name.toLowerCase()}: ${at.why.toLowerCase()}`); continue; } cuts.push([it.x, it.z], [at.x, at.z]); unbuild(p); Object.assign(it, { x: at.x, z: at.z, r }); build(it); done++; }
+      else if (a.do === 'edit') { if (a.name != null) { if (a.name) it.name = a.name; else delete it.name; } if (a.code != null) { if (a.code.trim()) it.code = a.code; else delete it.code; } if (p.def.person) { setPerson(it, a); unbuild(p); build(it); } done++; }
+      else if (a.do === 'furnish') { if (!p.def.building) { failed.push(`The ${p.def.name.toLowerCase()} isn't a building`); continue; } const n = furnish(p); if (n) done++; else failed.push(`No room left to furnish the ${p.def.name.toLowerCase()}`); }
+    }
+  }
+  if (cuts.length) refreshBuildingsAt(...cuts);
+  select(null); autosave(); refreshInfo(); return { done, failed };
+}
 // a person's job: change it from the selection panel
 for (const [k, j] of Object.entries(JOBS)) { const o = document.createElement('option'); o.value = k; o.textContent = `${j.icon} ${j.name}`; $('jobSel').append(o); }
 $('jobSel').onchange = e => { if (!selected?.def.person) return; remember(); const it = selected.item; it.p = 'person-' + e.target.value; unbuild(selected); const q = build(it); select(q); autosave(); refreshInfo(); };
@@ -711,9 +827,9 @@ buildCatalogue(); hint(''); refreshInfo();
 let t0 = performance.now();
 function frame(now) {
   const dt = Math.min(.05, (now - t0) / 1000); t0 = now;
-  if (walking) walkStep(dt); else placeCamera();
+  if (walking) walkStep(dt); else { placeCamera(); dressSome(); }
   renderer.render(scene, camera); requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 // for checks
-window.__create = { visit, get visiting() { return visiting; }, build, rebuildAll, play, runAuto, furnish, setStorey, openCode, saveCode, registerDesign, buildingAt, get viewStorey() { return viewStorey; }, CATALOGUE, get world() { return world; }, placed, startPlacing, clickAt, hover, select, turn, removeSelected, startWalk, stopWalk, view, camera, renderer, scene, blocked, BY_ID, me, keys, idOf };
+window.__create = { ai, aiApply, visit, get visiting() { return visiting; }, build, rebuildAll, play, runAuto, furnish, setStorey, openCode, saveCode, registerDesign, buildingAt, get viewStorey() { return viewStorey; }, CATALOGUE, get world() { return world; }, placed, startPlacing, clickAt, hover, select, turn, removeSelected, startWalk, stopWalk, view, camera, renderer, scene, blocked, BY_ID, me, keys, idOf };

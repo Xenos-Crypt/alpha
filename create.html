@@ -67,7 +67,7 @@
   .tick { display: block; margin: 4px 0; font-size: 13px; }
   #storeyBox { display: inline-flex; align-items: center; gap: 4px; background: #0f1824; border: 1px solid #4a6285; border-radius: 8px; padding: 2px 4px; }
   #storeyBox b { font-size: 12.5px; min-width: 78px; text-align: center; } #storeyBox button { padding: 2px 7px; }
-  body.walking #storeyBox, body.walking #worldCode { display: none; }
+  body.walking #storeyBox, body.walking #worldCode, body.walking #ai { display: none; }
   #search { width: 100%; box-sizing: border-box; font: inherit; color: var(--ink); background: #0f1824; border: 1px solid #4a6285; border-radius: 8px; padding: 6px 8px; margin-bottom: 6px; }
   #items h3 { grid-column: 1 / -1; margin: 10px 0 2px; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
   #items h3:first-child { margin-top: 2px; }
@@ -82,6 +82,21 @@
   .dgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 12px; font-size: 13px; }
   .dgrid label { display: flex; flex-direction: column; gap: 3px; } .dgrid input, .dgrid select { font: inherit; color: var(--ink); background: #0f1824; border: 1px solid #4a6285; border-radius: 8px; padding: 4px 6px; }
   .dgrid input[type=color] { height: 32px; padding: 2px; }
+  #sel { max-height: calc(100vh - 90px); overflow: auto; }
+  #whoBox { margin-top: 8px; font-size: 13px; } #whoBox[hidden] { display: none; } #whoBox label { display: block; margin: 6px 0; }
+  #whoBox select, #whoBox textarea { font: inherit; color: var(--ink); background: #0f1824; border: 1px solid #4a6285; border-radius: 8px; padding: 4px 6px; box-sizing: border-box; } #whoRole, #whoGun { width: 100%; margin-top: 4px; } #whoBox textarea { display: block; width: 100%; margin-top: 4px; resize: vertical; } #whoBox input[type=color] { width: 34px; height: 24px; padding: 1px; vertical-align: middle; }
+  #whoNote { margin: 2px 0 0; color: var(--muted); font-size: 12px; } #whoNote:empty { display: none; }
+  #ai { position: fixed; right: 10px; top: 112px; bottom: 60px; width: min(340px, calc(100vw - 20px)); z-index: 8; display: flex; flex-direction: column; gap: 8px; background: #162238f7; border: 1px solid var(--line); border-radius: 12px; padding: 12px; box-sizing: border-box; } #ai[hidden] { display: none; }
+  #ai h2 { margin: 0; font-size: 15px; flex: 1; } #ai .head { display: flex; gap: 6px; align-items: center; } #ai .head button { padding: 4px 8px; }
+  #ai select, #ai input[type=password], #ai textarea { font: inherit; color: var(--ink); background: #0f1824; border: 1px solid #4a6285; border-radius: 8px; padding: 6px 8px; width: 100%; box-sizing: border-box; }
+  #aiSetup { display: flex; flex-direction: column; gap: 8px; font-size: 13px; overflow: auto; } #aiSetup[hidden], #aiChat[hidden] { display: none; } #aiSetup p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+  #aiChat { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; } #aiLog { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; line-height: 1.4; }
+  #aiLog > div { border-radius: 10px; padding: 8px 10px; white-space: pre-wrap; overflow-wrap: anywhere; } #aiLog .you { background: #3867d6; align-self: flex-end; max-width: 88%; } #aiLog .it { background: #0f1824; border: 1px solid var(--line); } #aiLog .bad { background: #5a1f1f; } #aiLog ul { margin: 6px 0; padding-left: 18px; white-space: normal; } #aiLog .no { color: #ffcf8a; } #aiLog .acts { display: flex; gap: 6px; margin-top: 6px; }
+  .go { background: #1f6f4a !important; border-color: #3fd17a !important; }
+  #talk { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 9; width: min(440px, 94vw); background: #0f1824f2; border: 1px solid #4a6285; border-radius: 12px; padding: 10px; box-sizing: border-box; } #talk[hidden] { display: none; }
+  #talk b { font-size: 13px; } #talk p { margin: 4px 0 8px; font-size: 14px; min-height: 18px; } #talk form { display: flex; gap: 6px; } #talkText { flex: 1; min-width: 0; font: inherit; color: var(--ink); background: #14202e; border: 1px solid #4a6285; border-radius: 8px; padding: 6px 8px; }
+  @media (min-width: 761px) and (max-width: 1300px) { #cat, #sel { top: 112px; } #sel { max-height: calc(100vh - 130px); } }
+  @media (max-width: 700px) { #ai { top: auto; left: 10px; right: 10px; bottom: 10px; width: auto; height: 62vh; } }
   #say { position: fixed; left: 50%; top: 18%; transform: translateX(-50%); z-index: 7; background: #0f1824e6; border: 1px solid #4a6285; border-radius: 10px; padding: 8px 14px; font-size: 15px; opacity: 0; transition: opacity .3s; pointer-events: none; max-width: 80vw; }
   .newDesign { grid-column: 1 / -1; border-style: dashed !important; }
   #share { position: fixed; inset: 0; background: #0008; display: flex; align-items: center; justify-content: center; z-index: 11; } #share[hidden] { display: none; }
@@ -92,7 +107,7 @@
   #tabMine.on, #tabShared.on { background: #3867d6; border-color: #3867d6; }
   #visitBar { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); z-index: 7; display: flex; gap: 8px; align-items: center; background: #1f6f4ae6; border: 1px solid #3fd17a; border-radius: 10px; padding: 6px 10px; font-size: 14px; max-width: 94vw; }
   #visitBar[hidden] { display: none; }
-  body.visiting #cat, body.visiting #newWorld, body.visiting #undo, body.visiting #redo, body.visiting #autoBtn, body.visiting #shareBtn, body.visiting #worldCode, body.visiting #sel .row, body.visiting #nameRow, body.visiting #doorRow, body.visiting #jobRow { display: none !important; }
+  body.visiting #cat, body.visiting #newWorld, body.visiting #undo, body.visiting #redo, body.visiting #autoBtn, body.visiting #aiBtn, body.visiting #ai, body.visiting #whoBox, body.visiting #shareBtn, body.visiting #worldCode, body.visiting #sel .row, body.visiting #nameRow, body.visiting #doorRow, body.visiting #jobRow { display: none !important; }
   body.walking #visitBar { display: none; }
   @media (max-width: 700px) { #visitBar { top: auto; bottom: max(14px, env(safe-area-inset-bottom)); font-size: 13px; gap: 6px; padding: 6px 8px; } #visitBar button { white-space: nowrap; padding: 6px 8px; } #visitText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; } }
   #worlds { position: fixed; inset: 0; background: #0008; display: flex; align-items: center; justify-content: center; z-index: 10; }
@@ -106,6 +121,7 @@
     #hintBar { left: 10px; bottom: calc(40% + 20px); }
     #sel { top: auto; bottom: calc(40% + 64px); right: 10px; left: 10px; width: auto; }
   }
+  @media (max-width: 760px) { #sel { left: 10px; right: 10px; bottom: 10px; top: auto; width: auto; max-height: 58vh; z-index: 6; } }   /* over the catalogue: tap ✕ or the land to go back to it */
 </style>
 </head>
 <body>
@@ -120,6 +136,7 @@
   <span id="storeyBox" title="Which floor you're working on: everything above it is cut away so you can see in"><button id="stDown" type="button" aria-label="Floor down">▼</button><b id="stName">Outside</b><button id="stUp" type="button" aria-label="Floor up">▲</button></span>
   <button id="shareBtn" type="button">🔢 Share</button>
   <button id="worldCode" type="button">&lt;/&gt; World code</button>
+  <button id="aiBtn" type="button">🤖 AI</button>
   <button id="autoBtn" type="button">✨ Auto create</button>
   <button id="walk" type="button">▶ Play</button>
   <span id="count"></span>
@@ -135,6 +152,7 @@
 </aside>
 <div id="hintBar"><span id="hint"></span><span id="why"></span></div>
 <section id="sel" hidden>
+  <button id="selX" type="button" aria-label="Close" style="float:right;padding:2px 8px">✕</button>
   <div id="selName"></div>
   <div id="selBot"></div>
   <div id="selId" title="This thing's ID"></div>
@@ -147,6 +165,15 @@
   </div>
   <label id="jobRow" hidden>Job <select id="jobSel"></select></label>
   <label id="doorRow" hidden>Front door <select id="doorSel"></select></label>
+  <div id="whoBox" hidden>
+    <label>Character <textarea id="whoChar" maxlength="500" rows="3" placeholder="Who are they? How do they talk? What do they want?"></textarea></label>
+    <label>Side <select id="whoSide"></select></label>
+    <label>In a fight <select id="whoRole"></select></label>
+    <label>Weapon <select id="whoGun"></select></label>
+    <label>Shirt <input id="whoShirt" type="color"> Trousers <input id="whoTrousers" type="color"></label>
+    <label class="tick"><input id="whoThink" type="checkbox"> Thinks with AI while you play</label>
+    <p id="whoNote"></p>
+  </div>
   <label id="nameRow">Name <input id="selNameIn" maxlength="40" placeholder="(for code: find('name'))"></label>
   <div class="row">
     <button id="furnish" type="button" hidden>🛋 Furnish it</button>
@@ -180,6 +207,26 @@
   <pre id="codeLog"></pre>
   <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="codeSave" type="button" style="background:#1f6f4a;border-color:#3fd17a">Save</button><button id="codePlay" type="button">Save and ▶ Play</button><button id="codeReset" type="button">Reset</button><button id="codeClose" type="button">Close</button></div>
 </div></div>
+<section id="ai" hidden aria-label="AI mode">
+  <div class="head"><h2>🤖 AI mode</h2><button id="aiKeyBtn" type="button" hidden>🔑 Key</button><button id="aiClose" type="button" aria-label="Close">✕</button></div>
+  <div id="aiSetup">
+    <p>Tell an AI what you want and it works on your world. It only acts when you ask, shows you its plan first, and will say so if something doesn't make sense. You need your own API key, and what it uses is charged to your account with that company.</p>
+    <label>Company <select id="aiWho"></select></label>
+    <label>API key <input id="aiKey" type="password" autocomplete="off" spellcheck="false"></label>
+    <label class="tick"><input id="aiKeep" type="checkbox"> Remember it on this device (don't on a shared computer)</label>
+    <p>Your key stays in this browser and goes only to that company. It is never saved in your world or sent to this game.</p>
+    <button id="aiSave" class="go" type="button">Check and use this key</button>
+    <button id="aiForget" type="button" hidden>Forget my key</button>
+    <div id="aiMsg" role="status"></div>
+  </div>
+  <div id="aiChat" hidden>
+    <label style="font-size:12px;color:var(--muted)">Model <select id="aiModel"></select></label>
+    <div id="aiLog" aria-live="polite"></div>
+    <textarea id="aiText" rows="3" maxlength="4000" placeholder="e.g. Make a small fort with two snipers on my side and five raiders attacking it"></textarea>
+    <button id="aiSend" class="go" type="button">Ask</button>
+  </div>
+</section>
+<div id="talk" hidden><b id="talkWho"></b><p id="talkSaid"></p><form id="talkForm"><input id="talkText" maxlength="300" autocomplete="off" placeholder="Say something…"><button type="submit">Say</button><button id="talkEnd" type="button">Bye</button></form></div>
 <div id="design" hidden><div>
   <h2 style="margin:0 0 4px;font-size:17px">🏡 Design your own house</h2>
   <p style="margin:0 0 10px;color:var(--muted);font-size:13px">Choose its size, floors, walls, roof and doors. It goes in Buildings › Your designs, and you can place as many as you like. Inside it's empty: put in the stairs, lifts and furniture yourself, or press Furnish.</p>
