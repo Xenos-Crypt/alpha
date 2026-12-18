@@ -2,6 +2,14 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-18 (night) — Create Mode's people are no longer drawn twice
+
+**The owner's report:** "NPC looking weird." In Create Mode, pressing Play, each person's real body was added while the blocky stand-in stayed visible inside it: a second head and a slab between the legs.
+
+**Cause:** `dressNpc` (create-play.js) hid a child marked `figure`, but the mark is on the person's own object, so nothing was hidden. Now its parts are hidden when the real body goes on.
+
+**Tested:** build, `npm test` 107/107, screenshots of five people before and after, no page errors.
+
 ## 2026-12-18 (evening) — The escort job: the first event after the opening
 
 **The owner's decision:** build it, with the other numbered boy as the one who sees your power.
@@ -13,7 +21,7 @@ One entry per run: what was decided, why, and what was declined. The owner revie
 
 **Tested:** build, `npm test` 107/107 (3 new). Headless, the event stepped with the world paused: fight with Blood (he saw, full pay when you argue), run, lose, turn back before the attack, and a continued game on the way home. No page errors. Not played live from start to finish.
 
-**Noted for later:** headless, the page's memory climbs from 1.9 GB to over 3 GB within 30 s of the player taking control, on main as well, even with the frame loop stopped. Worth finding: it may affect real players on phones.
+**Corrected:** this entry first reported a memory leak once the player takes control. It isn't the game: headless Chromium does the same on an empty page as soon as the mouse is locked. The running world stayed at about 1.6 GB over 3 minutes in six places (3D drawing itself not measured). That starting size, with nearly 4,000 canvases made while loading, is the thing to bring down for phones.
 
 ## 2026-12-18 (later) — In Story Mode the Blood power comes with the System
 
