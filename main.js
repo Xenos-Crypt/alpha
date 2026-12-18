@@ -2146,6 +2146,7 @@ function animateHumanoid(h, pose, moving, sprinting, grounded, dt) {
   if (h.realOpts) people.want(h, pose, moving, sprinting, grounded);
   // your real body's arms follow fighting moves, and the right arm follows a held sword or gun
   if (h.realOpts?.always) h.realAim = pose && !NO_AIM.has(pose) ? 'both' : playerHolding() ? 'right' : null;
+  else if (h.realOpts) h.realAim = pose === 'punchL' || pose === 'punchR' ? 'both' : null;   // (and a resident's, when they throw a punch)
   const k = 1 - Math.exp(-22 * dt);
   h.phase += (moving ? (sprinting ? 14 : 9) : 0) * dt;
   const sw = moving && grounded && !pose ? Math.sin(h.phase) * (sprinting ? 0.9 : 0.6) : 0;
@@ -4242,14 +4243,15 @@ function applyHit(e, h) {
   // Did the player actually cause this hit? AI traffic, police, raids and other
   // people's explosions must never count against (or for) the player.
   const byPlayer = h.fromPlayer !== false && !h.police;
-  if(byPlayer && e.kind==='npc') reputation.record('assault',e);
+  const fair = byPlayer && performance.now() < (e.agreedUntil || 0);   // they said yes to a fight: no crime in it, and no hard feelings
+  if(byPlayer && e.kind==='npc' && !fair) reputation.record('assault',e);
   if(byPlayer && e.bully) bully?.provoked();   // you hit the bully: he hits back
   let dmg = h.dmg * dmgMul()*(byPlayer?(supportSkills?.damageMultiplier||1):1);
   e.lastHit = 0;
   // Would this blow kill a resident, not just knock them out? Fists knock people out. A weapon (sword, gun), a car
   // at speed, or a single blow strong enough to fell a healthy person outright (a power) kills them.
   e.fatal = byPlayer && e.kind === 'npc' && !e.cop && !e.profession && (!!h.lethal || dmg >= e.maxHp);
-  if (e.kind === 'npc' && !e.cop) society?.onHit(e, byPlayer);   // they remember, and so do the people who saw it
+  if (e.kind === 'npc' && !e.cop && !fair) society?.onHit(e, byPlayer);   // they remember, and so do the people who saw it
 
   // Blocking: only works against hits from the front
   if (e.blocking && e.stun <= 0 && fwdOf(e.root).dot(dir) < -0.3) {
@@ -4292,10 +4294,17 @@ function applyHit(e, h) {
     if (byPlayer) { e.copAngry = 14; resistingUntil = performance.now() + 90000; if (!e.copWarned) { e.copWarned = true; toast('👮 "Assaulting an officer! Get on the ground!" Backup is on its way.'); } raiseWanted(Math.min(200, Math.max(60, wanted + 40))); }
     reactBystanders(p, byPlayer);
   } else if (e.kind === 'npc') {   // people run away (or square up to you), everyone nearby reacts, and the police get called
-    e.brave ??= Math.random() < 0.35;
-    reactBystanders(p, byPlayer);   // (first: it sets everyone nearby panicking, this person included)
+    const fighting = e.ped.state === 'brawl';
+    if (!fair) reactBystanders(p, byPlayer);   // (first: it sets everyone nearby panicking, this person included)
     if (e.hp > 0 && e.hp <= 15) { e.ped.state = 'down'; e.ped.downT = 0; }
-    else if (byPlayer && e.brave && e.ped.state !== 'down') { if (e.ped.state !== 'brawl') toast(['"Oi! You want some?"', '"Who do you think you are?!"', '"Right, come on then!"'][Math.floor(Math.random() * 3)]); e.ped.state = 'brawl'; e.ped.brawlT = 14; }
+    else if (fair) { e.ped.state = 'brawl'; e.ped.brawlT = 14; }
+    else if (byPlayer && e.ped.state !== 'down') {   // what they do about it is up to them (instinct.js): hit back, shout, let it go, run, call the police, or wait for another day
+      const d = society?.hearts.react(e, 'hit', { hurt: Math.min(1, dmg / e.maxHp * 2), quiet: true });
+      // in the middle of a fight they keep at it until they're frightened
+      if (fighting && d && d.fear < d.anger) { e.ped.state = 'brawl'; e.ped.brawlT = 14; }
+      else { npcActs(e, d?.act || 'run'); if (d) society.say(e, d.text); }
+      const hero = society?.hearts.witness(e); if (hero) npcActs(hero.e, hero.act);
+    }
     else { e.ped.state = 'panic'; e.ped.panicT = 6; }
   }
 
@@ -4321,6 +4330,15 @@ function applyHit(e, h) {
 
   if (killingBlow) killEnemy(e, byPlayer);
   return true;
+}
+
+// A resident does what they decided to do about you (instinct.js, hearts.js).
+function npcActs(e, act) {
+  const s = e.ped; if (!s || !e.alive || s.state === 'down') return;
+  s.callAfter = false;
+  if (act === 'punch') { s.state = 'brawl'; s.brawlT = 14; }
+  else if (act === 'run' || act === 'police' || act === 'give') { s.state = 'panic'; s.panicT = act === 'police' ? 2.5 : 6; s.callAfter = act === 'police' || (act === 'give' && Math.random() < 0.6); }   // (get away first, then phone)
+  else society?.stand(e, act === 'plot' ? 1.6 : 3.2, act === 'shout');
 }
 
 function killEnemy(e, byPlayer = true) {
@@ -5028,9 +5046,8 @@ function updatePed(e, dt) {
       if (s.brawlT <= 0 || d > 25 || inCar || stats.hp <= 0) { s.state = 'wander'; s.node = nearestCorner(p, s.bounds); s.prev = null; s.target = cornerPos(s.node); break; }
       e.root.rotation.y = lerpAngle(e.root.rotation.y, Math.atan2(tp.x - p.x, tp.z - p.z), 1 - Math.exp(-10 * dt));
       if (d > 1.25) { moving = walkTowards(e, tp, 3.8, dt); animateHumanoid(e.h, null, moving, true, e.onGround, dt); break; }
-      animateHumanoid(e.h, null, false, false, e.onGround, dt);
-      if (s.punchCd <= 0) { s.punchCd = 0.9 + Math.random() * 0.5; e.h.armR.pivot.rotation.x = -1.6; hurtPlayer(4 + Math.random() * 4, p, 4, 'Beaten up in a street fight'); }
-      else e.h.armR.pivot.rotation.x = lerp(e.h.armR.pivot.rotation.x, -0.4, 1 - Math.exp(-8 * dt));
+      if (s.punchCd <= 0) { s.punchCd = 0.9 + Math.random() * 0.5; s.punchT = 0.3; s.left = !s.left; hurtPlayer(4 + Math.random() * 4, p, 4, 'Beaten up in a street fight'); }
+      s.punchT = (s.punchT || 0) - dt; animateHumanoid(e.h, s.punchT > 0 ? (s.left ? 'punchL' : 'punchR') : null, false, false, e.onGround, dt);
       break;
     }
     case 'down': {
@@ -5074,6 +5091,7 @@ function updatePed(e, dt) {
       if (away.lengthSq() < 0.01) away.set(1, 0, 0);
       speed = 5.5;
       moving = walkTowards(e, p.clone().addScaledVector(away.normalize(), 3), speed, dt);
+      if (s.panicT <= 0 && s.callAfter) { s.callAfter = false; if (hasPhone(e)) { s.state = 'call'; s.reportsPlayer = true; s.reactT = 4 + Math.random() * 2; s.lookAt = player.position.clone(); break; } }   // far enough: now they report you
       if (s.panicT <= 0) { s.state = 'wander'; s.node = nearestCorner(p, s.bounds); s.prev = null; s.target = cornerPos(s.node); }
       break;
     }
@@ -9160,7 +9178,11 @@ for(let i=0;i<3;i++){const v=makeVehicle('car',0x526847);detailVehicle(v,'milita
 for(const v of cityServices.traffic)if(v.kind==='car'&&(v.group.position.z>640&&v.group.position.x<500))detailVehicle(v,'luxury');
 regionalFacilities=buildRegionalFacilities({...regionalTransportContext,prepareSite(x,z,w,d){for(const b of buildings)if(b.alive&&Math.abs(b.x-x)<(b.w+w)/2&&Math.abs(b.z-z)<(b.d+d)/2){b.alive=false;b.redeveloped=true;for(const m of b.meshes||[])m.visible=false;for(const [list,item]of [[colliders,b.collider],[planeBlocks,b.planeBlock],...(b.extraColliders||[]).map(c=>[colliders,c])]){const i=list.indexOf(item);if(i>=0)list.splice(i,1);}for(const block of b.blocks||[]){const i=planeBlocks.indexOf(block);if(i>=0)planeBlocks.splice(i,1);}}},civicBuildings,fence:fenceRect,reception:()=>{if(wanted>0)arrestPlayer();else toast('Police reception: reporting desk, patrol office and custody suite.');},addPolice(x,z,yaw=0){const v=makeVehicle('police',0xf5f6fa);v.group.position.set(x,groundY(x,z),z);v.group.rotation.y=v.stationYaw=yaw;v.stationHome=v.group.position.clone();v.ai={parked:true,cruise:12,ramCd:0,stopTimer:0};}});
 // Everyone in town gets a mind of their own, a shared city brain, and an elected government (society.js).
-society=createSociety({reputation,peds:()=>peds,isRoad:(x,z)=>isRoadAt(x,z),scene,toast,civicBuildings,groundY,playerPosition:()=>player.position,dayTime:()=>dayTime,
+society=createSociety({reputation,
+  // how you look to someone deciding what to do about you (instinct.js), and what happens when they come to settle a score
+  threat:()=>({power:Math.min(1,.12+prog.level*.025+(isVillain?.15:0)),armed:playerHolding(),police:vehicles.some(v=>v.kind==='police'&&!v.disabled&&distXZ(v.group.position,player.position)<35),busy:!!(inCar||dungeon||sitting||routine||stats.hp<=0||npcConversations?.open)}),
+  payback:({e,friend})=>{for(const x of [e,friend])if(x){x.ped.state='brawl';x.ped.brawlT=16;}},
+  peds:()=>peds,isRoad:(x,z)=>isRoadAt(x,z),scene,toast,civicBuildings,groundY,playerPosition:()=>player.position,dayTime:()=>dayTime,
   gold:()=>stats.gold,addGold:n=>{stats.gold+=n;},walk:(e,t,sp,dt)=>walkTowards(e,t,sp,dt),animate:(e,pose,moving,run,dt)=>animateHumanoid(e.h,pose,moving,run,e.onGround,dt),
   resumeWander:e=>{const s=e.ped;s.state='wander';s.node=nearestCorner(e.root.position,s.bounds);s.prev=null;s.target=cornerPos(s.node);},
   arrest:(e,done)=>arrestPed(e,done),idOf:o=>worldIds?.idOf(o),notebook:()=>story?.notebook()||[],lead:()=>story?.lead(),playerSurname:()=>playerUsername||'Newcomer',companyReports:()=>infoMarkets?.companyReports(),archive:()=>infoMarkets?.archive(),
@@ -9177,7 +9199,12 @@ society=createSociety({reputation,peds:()=>peds,isRoad:(x,z)=>isRoadAt(x,z),scen
 // residents at their desks, dinner tables and benches (seated-residents.js), drawn from the residents not walking the streets
 seatedResidents=createSeatedResidents({sitSpots,makePerson:o=>makeHumanoid(o),animate:(h,moving,dt,pose)=>animateHumanoid(h,pose||null,moving,false,true,dt),citizens:()=>society.citizens,citizenOf:e=>society.citizenOf(e),peds:()=>peds,hour:()=>(6+dayTime*24)%24,
   playerSeat:()=>sitting?activeSitSpot:null,playerPos:()=>player.position,groundY,skip:s=>s.x>=HOME.minX&&s.x<=HOME.maxX&&s.z>=HOME.minZ&&s.z<=HOME.maxZ});
-npcConversations=createNpcConversations({listen:cb=>voice?.listenOnce(cb),converse:e=>society?.converse(e),nameOf:e=>society?.knownName(e),people:()=>peds,scene,interactables,playerPosition:()=>player.position,animatePerson:(h,moving,dt)=>animateHumanoid(h,null,moving,false,true,dt),volume:()=>Math.max(0,Math.min(1,Number(localStorage.getItem('masterVolume')??80)/100)),pause(){locked=false;mouseHeld=false;for(const code in keys)keys[code]=false;document.exitPointerLock();$('start').style.display='none';},resume:requestGameControl});
+npcConversations=createNpcConversations({listen:cb=>voice?.listenOnce(cb),converse:e=>society?.converse(e),
+  // what you say is heard (instinct.js): insults, threats, a robbery, a dare, an apology, a kind word
+  hear:(e,text)=>society?.hearts.hear(e,text),
+  act(e,d){if(d.act==='calm')return;if(d.kind==='challenge'&&d.act==='punch')e.agreedUntil=performance.now()+45000;
+    if(d.gold){stats.gold+=d.gold;toast(`They hand over ${d.gold} gold.`);}
+    npcActs(e,d.act);if(d.kind==='robbery'&&Math.random()<.5)reactBystanders(player.position,true);},nameOf:e=>society?.knownName(e),people:()=>peds,scene,interactables,playerPosition:()=>player.position,animatePerson:(h,moving,dt)=>animateHumanoid(h,null,moving,false,true,dt),volume:()=>Math.max(0,Math.min(1,Number(localStorage.getItem('masterVolume')??80)/100)),pause(){locked=false;mouseHeld=false;for(const code in keys)keys[code]=false;document.exitPointerLock();$('start').style.display='none';},resume:requestGameControl});
 // Residents report what breaks the laws of the world: Rule Keepers fix it, the Lawgiver hears of it (world-watch.js).
 // What the nation's progress looks like: the ATLAS base, its robots, the temple dig, self-driving cars (atlas-world.js).
 await startupStage(50,'Preparing residents and city services...');

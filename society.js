@@ -41,6 +41,7 @@ import { createHistory, sourceFor, garble, SOURCES } from './history.js';
 import { createCitySystems, DISTRICTS, SYSTEMS } from './city-systems.js';
 import { RAW, MADE, SERVICES, ALL, consume } from './supply-chain.js';
 import { ORGS, STAGES, TYPES, STAGE_OF_SECTOR } from './organisations.js';
+import { createHearts } from './hearts.js';
 import { atWork, asleep, rotaOf, rotaText, weeklyHours, OLD_WEEK_HOURS } from './work-hours.js';
 
 const KEY = 'aw.society.v1', TICK = 60e3, POP = 500;
@@ -204,7 +205,7 @@ export function createSociety(ctx) {
     }
     S.approval = clamp(citizens.reduce((n, c) => n + c.mood, 0) / citizens.length * .75 + (S.clean - 50) * .15 - (S.crime - 30) * .35 - (S.treasury < 0 ? 10 : 0), 0, 100);
     nation.tick();
-    community.hourly(); justice.hourly(); systems.hourly(); history.hourly(); goods.hourly(); money.hourly();
+    community.hourly(); hearts.hourly(); justice.hourly(); systems.hourly(); history.hourly(); goods.hourly(); money.hourly();
     if (S.tick % 24 === 6) { edu.daily(); firms.daily({ demand: 1 + (S.dev || 0) / 250 - (S.econ2?.shortage ? .1 : 0), taxRate: S.laws?.corpTax ?? .2, onTax: t => { S.treasury += t; }, review: law.review }); law.daily(); money.daily({ fame: () => S.fame || 0, likes: c => (c.opinion || 0) > 40 || (c.bond || 0) >= 40 }); const pm = money.player.collect({ get: () => ctx.gold?.() || 0, add: n => ctx.addGold?.(n) }); if (pm) ctx.toast?.(pm); } if (S.tick % 24 === 0) { community.daily(); systems.daily(); }
     gov.tick(allPolicies, score, apply);
     if (live && S.tick % 30 === 15) goOnline();
@@ -293,6 +294,9 @@ export function createSociety(ctx) {
   const history = createHistory({ S, ctx: { unemployed: () => unemployedPct() } });
   const lives = createLives({ citizens, S, news, remember, ctx, JOB });
   const justice = createJustice({ citizens, S, news, remember, lives, ctx });
+  // grudges, who gets on with whom, and what people do when something happens to them (hearts.js, instinct.js)
+  const hearts = createHearts({ S, citizens, cit: e => cit(e), peds, remember, say: (e, t) => say(e, t), own: (e, j) => own(e, j), free: e => free(e), news, playerPos: () => P(), threat: () => ctx.threat?.() || {},
+    charge: (c, o, ev) => justice.charge(c, o, ev), bondUp: (c, n) => lives.bondUp(c, n) });
   function makeChild(a, b) {   // a real new resident, born to two others
     const c = makeCitizen(citizens.length, 'Child'); const sur = a.name.split(' ').slice(1).join(' ') || b.name.split(' ')[1];
     Object.assign(c, { name: c.name.split(' ')[0] + ' ' + sur, age: 0, city: a.city, wealth: 0, job: 'Child', econ: (a.econ + b.econ) / 2, order: (a.order + b.order) / 2 });
@@ -432,6 +436,7 @@ export function createSociety(ctx) {
       for (const m of [...litter]) if (m.position.distanceTo(pp) > 160 && Math.random() < S.clean / 400) { scene.remove(m); litter.splice(litter.indexOf(m), 1); }
     }
     const near = peds().filter(e => e.alive && !e.hidden && e.root.position.distanceTo(pp) < 70);
+    const score = hearts.update(dt); if (score) ctx.payback?.(score);   // somebody has come to settle a score with you
     // street cleaners go to the nearest litter and sweep it up
     for (const e of near) {
       const c = cit(e); if (!c || c.job !== 'Street cleaner' || !free(e) || !litter.length) continue;
@@ -499,6 +504,11 @@ export function createSociety(ctx) {
         if (!o.alive || o.soc?.with !== e) { release(e); break; }
         const tgt = j.meet.clone().add(new THREE.Vector3(o.root.position.x - p.x, 0, o.root.position.z - p.z).setLength(-.6));
         if (!j.met && p.distanceTo(tgt) > .45 && (j.w = (j.w || 0) + dt) < 6) { ctx.animate(e, null, ctx.walk(e, tgt, 1.3, dt), false, dt); break; }
+        if (!j.met && !o.soc.met) {   // they have just met: do they get on today? (hearts.js)
+          const how = hearts.meet(e, o);
+          if (how === 'row') { hearts.startRow(e, o); break; }
+          if (how !== 'chat') { j.line = 3.4; o.soc.line = 4.6; }
+        }
         j.met = true;
         e.root.rotation.y = Math.atan2(o.root.position.x - p.x, o.root.position.z - p.z);
         ctx.animate(e, null, false, false, dt);
@@ -506,6 +516,31 @@ export function createSociety(ctx) {
         j.t -= dt; j.line -= dt;
         if (j.line <= 0) { j.line = 3.4; say(e, chatLine(c)); c.social = 100; }
         if (j.t <= 0) release(e);
+        break;
+      }
+      case 'stand': {   // facing you: an answer, a warning, or just a look, and then on with their day
+        const q = P(); j.t -= dt; e.root.rotation.y = Math.atan2(q.x - p.x, q.z - p.z);
+        ctx.animate(e, null, false, false, dt); if (j.angry) e.h.armR.pivot.rotation.x = -1.1 + Math.sin(performance.now() / 140 + c.id) * .35;
+        if (j.t <= 0) release(e);
+        break;
+      }
+      case 'row': {   // two residents falling out, face to face
+        const o = j.with; if (!o.alive || o.soc?.with !== e) { release(e); break; }
+        const tgt = j.mid.clone().add(new THREE.Vector3(o.root.position.x - p.x, 0, o.root.position.z - p.z).setLength(-.6)); j.t += dt;
+        if (p.distanceTo(tgt) > .45 && j.t < 2) { ctx.animate(e, null, ctx.walk(e, tgt, 1.3, dt), false, dt); break; }
+        e.root.rotation.y = Math.atan2(o.root.position.x - p.x, o.root.position.z - p.z);
+        ctx.animate(e, null, false, false, dt); e.h.armR.pivot.rotation.x = -1.1 + Math.sin(performance.now() / 130 + c.id) * .4;
+        if (j.first) { if (!j.said && j.t > .4) { j.said = 1; say(e, j.lines[0]); } else if (j.said === 1 && j.t > 2.8) { j.said = 2; say(o, j.lines[1]); } else if (j.t > 5.4 && !hearts.settleRow(e, o)) { release(e); release(o); } }
+        break;
+      }
+      case 'scrap': {   // it came to blows: a few punches, then one of them has had enough and runs
+        const o = j.with; j.t += dt;
+        if (j.ran) { j.ran -= dt; const away = p.clone().add(new THREE.Vector3(p.x - o.root.position.x, 0, p.z - o.root.position.z).setLength(4)); ctx.animate(e, null, ctx.walk(e, away, 4.6, dt), true, dt); if (j.ran <= 0) release(e); break; }
+        if (!o.alive || o.soc?.with !== e || o.soc.ran || j.t > j.dur + 1) { release(e); break; }
+        if (j.t > j.dur && j.loses) { j.ran = 4; say(e, pickR(Math.random, ['All right! Enough!', 'You are mad! Get off me!'])); break; }
+        e.root.rotation.y = Math.atan2(o.root.position.x - p.x, o.root.position.z - p.z);
+        if (p.distanceTo(o.root.position) > 1.05) { ctx.animate(e, null, ctx.walk(e, o.root.position, 2.4, dt), false, dt); break; }
+        const beat = j.t * 1.5 + (j.loses ? .5 : 0); ctx.animate(e, beat % 1 < .45 ? (Math.floor(beat) % 2 ? 'punchL' : 'punchR') : null, false, false, dt);
         break;
       }
       case 'steal': {
@@ -577,7 +612,9 @@ export function createSociety(ctx) {
     c.metPlayer = true; S.fameAcc += .05;
     const stage = lives.stageOf(c.bond || 0), first = c.name.split(' ')[0], title = lives.titleHere(c, e);
     const known = lives.knownName(c) || (c.record ? c.name : null), heading = known ? (title ? `${title} ${known}` : known) : title ? `The ${title.toLowerCase()}` : 'A stranger';
-    const greet = hostile ? pickR(Math.random, ['What do YOU want?', "Stay away from me. I've heard about you.", "I've got nothing to say to you."])
+    const sore = hearts.grudge(c);
+    const greet = sore > 45 ? pickR(Math.random, ["You've got some nerve, talking to me.", 'You. After what you did?', "I haven't forgotten."])
+      : hostile ? pickR(Math.random, ['What do YOU want?', "Stay away from me. I've heard about you.", "I've got nothing to say to you."])
       : stage === 0 ? (famous ? pickR(Math.random, ["You're the newcomer everyone's talking about, aren't you?", 'Oh! I know your face from the news.']) : pickR(Math.random, ['Sorry, do I know you?', 'Hm? Can I help you?', "Hello. You're not from round here, are you?"]))
       : P.office === 'President' ? 'President! It is an honour.' : c.mood < 35 ? 'Hi. Not having a great day, honestly.' : stage >= 3 ? `There you are! I was hoping I'd see you.` : stage >= 2 ? 'Good to see you again.' : pickR(Math.random, ['Hello again.', 'Oh, hi.', 'Afternoon.']);
     const skillWord = v => v >= 90 ? 'a master' : v >= 70 ? 'very good' : v >= 45 ? 'decent' : v >= 20 ? 'still learning' : 'a beginner';
@@ -774,6 +811,7 @@ export function createSociety(ctx) {
     // who the President of A.T. is (the residence's study, its guards)
     presidentName: () => S.gov.president === 'player' ? null : nameOf(S.gov.president), playerIsPresident: () => S.gov.president === 'player',
     lives, community, justice, history, systems, goods, firms, edu, law, money, update, converse, openHall, openTab, close,
+    hearts, stand(e, t = 3, angry = false) { own(e, { kind: 'stand', t, angry }); },
     knownName(e) { const c = cit(e); return c ? lives.knownName(c) || (c.record ? c.name : null) : null; },
     remember,
     // Story Mode death: after the 24-hour wait you come back as a stranger. Everyone forgets you, your
@@ -784,6 +822,7 @@ export function createSociety(ctx) {
         c.memory = (c.memory || []).filter(m => !/newcomer|\byou\b|\byour\b/i.test(m));
         if (c.family?.partner === 'player') c.family.partner = null;
       }
+      hearts.forgetPlayer();
       S.playerPartner = null; S.staff = []; S.fame = 0; S.fameAcc = 0;
       const A = S.playerAch; if (A) { A.list.length = 0; for (const k in A.counters) delete A.counters[k]; }
       const L = S.legacy; if (L) for (const k of Object.keys(L)) L[k] = Array.isArray(L[k]) ? [] : 0;
