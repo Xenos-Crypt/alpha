@@ -173,4 +173,4 @@ http.createServer((req,res)=>{
   }
   if(url.pathname.startsWith('/api/')){res.writeHead(404).end(JSON.stringify({error:'Not found'}));return;}
   let file;try{file=path.resolve(root,'.'+decodeURIComponent(url.pathname));}catch{res.writeHead(400).end();return;}if(!file.startsWith(root+path.sep)&&file!==root){res.writeHead(403).end();return;}if(file===root)file=path.join(root,'index.html');fs.readFile(file,(err,data)=>{if(err){res.writeHead(404).end('Not found');return;}res.setHeader('Content-Type',types[path.extname(file)]||'application/octet-stream');res.end(data);});
-}).listen(8080,'127.0.0.1',()=>console.log('Another World: http://localhost:8080'));
+}).listen(8080,'127.0.0.1',()=>console.log('Cedal World: http://localhost:8080'));

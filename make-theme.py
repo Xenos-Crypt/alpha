@@ -1,4 +1,4 @@
-# "Another World": the game's theme. Written and synthesised here from sine waves and noise (no samples, nothing borrowed).
+# "Cedal World": the game's theme. Written and synthesised here from sine waves and noise (no samples, nothing borrowed).
 # python3 make-theme.py (needs numpy and scipy) writes theme.wav; then: ffmpeg -i theme.wav -t 164 -c:a aac -b:a 128k -movflags +faststart assets/audio/another-world-theme.m4a
 import numpy as np, re, sys
 from scipy.signal import fftconvolve, butter, sosfilt

@@ -17,7 +17,7 @@ async function toGitHub(reports){
   const title='Petitions to the Lawgiver';
   const found=await(await fetch(`https://api.github.com/search/issues?q=${encodeURIComponent(`repo:${repo} is:issue is:open in:title "${title}"`)}`,{headers:h})).json();
   let num=found.items?.[0]?.number;
-  if(!num){const made=await(await fetch(`https://api.github.com/repos/${repo}/issues`,{method:'POST',headers:h,body:JSON.stringify({title,body:'Reports from the residents of Another World about things that break the laws of the world. Added automatically by /api/world-report.'})})).json();num=made.number;}
+  if(!num){const made=await(await fetch(`https://api.github.com/repos/${repo}/issues`,{method:'POST',headers:h,body:JSON.stringify({title,body:'Reports from the residents of Cedal World about things that break the laws of the world. Added automatically by /api/world-report.'})})).json();num=made.number;}
   if(!num)return false;
   const body=reports.map(r=>`- **${r.title||r.cat}** at (${r.x}, ${r.z}), seen ${r.count}×${r.fixed?`, put right ${r.fixed}× by the Rule Keepers`:''}${r.ids.length?` · IDs: ${r.ids.join(', ')}`:''}. ${r.who.join(', ')}${r.reporters.length?` (${r.reporters.join(', ')})`:''}: "${r.words}"${r.pictures?` (📷 ${r.pictures} picture${r.pictures>1?'s':''}, kept in world_bugs.photos)`:''}`).join('\n');
   const res=await fetch(`https://api.github.com/repos/${repo}/issues/${num}/comments`,{method:'POST',headers:h,body:JSON.stringify({body})});

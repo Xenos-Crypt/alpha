@@ -1,4 +1,4 @@
-// The game's theme, "Another World" (assets/audio, written for the game: see make-theme.py). It plays on the sign-in
+// The game's theme, "Cedal World" (assets/audio, written for the game: see make-theme.py). It plays on the sign-in
 // screen, the menu and while the game loads, goes with you into the world, softer, for the first minute, and fades out.
 // Many browsers let a page make sound only after a click or a key. It tries straight away; if the browser says no, it
 // starts with your first click or key instead. For most players that click is the one that closes the menu, which is

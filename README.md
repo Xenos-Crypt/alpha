@@ -1,4 +1,4 @@
-# Another World
+# Cedal World
 
 World development is moving to **Unreal Engine 5.8**. See [the Unreal project guide](unreal/README.md). The browser game below and the Unity project remain migration references.
 

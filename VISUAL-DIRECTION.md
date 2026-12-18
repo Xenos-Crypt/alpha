@@ -1,4 +1,4 @@
-# Another World — visual direction
+# Cedal World — visual direction
 
 ## Target
 
@@ -6,7 +6,7 @@ The setting is the advanced civilization established in the Unity version: layer
 
 Current implementation direction: Unreal Engine 5.8. The browser requirements below describe the earlier prototype. Its layout is a migration reference, not an acceptable substitute for the realism target. Establish a reviewed street section with physical architectural depth, photographed PBR surfaces and grounded lighting before extending that treatment across the country. The Intel HD 530 / DirectX 11 workstation preview cannot validate the final high-end lighting target.
 
-Bodycam is a reference for environmental photorealism. The game's name is Another World. A body-camera recording interface, combat premise, or imitation of Bodycam's maps is not part of the requirement.
+Bodycam is a reference for environmental photorealism. The game's name is Cedal World. A body-camera recording interface, combat premise, or imitation of Bodycam's maps is not part of the requirement.
 
 References reviewed:
 - https://reissad.com/ — official studio description of photoreal UE5 visuals, lighting and materials.

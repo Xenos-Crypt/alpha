@@ -2,6 +2,18 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-18 (name) — The game is now called Cedal World
+
+**The owner's decision:** rename the game after his company, Cedal. "Another World" is also the name of a 1991 game still sold today, whose store page says the name is Éric Chahi's registered trademark. A web search found no game called Cedal World (a search, not a legal check).
+
+**Change:** the name everywhere players and search engines see it: sign-in, menu, loading, Create Mode, the TV, adverts in the city, the page title and description, the song's title.
+
+**Kept on purpose:** the web address and email (the owner's to move), everything saved in the browser (renaming those would wipe progress), file names, and the Unity and Unreal projects.
+
+Also: on phones the music button no longer covers the sign-up form.
+
+**Tested:** build, `npm test`, screenshots of the sign-in, menu and loading screens.
+
 ## 2026-12-18 (song fix) — The song could not be heard at the start
 
 **The owner's report:** no song played at the start of the game.
