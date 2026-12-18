@@ -11,19 +11,35 @@ export function poisonBossMultiplier(entryLevel,killLevel){return entryLevel===5
 // (x -287 and west) and the ferry's route (z 408-468).
 //
 // The old Poison Land site on the mainland (x 600-840, z 200-440) keeps its streets as ordinary roads that
-// Cinder Row's lanes join; everything poisonous left with the island.
+// Cinder Row's lanes join; everything poisonous left with the island. They are built on their own
+// (buildMainlandStreets, below): when the island was buried they were buried with it, which left Cinder Row, its
+// car dealers, its police station, the x 540 road and the z 354 access road all ending in a field.
 export const ISLAND = { x0: -265, z0: 565, size: 160, top: 0.2 };
 export const SPUR = { z: 590, half: 5 };   // the bridge from the harbour bridge (x -7) to the island's east shore
+
+// [x0, x1, z0, z1]: edge to edge, never overlapping, so no two surfaces flicker through each other
+const STREET_X=[600,640,680,720,760,800,840],STREET_Z=[200,240,280,320,360,400,440],HALF=7;
+export const MAINLAND_STREETS=[
+ ...STREET_Z.map(z=>[STREET_X[0]-HALF,STREET_X.at(-1)+HALF,z-HALF,z+HALF]),
+ ...STREET_X.flatMap(x=>STREET_Z.slice(1).map((z,i)=>[x-HALF,x+HALF,STREET_Z[i]+HALF,z-HALF])),
+ // the way out west along z 240: past the end of the x 540 road (535-546, road-links.js) to the x 422 access road
+ [418.5,535,240-HALF,240+HALF],[535,546,240,240+HALF],[546,STREET_X[0]-HALF,240-HALF,240+HALF],
+];
+export function buildMainlandStreets({scene}){   // 6 cm proud of the fields, level with the access roads and the x 540 road they meet
+ const geo=new THREE.BoxGeometry(1,1,1),asphalt=new THREE.MeshStandardMaterial({color:0x333b3a,roughness:.95}),paint=new THREE.MeshStandardMaterial({color:0xcaca8d,roughness:.8}),dashes=[];
+ for(const [x0,x1,z0,z1]of MAINLAND_STREETS){const m=new THREE.Mesh(geo,asphalt);m.scale.set(x1-x0,.06,z1-z0);m.position.set((x0+x1)/2,.03,(z0+z1)/2);m.receiveShadow=true;m.name='mainland street';scene.add(m);}
+ // centre lines, left out across the junctions
+ const clear=(a,list)=>list.every(c=>Math.abs(a-c)>HALF+3);
+ for(const z of STREET_Z)for(let x=606;x<840;x+=10)if(clear(x,STREET_X))dashes.push([x,z,5,.16]);
+ for(const x of STREET_X)for(let z=206;z<440;z+=10)if(clear(z,STREET_Z))dashes.push([x,z,.16,5]);
+ for(let x=430;x<590;x+=10)if(Math.abs(x-540.5)>9)dashes.push([x,240,5,.16]);
+ const lines=new THREE.InstancedMesh(geo,paint,dashes.length),o=new THREE.Object3D();
+ dashes.forEach(([x,z,w,d],i)=>{o.position.set(x,.065,z);o.scale.set(w,.02,d);o.updateMatrix();lines.setMatrixAt(i,o.matrix);});lines.receiveShadow=true;scene.add(lines);
+}
 
 export function buildPoisonLand(ctx){
  const O={x:ISLAND.x0,z:ISLAND.z0},S=ISLAND.size,T=ISLAND.top,P=(lx,lz)=>[O.x+lx,O.z+lz];
  const bounds={minX:O.x,maxX:O.x+S,minZ:O.z,maxZ:O.z+S},hazards=[],smoke=[],permanent=[],roamers=[];let hazardTimer=0,timer=90,temporary=null,elapsed=0;
-
- // ---- the old mainland site: just its streets now
- ctx.box(260,.4,260,720,-.2,320,0x51534a,false);
- for(let x=600;x<=840;x+=40)ctx.box(14,.04,240,x,.02,320,0x333b3a,false);
- for(let z=200;z<=440;z+=40){ctx.box(240,.04,14,720,.025,z,0x333b3a,false);for(let x=605;x<840;x+=12)ctx.box(5,.02,.16,x,.05,z,0xcaca8d,false);}
- ctx.box(180,.08,14,510,0,240,0x333b3a,false);
 
  // ---- the island: ground, roads, parapet
  ctx.box(S,2.4,S,O.x+S/2,T-1.2,O.z+S/2,0x51534a,false);

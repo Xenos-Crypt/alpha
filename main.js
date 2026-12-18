@@ -56,7 +56,7 @@ import {buildCityServices,taxiRoute} from './city-services.js';
 import {requireUsername,createOnlineAvatars} from './online-players.js';
 import {createRoomChat} from './room-chat.js';
 import {buildCityLife,waterFootprint} from './city-life.js';
-import {buildPoisonLand,poisonBossMultiplier} from './poison-land.js';
+import {buildPoisonLand,buildMainlandStreets,poisonBossMultiplier} from './poison-land.js';
 import {buildHighlandForest} from './forest-volcano.js';
 import {buildGhostIsland} from './ghost-island.js';
 import {createWorldAudio} from './world-audio.js';
@@ -8537,7 +8537,7 @@ function updateVehicles(dt) {
     else if (v.kind === 'police' && v.ai.dispatch) { v.ai.parked = false; v.ai.homeRoute = null; policeRespond(v, dt); }   // on the way from the station, along the roads
     else if (!v.ai.from && !v.ai.chasing && !v.ai.rejoin && v.kind !== 'tank' && !(v.kind === 'police' && v.stationHome)) { v.speed = 0; continue; }   // no lane route: just wait (never crash the traffic code)
     else if (v.kind === 'tank' && militaryAlert > 0 && !dungeon) tankChase(v, dt);
-    else if(v.kind==='police'&&v.stationHome){const h=v.stationHome;if(distXZ(v.group.position,h)<3&&!v.ai.homeRoute){v.ai.parked=true;v.ai.chasing=false;v.speed=0;}else{if(!v.ai.homeRoute){const pts=roadRouter(v.group.position,h);v.ai.homeRoute={pts:[...(pts||[]),h.clone()],i:0};}if(followRoute(v,v.ai.homeRoute,dt,11,true)){v.ai.homeRoute=null;v.ai.parked=true;v.ai.chasing=false;v.speed=0;}}}   // back to the station along the roads, then into its space
+    else if(v.kind==='police'&&v.stationHome){const h=v.stationHome;if(distXZ(v.group.position,h)<3&&!v.ai.homeRoute){v.ai.parked=true;v.ai.chasing=false;v.speed=0;}else{if(!v.ai.homeRoute){const pts=roadRouter(v.group.position,h);v.ai.homeRoute={pts:[...(pts||[]),h.clone()],i:0};}if(followRoute(v,v.ai.homeRoute,dt,11,true)){const p=v.group.position,d=distXZ(p,h),k=d>.05?Math.min(1,2*dt/d):1;p.x+=(h.x-p.x)*k;p.z+=(h.z-p.z)*k;v.group.rotation.y=k<1?lerpAngle(v.group.rotation.y,v.stationYaw||0,1-Math.exp(-3*dt)):v.stationYaw||0;/* (it stops a few metres short: the last bit is eased into the bay, straight) */if(k===1){v.ai.homeRoute=null;v.ai.parked=true;v.ai.chasing=false;v.speed=0;}}}}   // back to the station along the roads, then into its space
     else {
       if (v.ai.chasing) { v.ai.chasing = false; v.ai.rejoin = true; }   // chase over: drive back to the beat along the roads
       if (!v.ai.rejoin || policeRejoin(v, dt)) trafficDrive(v, dt);
@@ -9011,6 +9011,7 @@ const buriedPlaces={places:[]};
 function bury(build){const before=new Set(scene.children),dest=[];const r=build(dest);for(const o of [...scene.children])if(!before.has(o)&&o!==buried){scene.remove(o);buried.add(o);}for(const d of dest)buriedPlaces.places.push({...d,name:`${d.name} (buried underground)`});return r;}
 const buriedBox=(w,h,d,x,y,z,c)=>box(w,h,d,x,y,z,c,false),noMonster=()=>({alive:false,root:new THREE.Object3D()});
 buriedPlaces.poisonLand=bury(dest=>buildPoisonLand({scene,box:buriedBox,makeTex,colliders:[],bridgeY:BRIDGE_Y,interactables:[],toast,makeMonster:noMonster,removeEnemy(){},removeGate(){},createGate:o=>({...o}),destinations:dest,playerPosition:()=>player.position,inDungeon:()=>false,hurt(){}}));
+buildMainlandStreets({scene});   // (the mainland streets Cinder Row's lanes join were never on the island: they stay at the surface)
 buriedPlaces.ghostIsland=bury(dest=>buildGhostIsland({scene,box:buriedBox,interactables:[],toast,stats,destinations:dest,signboard,rand}));
 await startupStage(35,'Preparing the countryside...');
 buildHighlandForest({scene,colliders,insideCollider,groundY,addBird});
@@ -9145,7 +9146,7 @@ navyCrew = addNavyCrew({ scene, interactables, makePerson: o => makeHumanoid(o),
 intercityRail=buildIntercityRail({...regionalTransportContext,colliders,sitSpots,makeTex,playerPosition:()=>player.position,resume:()=>{if(!boardOpen&&!settingsOpen)requestGameControl();}});
 for(let i=0;i<3;i++){const v=makeVehicle('car',0x526847);detailVehicle(v,'military');v.group.position.set(286+i*7,.2,-238);v.ai={parked:true};}
 for(const v of cityServices.traffic)if(v.kind==='car'&&(v.group.position.z>640&&v.group.position.x<500))detailVehicle(v,'luxury');
-regionalFacilities=buildRegionalFacilities({...regionalTransportContext,prepareSite(x,z,w,d){for(const b of buildings)if(b.alive&&Math.abs(b.x-x)<(b.w+w)/2&&Math.abs(b.z-z)<(b.d+d)/2){b.alive=false;b.redeveloped=true;for(const m of b.meshes||[])m.visible=false;for(const [list,item]of [[colliders,b.collider],[planeBlocks,b.planeBlock],...(b.extraColliders||[]).map(c=>[colliders,c])]){const i=list.indexOf(item);if(i>=0)list.splice(i,1);}for(const block of b.blocks||[]){const i=planeBlocks.indexOf(block);if(i>=0)planeBlocks.splice(i,1);}}},civicBuildings,fence:fenceRect,reception:()=>{if(wanted>0)arrestPlayer();else toast('Police reception: reporting desk, patrol office and custody suite.');},addPolice(x,z){const v=makeVehicle('police',0xf5f6fa);v.group.position.set(x,groundY(x,z),z);v.stationHome=v.group.position.clone();v.ai={parked:true,cruise:12,ramCd:0,stopTimer:0};}});
+regionalFacilities=buildRegionalFacilities({...regionalTransportContext,prepareSite(x,z,w,d){for(const b of buildings)if(b.alive&&Math.abs(b.x-x)<(b.w+w)/2&&Math.abs(b.z-z)<(b.d+d)/2){b.alive=false;b.redeveloped=true;for(const m of b.meshes||[])m.visible=false;for(const [list,item]of [[colliders,b.collider],[planeBlocks,b.planeBlock],...(b.extraColliders||[]).map(c=>[colliders,c])]){const i=list.indexOf(item);if(i>=0)list.splice(i,1);}for(const block of b.blocks||[]){const i=planeBlocks.indexOf(block);if(i>=0)planeBlocks.splice(i,1);}}},civicBuildings,fence:fenceRect,reception:()=>{if(wanted>0)arrestPlayer();else toast('Police reception: reporting desk, patrol office and custody suite.');},addPolice(x,z,yaw=0){const v=makeVehicle('police',0xf5f6fa);v.group.position.set(x,groundY(x,z),z);v.group.rotation.y=v.stationYaw=yaw;v.stationHome=v.group.position.clone();v.ai={parked:true,cruise:12,ramCd:0,stopTimer:0};}});
 // Everyone in town gets a mind of their own, a shared city brain, and an elected government (society.js).
 society=createSociety({reputation,peds:()=>peds,isRoad:(x,z)=>isRoadAt(x,z),scene,toast,civicBuildings,groundY,playerPosition:()=>player.position,dayTime:()=>dayTime,
   gold:()=>stats.gold,addGold:n=>{stats.gold+=n;},walk:(e,t,sp,dt)=>walkTowards(e,t,sp,dt),animate:(e,pose,moving,run,dt)=>animateHumanoid(e.h,pose,moving,run,e.onGround,dt),
