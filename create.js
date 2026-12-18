@@ -22,6 +22,7 @@ import { createScripts, EXAMPLES } from './create-code.js';
 import { CARS, carMesh, WEAPONS, weaponPickup, JOBS, personFigure, crates, barrier, sandbags, container } from './create-things.js';
 import { createPlay } from './create-play.js';
 import { autoCreate, THEMES, SIZES } from './create-auto.js';
+import { createTogether } from './create-together.js';
 
 const $ = id => document.getElementById(id);
 const supabase = (() => { try { return createClient(SUPABASE_URL, SUPABASE_ANON_KEY); } catch { return null; } })();
@@ -224,6 +225,8 @@ function flowerBed(key) {
 
 // ───────────────────────── the world you're building ─────────────────────────
 let world = newWorld('My world');
+// a new thing's number: in your own world they count up; building in someone else's, they're random so two builders never clash
+function nextSeed() { return session && session.role !== 'creator' ? 1e6 + Math.floor(Math.random() * 2e9) : world.next++; }
 function newWorld(name) { return { id: crypto.randomUUID(), name, items: [], next: 1, updated: Date.now() }; }
 const placed = [];   // { item, def, obj, pond }
 const sizeOf = (def, r) => (r % 2 ? [def.d, def.w] : [def.w, def.d]);
@@ -322,6 +325,7 @@ const outline = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeom
 function showOutline(def, x, z, r, ok, h = 0, y0 = 0) { const [w, d] = sizeOf(def, r); outline.visible = true; outline.scale.set(w, Math.max(.3, h), d); outline.position.set(x, y0 + Math.max(.3, h) / 2, z); outline.material.color.set(ok ? 0x3fd17a : 0xff4d4d); }
 function snap(def, v, r) { const s = def.snap; const [w, d] = sizeOf(def, r); return { x: Math.round((v.x - w / 2) / s) * s + w / 2, z: Math.round((v.z - d / 2) / s) * s + d / 2 }; }
 function startPlacing(def) {
+  if (visiting) return;
   cancelTool(); select(null); tool = { def, r: 0 };
   ghost = def.make({ seed: 1 }); ghost.traverse(o => { if (o.material) { o.material = (Array.isArray(o.material) ? o.material[0] : o.material).clone(); o.material.transparent = true; o.material.opacity = .55; o.material.depthWrite = false; } o.castShadow = false; }); scene.add(ghost);
   hint(`Placing: ${def.name}. Click or tap to place · R or ⟳ to turn · Esc to stop`);
@@ -338,10 +342,11 @@ function hover(cx, cy) {
   else if (moving && selected) { const { x, z } = snap(selected.def, g, selected.item.r); selected.obj.position.set(x, placeY(selected.def, x, z), z); const why = blocked(selected.def, x, z, selected.item.r, selected); ghostOK = !why; showOutline(selected.def, x, z, selected.item.r, ghostOK); $('why').textContent = why || ''; }
 }
 function clickAt(cx, cy) {
+  if (visiting && !walking) { select(pickAt(cx, cy)); return; }
   const g = groundAt(cx, cy); if (!g) return;
   if (tool) {
     hover(cx, cy); if (!ghostOK) return;
-    remember(); const { x, z } = ghost.position; const item = { p: tool.def.id, x, z, r: tool.r, seed: world.next++ }; if (tool.def.layer === 'inside') item.s = Math.max(0, viewStorey); world.items.push(item); build(item); if (tool.def.cut) refreshBuildingsAt([x, z]); autosave(); refreshInfo();
+    remember(); const { x, z } = ghost.position; const item = { p: tool.def.id, x, z, r: tool.r, seed: nextSeed() }; if (tool.def.layer === 'inside') item.s = Math.max(0, viewStorey); world.items.push(item); build(item); if (tool.def.cut) refreshBuildingsAt([x, z]); autosave(); refreshInfo();
     return;
   }
   if (moving && selected) {
@@ -363,6 +368,7 @@ function copySelected() { if (!selected) return; startPlacing(selected.def); too
 function select(p) {
   selected = p; moving = false;
   if (!p) { outline.visible = false; $('sel').hidden = true; return; }
+  $('logBtn').hidden = !canSaveGuests();
   const box = new THREE.Box3().setFromObject(p.obj); showOutline(p.def, p.item.x, p.item.z, p.item.r, true, box.max.y);
   $('sel').hidden = false; $('selName').textContent = `${p.def.icon} ${p.def.name}`;
   $('selBot').textContent = p.def.botanical ? p.def.botanical : '';
@@ -405,18 +411,162 @@ function walkStep(dt) {
 const LOCAL = 'create:worlds';
 const localWorlds = () => { try { return JSON.parse(localStorage.getItem(LOCAL)) || {}; } catch { return {}; } };
 let saveTimer = 0, account = null;
-function autosave() { world.updated = Date.now(); try { const all = localWorlds(); all[world.id] = world; localStorage.setItem(LOCAL, JSON.stringify(all)); localStorage.setItem('create:last', world.id); } catch { } clearTimeout(saveTimer); saveTimer = setTimeout(cloudSave, 2500); $('saved').textContent = 'Saved on this device'; }
-async function cloudSave() {
-  if (!account || !supabase) return;
-  const { error } = await supabase.from('creations').upsert({ id: world.id, owner: account.id, name: world.name, data: { items: world.items, next: world.next, start: world.start, code: world.code, designs: world.designs }, updated_at: new Date().toISOString() });
-  $('saved').textContent = error ? (/relation|schema|does not exist/i.test(error.message) ? 'Saved on this device (account saving needs world-mode.sql)' : 'Saved on this device (' + error.message + ')') : 'Saved to your account';
+// Who you are in the world that's open. null: a world kept only on this device (a guest's own).
+// Otherwise { role: creator | admin | builder | visitor, code, public, everyoneBuilds, admins, owner, author, inCloud }.
+let session = null, visiting = null, myName = null;
+const canBuild = () => !session || session.role !== 'visitor';
+const isMine = () => !session || session.role === 'creator';
+const canSaveGuests = () => !!account && !!session && (session.role === 'creator' || session.role === 'admin');
+// what's been saved to the account (cloudBase) and what's been sent to the others here (liveBase), thing by thing
+let cloudBase = new Map(), liveBase = new Map(), metaBase = '', liveMetaBase = '', liveTimer = 0;
+const pending = new Set();   // guests' changes nobody has saved yet (the creator or an admin presses Save)
+let pendingLog = [];
+const guestName = (() => { try { let n = localStorage.getItem('create:guestName'); if (!n) { n = 'Guest ' + (1000 + Math.floor(Math.random() * 9000)); localStorage.setItem('create:guestName', n); } return n; } catch { return 'Guest'; } })();
+const myLabel = () => myName || (account ? 'Player' : guestName);
+const snapOf = (items = world.items) => { const m = new Map(); for (const it of items) m.set(it.seed, JSON.stringify(it)); return m; };
+const metaOfW = w => JSON.stringify({ start: w.start || null, code: w.code || '', designs: w.designs || {}, next: w.next || 1, name: w.name });
+const metaOf = () => metaOfW(world);
+function diffFrom(base, { skip = null, only = null } = {}) {
+  const now = snapOf(), put = [], del = [], want = s => (!skip || !skip.has(s)) && (!only || only.has(s));
+  for (const [s, j] of now) if (base.get(s) !== j && want(s)) put.push(JSON.parse(j));
+  for (const s of base.keys()) if (!now.has(s) && want(s)) del.push(s);
+  return { put, del };
+}
+function rebase(base, seeds) { const now = snapOf(); for (const s of seeds) { if (now.has(s)) base.set(s, now.get(s)); else base.delete(s); } }
+const seedsOf = d => [...d.put.map(i => i.seed), ...d.del];
+// the log: what happened, kept against the building it happened in
+function bseedOf(it) { if (!it) return null; if (BY_ID[it.p]?.building) return it.seed; const b = buildingAt(it.x, it.z); return b ? b.p.item.seed : null; }
+function logFor(d, base, by, guest) {
+  const n = d.put.length + d.del.length; if (!n) return [];
+  if (n > 30) return [{ bseed: null, what: `built or changed ${n} things at once`, by, guest }];
+  const nm = it => (it?.name || BY_ID[it?.p]?.name || 'something').toLowerCase(), a = s => (/^[aeiou]/.test(s) ? 'an ' : 'a ') + s;
+  const out = [];
+  for (const it of d.put) { const old = base.has(it.seed) ? JSON.parse(base.get(it.seed)) : null;
+    const what = !old ? `placed ${a(nm(it))}` : (old.x !== it.x || old.z !== it.z) ? `moved the ${nm(it)}` : old.r !== it.r ? `turned the ${nm(it)}` : `changed the ${nm(it)}`;
+    out.push({ bseed: bseedOf(it), what, by, guest }); }
+  for (const s of d.del) { const old = base.has(s) ? JSON.parse(base.get(s)) : null; out.push({ bseed: bseedOf(old), what: `removed the ${nm(old)}`, by, guest }); }
+  return out;
+}
+function keepLocal() { if (!isMine()) return; try { const all = localWorlds(); all[world.id] = world; localStorage.setItem(LOCAL, JSON.stringify(all)); localStorage.setItem('create:last', world.id); } catch { } }
+function autosave() {
+  if (visiting) return;
+  world.updated = Date.now(); keepLocal();
+  clearTimeout(liveTimer); liveTimer = setTimeout(liveSend, 250);
+  clearTimeout(saveTimer); saveTimer = setTimeout(cloudSave, 2500);
+  $('saved').textContent = isMine() ? 'Saved on this device' : account ? 'Saving…' : pending.size ? 'Waiting for the creator to save' : '';
+}
+// tell everyone here what you just changed
+function liveSend() {
+  if (!together.live || !canBuild()) return;
+  const d = diffFrom(liveBase), m = metaOf(), guest = !account;
+  if (d.put.length || d.del.length) { together.edit({ ...d, guest, log: guest ? logFor(d, liveBase, myLabel(), true) : [] }); rebase(liveBase, seedsOf(d)); if (guest) { for (const s of seedsOf(d)) pending.add(s); $('saved').textContent = 'Waiting for the creator to save'; refreshSession(); } }
+  if (m !== liveMetaBase) { liveMetaBase = m; together.meta(JSON.parse(m)); }
+}
+// save to the account: your own changes always; guests' changes only when the creator or an admin presses Save (all = true)
+async function cloudSave(all = false) {
+  if (!account || !supabase || visiting || !session) return { ok: false };
+  liveSend();
+  const own = diffFrom(cloudBase, { skip: pending }); let put = own.put, del = own.del, log = logFor(own, cloudBase, myLabel(), false);
+  if (all && pending.size) { if (!canSaveGuests()) return { ok: false }; const g = diffFrom(cloudBase, { only: pending }); put = put.concat(g.put); del = del.concat(g.del); log = log.concat(pendingLog); }
+  const m = metaOf(), metaChanged = m !== metaBase;
+  if (session.inCloud && !put.length && !del.length && !metaChanged) { $('saved').textContent = isMine() ? 'Saved to your account' : 'Saved'; return { ok: true, seeds: [] }; }
+  const meta = metaChanged ? { ...JSON.parse(m), ...(isMine() ? { author: myName } : {}) } : {};
+  const { data, error } = await supabase.rpc('creation_apply', { p_id: world.id, p_name: world.name, p_put: put, p_del: del, p_meta: meta, p_log: log });
+  if (error) {
+    // before world-mode.sql's "together" part is run: the old way, the whole world at once (your own worlds only)
+    if (/function|schema cache/i.test(error.message) && isMine()) { const r = await supabase.from('creations').upsert({ id: world.id, owner: account.id, name: world.name, data: { items: world.items, next: world.next, start: world.start, code: world.code, designs: world.designs, author: myName }, updated_at: new Date().toISOString() }); $('saved').textContent = r.error ? 'Saved on this device (' + r.error.message + ')' : 'Saved to your account'; return { ok: !r.error }; }
+    $('saved').textContent = 'Not saved: ' + error.message; return { ok: false, error: error.message };
+  }
+  const seeds = [...put.map(i => i.seed), ...del]; rebase(cloudBase, seeds); metaBase = m;
+  if (all) { pending.clear(); pendingLog = []; together.poke('saved', { seeds }); }
+  session.inCloud = true; if (data?.code) session.code = data.code; if (data?.role) session.role = data.role;
+  $('saved').textContent = isMine() ? 'Saved to your account' : 'Saved to the shared world'; refreshSession();
+  return { ok: true, seeds };
 }
 async function listWorlds() {
   const out = Object.values(localWorlds());
-  if (account && supabase) { const { data } = await supabase.from('creations').select('id,name,data,updated_at').eq('owner', account.id).order('updated_at', { ascending: false }); for (const r of data || []) if (!out.some(w => w.id === r.id)) out.push({ id: r.id, name: r.name, items: r.data?.items || [], next: r.data?.next || 1, start: r.data?.start, code: r.data?.code, designs: r.data?.designs, updated: Date.parse(r.updated_at) }); }
+  if (account && supabase) { const { data } = await supabase.from('creations').select('id,owner,name,data,shared,share_code,updated_at').eq('owner', account.id).order('updated_at', { ascending: false });
+    for (const r of data || []) { const cw = worldFromRow(r), i = out.findIndex(w => w.id === r.id); if (i < 0) out.push(cw); else if (cw.updated > (out[i].updated || 0)) out[i] = cw; } }
   return out.sort((a, b) => b.updated - a.updated);
 }
-function openWorld(w) { for (const [id, spec] of Object.entries(w.designs || {})) registerDesign(id, spec); world = { ...w, items: w.items.map(i => ({ ...i })) }; undo.length = redo.length = 0; $('worldName').value = world.name; rebuildAll(); select(null); autosave(); }
+function sessFromRow(r, role) { return { role: r.role || role || 'visitor', code: r.share_code ?? r.code ?? null, public: r.shared ?? r.public ?? true, everyoneBuilds: !!r.everyone_builds, admins: r.admins || [], owner: r.owner, author: r.data?.author ?? null, inCloud: true }; }
+const newSess = () => (account ? { role: 'creator', code: null, public: true, everyoneBuilds: false, admins: [], owner: account.id, author: myName, inCloud: false } : null);
+// open a world. sess: who you are in it (left out: your own new or local world). base: what's already saved of it.
+function openWorld(w, visit = null, sess, base = null, baseMeta = '') {
+  session = sess === undefined ? newSess() : sess; visiting = visit;
+  for (const [id, spec] of Object.entries(w.designs || {})) registerDesign(id, spec);
+  world = { ...w, items: w.items.map(i => ({ ...i })) }; undo.length = redo.length = 0; $('worldName').value = world.name; rebuildAll(); select(null);
+  cloudBase = base ? snapOf(base) : new Map(); metaBase = base ? baseMeta : ''; liveBase = snapOf(); liveMetaBase = metaOf(); pending.clear(); pendingLog = [];
+  refreshSession();
+  if (session) together.join(world.id); else together.leave();
+  autosave();
+}
+// your own world: the copy on your account wins if it's newer than the one on this device
+async function openMine(w) {
+  if (!account) return openWorld(w, null, null);
+  let row = null; try { const r = await supabase.from('creations').select('id,owner,name,data,shared,share_code,admins,everyone_builds,updated_at').eq('id', w.id).maybeSingle(); row = r.data; } catch { }
+  if (row && row.owner === account.id) { const cw = worldFromRow(row); openWorld(Date.parse(row.updated_at) >= (w.updated || 0) - 1000 ? cw : w, null, sessFromRow(row, 'creator'), cw.items, metaOfW(cw)); }
+  else openWorld(w);
+}
+// the bars and buttons that depend on who you are here
+function refreshSession() {
+  const s = session, mine = isMine();
+  document.body.classList.toggle('visiting', !!visiting);
+  $('visitBar').hidden = mine;
+  if (!mine) $('visitText').textContent = `${visiting ? '🌍 Visiting' : '🛠 Building in'} “${world.name}”${s.author ? ' by ' + s.author : ''}${s.role === 'admin' ? ' · admin' : s.role === 'builder' && !account ? ' · the creator saves your changes' : ''}`;
+  $('visitCopy').hidden = !mine && !visiting && s.role !== 'builder' ? true : false;
+  $('worldName').readOnly = !mine;
+  $('codeChip').hidden = !s?.code; $('codeChip').textContent = '🔢 ' + (s?.code || '');
+  $('settingsBtn').hidden = !(s && s.role === 'creator');
+  $('saveGuests').hidden = !(canSaveGuests() && pending.size); $('saveGuests').textContent = `💾 Save guests' changes (${pending.size})`;
+  $('who').textContent = !s ? (account ? 'Your world' : 'Guest: saving on this device only') : mine ? 'Your world' : s.role === 'visitor' ? 'Looking round' : account ? 'Saving to the shared world' : 'Guest builder';
+  $('logBtn').hidden = !(canSaveGuests() && selected);
+  if (!$('share').hidden) refreshSettings();
+}
+// ---- changes from the others here
+function applyChanges(put, del) {
+  const bySeed = new Map(placed.map(p => [p.item.seed, p])), at = [];
+  const gone = s => { const p = bySeed.get(s); if (p) { at.push([p.item.x, p.item.z]); if (selected === p) select(null); unbuild(p); bySeed.delete(s); } const i = world.items.findIndex(it => it.seed === s); if (i >= 0) world.items.splice(i, 1); };
+  for (const s of del) gone(s);
+  for (const it of put) gone(it.seed);
+  for (const it of put) { world.items.push(it); if (BY_ID[it.p]) { build(it); at.push([it.x, it.z]); } if (it.seed < 1e6) world.next = Math.max(world.next, it.seed + 1); }
+  if (at.length) refreshBuildingsAt(...at);
+  refreshInfo();
+}
+function onRemoteEdit(e) {
+  if (!e || !Array.isArray(e.put) || !Array.isArray(e.del)) return;
+  applyChanges(e.put.filter(i => i && i.seed != null && BY_ID[i.p]), e.del.filter(s => s != null));
+  const seeds = seedsOf(e); rebase(liveBase, seeds);
+  if (e.guest) { for (const s of seeds) pending.add(s); pendingLog.push(...(Array.isArray(e.log) ? e.log.slice(0, 200) : []).map(l => ({ bseed: l.bseed ?? null, what: String(l.what || '').slice(0, 120), by: String(l.by || 'Guest').slice(0, 30), guest: true }))); }
+  else { rebase(cloudBase, seeds); for (const s of seeds) pending.delete(s); }   // a signed-in builder saves their own changes
+  undo.length = redo.length = 0;   // undo would bring back things other people changed
+  refreshSession();
+}
+function onRemoteMeta(m) {
+  if (!m || typeof m !== 'object') return;
+  for (const [id, spec] of Object.entries(m.designs || {})) registerDesign(id, spec);
+  if (typeof m.name === 'string' && m.name) { world.name = m.name.slice(0, 60); $('worldName').value = world.name; }
+  world.start = m.start || world.start; if (typeof m.code === 'string') world.code = m.code; if (m.designs) world.designs = m.designs; if (+m.next > world.next) world.next = +m.next;
+  liveMetaBase = metaOf(); keepLocal(); refreshSession();
+}
+async function onPoke(kind, p) {
+  if (kind === 'saved') { const seeds = Array.isArray(p.seeds) ? p.seeds : []; rebase(cloudBase, seeds); for (const s of seeds) pending.delete(s); pendingLog = []; refreshSession(); if (!account && seeds.length) hint('The creator saved your changes.'); }
+  if (kind === 'role' || kind === 'settings') await refreshStatus(true);
+}
+// the creator changed something: check what you are now
+async function refreshStatus(told) {
+  if (!session || isMine()) return;
+  let st = null; try { const r = await supabase.rpc('creation_status', { p_id: world.id }); st = r.data; } catch { }
+  if (!st) return;
+  if (st.private) { hint('The creator made this world private, so you left it.'); openWorld(newWorld('My world')); return; }
+  const was = session.role; session = { ...session, ...sessFromRow(st), author: session.author };
+  visiting = session.role === 'visitor' ? { owner: st.owner, author: session.author } : null;
+  together.retrack(); refreshSession();
+  if (told && was !== session.role) hint(session.role === 'admin' ? '⭐ The creator made you an admin: you can build here and save guests\' changes.' : session.role === 'visitor' ? 'You can look round and play here, but not build.' : account ? 'You can build here now: your changes are saved for everyone.' : 'You can build here now: the creator or an admin saves your changes.');
+}
+const together = createTogether({ supabase, scene, me: () => ({ uid: account?.id || null, name: myLabel(), role: session?.role || 'creator' }),
+  pose: () => walking && play.me ? { x: play.me.x, y: play.me.feet || 0, z: play.me.z, yaw: play.me.yaw || 0, mode: 'play' } : { x: view.tx, y: 5, z: view.tz, yaw: 0, mode: 'build' },
+  onEdit: onRemoteEdit, onMeta: onRemoteMeta, onPoke, onPeople: () => { if (!$('share').hidden) refreshSettings(); } });
 
 // ───────────────────────── panels ─────────────────────────
 function hint(t) { $('hint').textContent = t || 'Pick something from the catalogue, then click on the land to place it. Click a placed thing to move, turn, copy or remove it.'; }
@@ -525,7 +675,7 @@ const FURNISH = {
 };
 function furnish(bp, { maxFloors = 99 } = {}) {
   const parts = bp.obj.userData.parts, it = bp.item, I = parts.inner, floors = Math.min(parts.storeys, maxFloors), added = [];
-  const put = (id, lx, lz, s, r = it.r) => { const def = BY_ID[id]; if (!def) return false; const w = toWorld(it, lx, lz), [sw, sd] = sizeOf(def, r); const pos = { x: Math.round((w.x - sw / 2) / def.snap) * def.snap + sw / 2, z: Math.round((w.z - sd / 2) / def.snap) * def.snap + sd / 2 }; if (blocked(def, pos.x, pos.z, r, null, s)) return false; const item = { p: id, x: pos.x, z: pos.z, r, s, seed: world.next++ }; world.items.push(item); added.push(item); placed.push({ item, def, obj: new THREE.Group() }); return true; };
+  const put = (id, lx, lz, s, r = it.r) => { const def = BY_ID[id]; if (!def) return false; const w = toWorld(it, lx, lz), [sw, sd] = sizeOf(def, r); const pos = { x: Math.round((w.x - sw / 2) / def.snap) * def.snap + sw / 2, z: Math.round((w.z - sd / 2) / def.snap) * def.snap + sd / 2 }; if (blocked(def, pos.x, pos.z, r, null, s)) return false; const item = { p: id, x: pos.x, z: pos.z, r, s, seed: nextSeed() }; world.items.push(item); added.push(item); placed.push({ item, def, obj: new THREE.Group() }); return true; };
   // stairs: a flight from every floor to the next, side by side so each starts where the last one comes out
   if (parts.storeys > 1 && floors > 1 && I.x1 - I.x0 > 6 && I.z1 - I.z0 > 5.5) for (let k = 0; k < Math.min(floors, parts.storeys) - 1; k++) put('stairs', I.x0 + .8 + (k % 2) * 1.4, (I.z0 + I.z1) / 2 - .3, k);
   // furniture: walk a grid over each floor (away from the stairs) and put each thing in the first place it fits
@@ -617,8 +767,8 @@ $('autoBtn').onclick = () => { if (walking) stopWalk(); autoButtons($('autoTheme
 $('autoClose').onclick = () => { $('auto').hidden = true; };
 $('autoGo').onclick = () => { $('auto').hidden = true; runAuto({ ...autoPick, people: $('autoPeople').checked, cars: $('autoCars').checked, weapons: $('autoWeapons').checked }); };
 function runAuto(opts) {
-  autosave(); world = newWorld('My world'); rebuildAll(); undo.length = redo.length = 0;
-  const { start, name } = autoCreate(opts, { BY_ID, blocked: (def, x, z, r) => blocked(def, x, z, r), add: it => { const item = { ...it, seed: world.next++ }; world.items.push(item); build(item); } });
+  autosave(); openWorld(newWorld('My world'));
+  const { start, name } = autoCreate(opts, { BY_ID, blocked: (def, x, z, r) => blocked(def, x, z, r), add: it => { const item = { ...it, seed: nextSeed() }; world.items.push(item); build(item); } });
   for (const p of placed.filter(p => p.def.building)) furnish(p, { maxFloors: (p.obj.userData.parts?.storeys || 1) <= 3 ? 3 : 1 });
   world.name = name; world.start = start; $('worldName').value = name;
   view.tx = start.x; view.tz = start.z - 12; view.dist = 110; refreshInfo(); autosave();
@@ -627,12 +777,94 @@ function runAuto(opts) {
 $('back').onclick = () => { autosave(); location.href = './index.html'; };
 $('worldName').onchange = e => { world.name = e.target.value.trim().slice(0, 60) || 'My world'; autosave(); };
 $('newWorld').onclick = () => { if (world.items.length && !confirmTwice('newWorld', 'Press New again to start an empty world (this one stays saved).')) return; openWorld(newWorld('My world')); };
-$('openWorld').onclick = async () => {
-  const box = $('worlds'), list = $('worldList'); list.replaceChildren(); box.hidden = false;
+async function showMine() {
+  const list = $('worldList'); list.replaceChildren(); $('tabMine').classList.add('on'); $('tabShared').classList.remove('on');
   const ws = await listWorlds();
-  for (const w of ws) { const b = document.createElement('button'); b.type = 'button'; b.textContent = `${w.name} · ${w.items.length} things · ${new Date(w.updated).toLocaleDateString()}`; b.onclick = () => { box.hidden = true; openWorld(w); }; list.append(b); }
+  for (const w of ws) { const b = document.createElement('button'); b.type = 'button'; b.textContent = `${w.shareCode ? '🔢 ' + w.shareCode + ' · ' : ''}${w.name} · ${w.items.length} things · ${new Date(w.updated).toLocaleDateString()}`; b.onclick = () => { $('worlds').hidden = true; openMine(w); }; list.append(b); }
   if (!ws.length) { const p = document.createElement('p'); p.textContent = 'No saved worlds yet.'; list.append(p); }
-};
+}
+async function showShared() {
+  const list = $('worldList'); list.replaceChildren(); $('tabShared').classList.add('on'); $('tabMine').classList.remove('on');
+  const p = document.createElement('p'); p.style.cssText = 'margin:4px 0 10px;font-size:13px'; p.textContent = 'Type the 4-digit code of the world you want to join.' + (account ? '' : ' Guests can join too.');
+  const inp = document.createElement('input'); inp.id = 'joinCode'; inp.inputMode = 'numeric'; inp.maxLength = 4; inp.autocomplete = 'off'; inp.placeholder = '0000';
+  const row = document.createElement('div'); row.className = 'row'; row.style.marginTop = '10px';
+  const look = document.createElement('button'); look.type = 'button'; look.textContent = 'Join';
+  const play = document.createElement('button'); play.type = 'button'; play.textContent = '▶ Join and play';
+  const msg = document.createElement('p'); msg.id = 'joinMsg'; msg.style.cssText = 'margin:8px 0 0;font-size:13px';
+  inp.oninput = () => { inp.value = inp.value.replace(/\D/g, '').slice(0, 4); msg.textContent = ''; };
+  const go = async andPlay => {
+    if (!/^\d{4}$/.test(inp.value)) { msg.textContent = 'The code is 4 numbers.'; return; }
+    look.disabled = play.disabled = true; msg.textContent = 'Finding it…';
+    try { const { data, error } = await supabase.rpc('open_shared_world', { p_code: inp.value }); if (error) throw error;
+      if (!data) throw new Error('No world has that code.'); if (data.private) throw new Error('That world is private: only its creator and their admins can join.');
+      $('worlds').hidden = true; visit(data, andPlay); }
+    catch (e) { msg.textContent = /function|schema cache/i.test(e.message || '') ? 'Joining by code needs the latest world-mode.sql in Supabase.' : (e.message || String(e)); }
+    finally { look.disabled = play.disabled = false; }
+  };
+  look.onclick = () => go(false); play.onclick = () => go(true); inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') go(false); };
+  row.append(look, play); list.append(p, inp, row, msg); inp.focus();
+}
+// open a world someone shared with a code: yours opens as normal; someone else's opens to look round and play
+function worldFromRow(r) { return { id: r.id, name: r.name, items: Array.isArray(r.data?.items) ? r.data.items : [], next: r.data?.next || 1, start: r.data?.start, code: r.data?.code, designs: r.data?.designs, shared: r.shared, shareCode: r.share_code, updated: Date.parse(r.updated_at) }; }
+function visit(r, andPlay) {
+  if (walking) stopWalk();
+  const w = worldFromRow(r), s = sessFromRow(r), base = w.items, bm = metaOfW(w);
+  if (s.role === 'creator') openWorld(w, null, s, base, bm);
+  else openWorld(w, s.role === 'visitor' ? { owner: r.owner, author: s.author } : null, s, base, bm);
+  const s0 = w.start; if (s0) { view.tx = s0.x; view.tz = s0.z - 12; }
+  if (andPlay) startWalk(); else if (!isMine()) hint(visiting ? 'Look round, then press ▶ Play to play it.' : account ? 'You can build here: your changes are saved to this world for everyone.' : 'You can build here as a guest: your changes show for everyone, and the creator or an admin saves them.');
+}
+$('openWorld').onclick = () => { $('worlds').hidden = false; showMine(); };
+$('joinBtn').onclick = () => { $('worlds').hidden = false; showShared(); };
+$('tabMine').onclick = () => showMine(); $('tabShared').onclick = () => showShared();
+$('visitPlay').onclick = () => startWalk();
+$('visitCopy').onclick = () => { const w = { ...world, id: crypto.randomUUID(), name: (world.name + ' (my copy)').slice(0, 60), shared: false, shareCode: null, updated: Date.now() }; openWorld(w); hint('This copy is yours: change anything you like. It saves as your own world.'); };
+// sharing yours
+// ---- the creator's settings
+$('settingsBtn').onclick = () => { $('share').hidden = false; $('shareMsg').textContent = ''; refreshSettings(); };
+function refreshSettings() {
+  const s = session || {}; $('shareCode').textContent = s.code || '····';
+  $('visPublic').checked = s.public !== false; $('visPrivate').checked = s.public === false; $('everyoneBuilds').checked = !!s.everyoneBuilds;
+  const list = $('peopleList'); list.replaceChildren();
+  for (const p of together.people()) {
+    const row = document.createElement('div'); row.className = 'person';
+    const isAdmin = p.uid && (s.admins || []).includes(p.uid), role = p.me ? 'you · creator' : isAdmin ? 'admin' : p.uid ? (s.everyoneBuilds ? 'builder' : 'visitor') : (s.everyoneBuilds ? 'guest builder' : 'guest');
+    const t = document.createElement('span'); t.textContent = `${p.name} · ${role}`; row.append(t);
+    if (!p.me && p.uid) { const b = document.createElement('button'); b.type = 'button'; b.textContent = isAdmin ? 'Remove admin' : '⭐ Make admin'; b.onclick = () => setAdmin(p.uid, !isAdmin, p.name); row.append(b); }
+    else if (!p.me) { const i = document.createElement('i'); i.textContent = 'guests can\'t be admins'; row.append(i); }
+    list.append(row);
+  }
+  if (!list.children.length) list.textContent = 'Just you right now.';
+  $('adminCount').textContent = (s.admins || []).length ? `${s.admins.length} admin${s.admins.length > 1 ? 's' : ''} (they keep it when they leave).` : 'No admins yet. Make someone an admin while they\'re here.';
+}
+async function settingsCall(fn, args, ok) {
+  $('shareMsg').textContent = 'Saving…';
+  if (!session?.inCloud) { const r = await cloudSave(); if (!r.ok) { $('shareMsg').textContent = 'Save the world first (it needs a moment to reach your account).'; return null; } }
+  const { data, error } = await supabase.rpc(fn, { p_id: world.id, ...args });
+  if (error) { $('shareMsg').textContent = /function|schema cache/i.test(error.message) ? 'This needs the latest world-mode.sql in Supabase.' : error.message; return null; }
+  $('shareMsg').textContent = ok; return data ?? true;
+}
+async function setVisibility() { const r = await settingsCall('creation_settings', { p_public: $('visPublic').checked, p_everyone_builds: $('everyoneBuilds').checked }, 'Saved.'); if (r) { Object.assign(session, sessFromRow(r, 'creator'), { author: session.author }); together.poke('settings'); } refreshSession(); }
+$('visPublic').onchange = $('visPrivate').onchange = $('everyoneBuilds').onchange = setVisibility;
+async function setAdmin(uid, on, name) { const r = await settingsCall('creation_set_admin', { p_user: uid, p_on: on }, on ? `${name} is an admin now.` : `${name} isn't an admin any more.`); if (r) { session.admins = r.admins || []; together.poke('role', { to: uid }); } refreshSettings(); }
+$('newCode').onclick = async () => { const c = await settingsCall('creation_new_code', {}, 'New code. The old one doesn\'t work any more.'); if (c) { session.code = c; refreshSession(); } };
+$('copyCode').onclick = async () => { try { await navigator.clipboard.writeText(session?.code || ''); $('shareMsg').textContent = 'Code copied.'; } catch { $('shareMsg').textContent = 'The code is ' + (session?.code || '') + '.'; } };
+$('codeChip').onclick = async () => { try { await navigator.clipboard.writeText(session?.code || ''); hint(`Code ${session?.code} copied: friends press 🚪 Join world and type it in.`); } catch { hint(`Your world's code is ${session?.code}: friends press 🚪 Join world and type it in.`); } };
+$('saveGuests').onclick = async () => { $('saveGuests').disabled = true; const r = await cloudSave(true); $('saveGuests').disabled = false; hint(r.ok ? 'Guests\' changes saved.' : 'Couldn\'t save: ' + (r.error || 'try again')); };
+// ---- the log: what's been changed, building by building
+async function showLog(bseed, title) {
+  $('logPanel').hidden = false; $('logTitle').textContent = title; const list = $('logList'); list.textContent = 'Loading…';
+  const { data, error } = await supabase.rpc('creation_log_read', { p_id: world.id, p_bseed: bseed });
+  list.replaceChildren();
+  if (error) { list.textContent = /function|schema cache/i.test(error.message) ? 'The log needs the latest world-mode.sql in Supabase.' : error.message; return; }
+  for (const e of data || []) { const li = document.createElement('li'); li.textContent = `${e.by}${e.guest ? ' (guest)' : ''} ${e.what}`; const t = document.createElement('small'); t.textContent = ' · ' + new Date(e.at).toLocaleString(); li.append(t); list.append(li); }
+  if (pending.size && bseed == null) { const li = document.createElement('li'); li.textContent = `…and ${pending.size} guest change${pending.size > 1 ? 's' : ''} not saved yet.`; list.prepend(li); }
+  if (!list.children.length) list.textContent = 'Nothing saved has changed here yet.';
+}
+$('logBtn').onclick = () => { if (!selected) return; const b = BY_ID[selected.item.p]?.building ? selected : buildingAt(selected.item.x, selected.item.z)?.p; if (b) showLog(b.item.seed, `📜 ${b.item.name || b.def.name}: what's changed`); else showLog(null, '📜 Everything that\'s changed'); };
+$('worldLog').onclick = () => showLog(null, '📜 Everything that\'s changed');
+$('logClose').onclick = () => { $('logPanel').hidden = true; };
+$('shareClose').onclick = () => { $('share').hidden = true; };
 $('worldsClose').onclick = () => { $('worlds').hidden = true; };
 const armed = {}; function confirmTwice(k, msg) { if (Date.now() - (armed[k] || 0) < 4000) return true; armed[k] = Date.now(); hint(msg); return false; }
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
@@ -642,15 +874,17 @@ buildCatalogue(); hint(''); refreshInfo();
 (async () => {
   try { const { data } = await supabase.auth.getSession(); account = data?.session?.user || null; } catch { }
   $('who').textContent = account ? 'Saving to your account' : 'Guest: saving on this device only';
+  if (account) try { const { data } = await supabase.rpc('get_my_username'); myName = data || null; } catch { }
   const last = localStorage.getItem('create:last'), all = localWorlds();
-  if (last && all[last]) openWorld(all[last]); else { $('worldName').value = world.name; autosave(); }
+  if (last && all[last]) await openMine(all[last]); else openWorld(world);
 })();
 let t0 = performance.now();
 function frame(now) {
   const dt = Math.min(.05, (now - t0) / 1000); t0 = now;
   if (walking) walkStep(dt); else placeCamera();
+  together.update(dt);
   renderer.render(scene, camera); requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 // for checks
-window.__create = { build, rebuildAll, play, runAuto, furnish, setStorey, openCode, saveCode, registerDesign, buildingAt, get viewStorey() { return viewStorey; }, CATALOGUE, get world() { return world; }, placed, startPlacing, clickAt, hover, select, turn, removeSelected, startWalk, stopWalk, view, camera, renderer, scene, blocked, BY_ID, me, keys, idOf };
+window.__create = { visit, autosave, get visiting() { return visiting; }, together, get session() { return session; }, pending, cloudSave, openMine, applyChanges, showLog, build, rebuildAll, play, runAuto, furnish, setStorey, openCode, saveCode, registerDesign, buildingAt, get viewStorey() { return viewStorey; }, CATALOGUE, get world() { return world; }, placed, startPlacing, clickAt, hover, select, turn, removeSelected, startWalk, stopWalk, view, camera, renderer, scene, blocked, BY_ID, me, keys, idOf };
