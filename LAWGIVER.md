@@ -2,6 +2,23 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-18 (last) — Instinct: people decide for themselves, and you talk in your own words
+
+**The owner's decision:** players talk for themselves instead of picking options, and the characters punch, forgive, take risks, plan and talk to each other like people. An AI deciding all of that for everyone costs too much, so this first layer uses no AI and costs nothing.
+
+**Change:**
+- `instinct.js` (new): when you hit, insult, threaten, dare or rob someone, they weigh anger, fear, what they're like, what they remember, who is watching and who is with them, plus some chance (more in the hot-headed). They hit back, shout, forgive, run, call the police, hand it over, or say nothing and plan.
+- `hearts.js` (new): grudges, saved with the city. They fade; saying sorry can help. Someone who planned it finds you another day, sometimes with a friend, unless they think better of it. A story death wipes them.
+- Residents grow closer, fall out, fight, make up, and warn friends about you. A fight reaches court only if honest people saw it.
+- Talking: you type or speak freely. The list of options is folded behind "Not sure what to say?".
+- A dare they accept is a fair fight: no police, no lost reputation. Someone who sees you hit a person may step in.
+- Residents' punches can be seen now; before, their arms stayed down.
+- Replaces the old coin toss (35% of people were "brave").
+
+**Tested:** build, `npm test` 130/130 (14 new), headless: 40 people of each kind hit once, nine things said to them, a row, a scrap, a payback with a friend, saving. Not played for a long stretch; how often it all happens may need adjusting.
+
+**Left for later:** the AI layers (a plan of life once a day, real words when you are close enough to hear). Ordinary talk still only knows its own subjects.
+
 ## 2026-12-18 (late night) — "Could not finish loading" at 35%
 
 **The owner's report:** once in a while the game stops at about 35% with "Cannot read properties of undefined (reading 'id')".
