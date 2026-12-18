@@ -43,8 +43,28 @@
   #walkPad button { font-size: 20px; padding: 0; }
   #wup { grid-column: 2; } #wleft { grid-column: 1; grid-row: 2; } #wdown { grid-column: 2; grid-row: 2; } #wright { grid-column: 3; grid-row: 2; }
   body.walking #cat, body.walking #sel { display: none; }
-  body.walking #walkPad { display: grid; }
+  body.walking.touch #walkPad { display: grid; }
+  body.walking #top > :not(h1):not(#walk):not(#worldName) { display: none; }
   body.walking #hintBar { left: 10px; }
+  #playHud { position: fixed; left: 12px; top: 70px; z-index: 6; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; width: 230px; }
+  #playHud[hidden] { display: none; }
+  #hpBar { height: 10px; background: #0006; border-radius: 6px; overflow: hidden; } #hpFill { height: 100%; width: 100%; background: #3fd17a; transition: width .2s; }
+  #weaponLine { font-size: 12px; margin-top: 6px; }
+  #crosshair { display: none; position: fixed; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; z-index: 6; pointer-events: none;
+    background: linear-gradient(#fff,#fff) center/2px 100% no-repeat, linear-gradient(#fff,#fff) center/100% 2px no-repeat; mix-blend-mode: difference; }
+  body.walking #crosshair { display: block; }
+  #usePrompt { position: fixed; left: 50%; top: 58%; transform: translateX(-50%); z-index: 6; color: #fff; text-shadow: 0 1px 3px #000; font-size: 15px; pointer-events: none; }
+  #hurtFlash { position: fixed; inset: 0; background: radial-gradient(transparent 40%, #c00 100%); opacity: 0; pointer-events: none; z-index: 5; }
+  #actPad { position: fixed; left: 16px; bottom: 16px; display: none; grid-template-columns: repeat(2, 58px); gap: 8px; z-index: 6; }
+  #actPad button { height: 58px; font-size: 22px; padding: 0; }
+  body.walking.touch #actPad { display: grid; }
+  #jobRow { display: block; margin-top: 8px; font-size: 13px; } #jobRow[hidden] { display: none; }
+  #jobSel { font: inherit; color: var(--ink); background: #0f1824; border: 1px solid #4a6285; border-radius: 8px; padding: 4px 6px; margin-left: 6px; }
+  #auto { position: fixed; inset: 0; background: #0008; display: flex; align-items: center; justify-content: center; z-index: 10; }
+  #auto[hidden] { display: none; }
+  #auto > div { background: #162238; border-radius: 14px; padding: 18px; width: min(460px, 94vw); max-height: 86vh; overflow: auto; }
+  .pickRow { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; } .pickRow button.on { background: #3867d6; border-color: #3867d6; }
+  .tick { display: block; margin: 4px 0; font-size: 13px; }
   #worlds { position: fixed; inset: 0; background: #0008; display: flex; align-items: center; justify-content: center; z-index: 10; }
   #worlds > div { background: #162238; border-radius: 14px; padding: 18px; width: min(420px, 92vw); max-height: 80vh; overflow: auto; }
   #worldList button { display: block; width: 100%; text-align: left; margin: 6px 0; }
@@ -67,7 +87,8 @@
   <button id="openWorld" type="button">Open</button>
   <button id="undo" type="button" title="Undo (Ctrl+Z)">↶</button>
   <button id="redo" type="button" title="Redo (Ctrl+Y)">↷</button>
-  <button id="walk" type="button">🚶 Walk around</button>
+  <button id="autoBtn" type="button">✨ Auto create</button>
+  <button id="walk" type="button">▶ Play</button>
   <span id="count"></span>
   <span class="grow"></span>
   <span id="saved"></span><span id="who"></span>
@@ -90,6 +111,7 @@
     <button id="copy" type="button">⧉ Copy</button>
     <button id="del" type="button">🗑 Remove</button>
   </div>
+  <label id="jobRow" hidden>Job <select id="jobSel"></select></label>
 </section>
 <div id="walkPad">
   <button id="wup" type="button" aria-label="Forward">▲</button>
@@ -97,6 +119,29 @@
   <button id="wdown" type="button" aria-label="Back">▼</button>
   <button id="wright" type="button" aria-label="Right">▶</button>
 </div>
+<div id="playHud" hidden>
+  <div id="hpBar"><div id="hpFill"></div></div>
+  <div id="weaponLine"></div>
+</div>
+<div id="crosshair"></div>
+<div id="usePrompt"></div>
+<div id="hurtFlash"></div>
+<div id="actPad">
+  <button id="pFire" type="button" aria-label="Shoot">🔫</button>
+  <button id="pUse" type="button" aria-label="Use">E</button>
+  <button id="pSwap" type="button" aria-label="Switch weapon">⇄</button>
+  <button id="pJump" type="button" aria-label="Jump">⤒</button>
+</div>
+<div id="auto" hidden><div>
+  <h2 style="margin:0 0 4px;font-size:17px">✨ Auto create</h2>
+  <p style="margin:0 0 10px;color:var(--muted);font-size:13px">Pick what kind of world you want and it's laid out for you. It opens as a new world (this one stays saved), and you can change anything afterwards.</p>
+  <div id="autoThemes" class="pickRow"></div>
+  <div id="autoSizes" class="pickRow"></div>
+  <label class="tick"><input type="checkbox" id="autoPeople" checked> People (with jobs)</label>
+  <label class="tick"><input type="checkbox" id="autoCars" checked> Cars</label>
+  <label class="tick"><input type="checkbox" id="autoWeapons" checked> Weapons</label>
+  <div style="display:flex;gap:8px;margin-top:12px"><button id="autoGo" type="button" style="background:#1f6f4a;border-color:#3fd17a">Create it</button><button id="autoClose" type="button">Cancel</button></div>
+</div></div>
 <div id="worlds" hidden><div><h2 style="margin:0 0 8px;font-size:17px">Your worlds</h2><div id="worldList"></div><button id="worldsClose" type="button" style="margin-top:8px">Close</button></div></div>
 <script type="module" src="./dist/create.js"></script>
 </body>
