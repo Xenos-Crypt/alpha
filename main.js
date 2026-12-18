@@ -150,6 +150,7 @@ import { makeKit } from './leisure-kit.js';
 import { makeRundown, buildAdminEstate } from './home-styles.js';
 import { createSlum, createRent, SLUM_HOME, SLUM_HOME_Y, SLUM_HOME_YARD, slumGroundAt, RENT } from './slum.js';
 import { createBully } from './bully.js';
+import { createShieldJob } from './shield-job.js';
 import { upgradeHospital, upgradePort, upgradeNavy } from './civic-upgrades.js';
 import { buildVenueFences } from './venue-fences.js';
 import { buildRoadLinks, LINKS as ROAD_LINKS, linkGroundAt } from './road-links.js';
@@ -176,7 +177,7 @@ const controlPrefs=loadControlPreferences();
 let specialUnlocked=localStorage.getItem('specialUnlocked')==='true';
 let villainKills = Number(localStorage.getItem('villainKills')) || 0;
 let isVillain = villainKills > 0;
-let adventureServices=null,bridgeTraffic=null,worldExpansion=null,npcConversations=null,society=null,worldWatch=null,atlasWorld=null,worldIds=null,registryUserId=null,infoMarkets=null,story=null,bankPanel=null,system=null,bully=null;const innovationsBuilt=[];
+let adventureServices=null,bridgeTraffic=null,worldExpansion=null,npcConversations=null,society=null,worldWatch=null,atlasWorld=null,worldIds=null,registryUserId=null,infoMarkets=null,story=null,bankPanel=null,system=null,bully=null,shieldJob=null;const innovationsBuilt=[];
 let navy=null,intercityRail=null,regionalFacilities=null;
 let worldMap=null,movieTv=null,worldAdvertising=null,capitalServiceBuildings=null;
 let onlineAccount=null;
@@ -4361,9 +4362,9 @@ function killEnemy(e, byPlayer = true) {
     const bonus=e.type==='venomSovereign'&&dungeon?.gate.finalBoss?poisonBossMultiplier(dungeon.entryLevel,prog.level):1;
     if(bonus===20){dungeon.secretBonus=true;toast('Secret victory: level 50 Sovereign defeat. Rewards multiplied by 20!');}
     const xp = bonus*Math.round(e.mdef.xp * (1 + e.level * 0.2));
-    const gold = bonus*Math.round(e.mdef.xp * 1.5 * (1 + e.level * 0.15));
+    const gold = e.noGold ? 0 : bonus*Math.round(e.mdef.xp * 1.5 * (1 + e.level * 0.15));   // (the escort job's wolves carry no purse: the job pays you, shield-job.js)
     stats.gold += gold;
-    popText(at(e.root.position, e.height + 0.6), `+${gold} gold`, 'info');
+    if (gold) popText(at(e.root.position, e.height + 0.6), `+${gold} gold`, 'info');
     gainXp(xp);
     if (e.superArmor) impactFrame(1.5);
   } else if (e.kind === 'npc' && e.cop) {
@@ -5227,6 +5228,7 @@ function hurtPlayer(dmg, from, kb, reason = 'Attacked') {
     setTimeout(() => $('hurt').style.opacity = 0, 150);
     popText(at(player.position, 2.2), Math.round(dmg), 'taken');
   }
+  if (shieldJob?.spare(dmg)) return;   // (the escort job's wolves leave you for dead: it never costs a whole life)
   stats.hp -= dmg; noteHpLoss(reason);
   pvel.addScaledVector(dir, kb);
   shake = Math.max(shake, 0.2);
@@ -5456,6 +5458,7 @@ function useSkill(i) {
   if (prog.level < skillLevel(i, c)) { toast(`${c.skills[i].name} unlocks at level ${skillLevel(i, c)}`); return; }
   c.cds[i] = c.skills[i].cd;
   c.skills[i].run();
+  if (charIdx === BLOOD_CHAR) shieldJob?.bloodUsed();
 }
 function useUlt() {
   const c = characters[charIdx];
@@ -5465,6 +5468,7 @@ function useUlt() {
   if (stats.ult < 100) { toast(`Ultimate not ready (${Math.floor(stats.ult)}%). Land hits to charge it.`); return; }
   stats.ult = 0;
   c.ult.run();
+  if (charIdx === BLOOD_CHAR) shieldJob?.bloodUsed();
 }
 
 // ---- Projectiles ----
@@ -6323,7 +6327,7 @@ function bossSpecial(e) {
 
 function updateMonster(e, dt) {
  if(e.caveHome&&distXZ(player.position,e.caveHome)>42){if(distXZ(e.root.position,e.caveHome)>2)walkTowards(e,e.caveHome,2,dt);animateHumanoid(e.h,null,false,false,true,dt);return;}
-  if(e.npcRaid)return;
+  if(e.npcRaid||e.mauling)return;   // (mauling: on someone else, shield-job.js moves it)
   if(e.controlledByPlayer||supportSkills?.invisible){animateHumanoid(e.h,null,false,false,true,dt);return;}
   const m = e.mdef, ai = e.ai, p = e.root.position, now = performance.now() / 1000;
   for (const w of e.wings) w.rotation.y = w.userData.side * (0.5 + Math.sin(now * 8 + e.seed) * 0.35);
@@ -9510,6 +9514,10 @@ circus=buildCircus({scene,colliders,interactables,sitSpots,planeBlocks,makeTex,t
   slum=createSlum({...leisureCtx,K:makeKit(leisureCtx),curb:CURB,drink:()=>{stats.energy=clamp(stats.energy+4,0,100);toast('💧 Warm water that tastes of the pipe. Better than nothing.');}});
   // the opening's bully, on Cinder Row's main lane (bully.js, system.js)
   bully=createBully({makeHumanoid,makeEnemy,groundY:(x,z)=>groundY(x,z,0),scene,toast,playerPos:()=>player.position,wanted:()=>!!system?.bullyWanted?.(),beaten:()=>system?.mark('bully')});
+  // the escort job outside the dome, the first event after the opening (shield-job.js)
+  shieldJob=createShieldJob({scene,DOME,system:()=>system,story:()=>story,makePerson:makeHumanoid,animate:(h,moving,run,dt,pose=null)=>animateHumanoid(h,pose,moving,run,true,dt),makeMonster,removeEnemy,
+    groundY:(x,z)=>groundY(x,z,0),player:()=>player.position,hp:()=>stats.hp,setHp:n=>{stats.hp=n;},gold:n=>{stats.gold+=n;},raiseWanted,days:()=>reconstructionDays,
+    dawn:()=>{if(dayTime<0.08)return;reconstructionDays+=1-dayTime;dayTime=0.005;},toast,message:t=>phone?.receive({id:'job:escort',name:'Unknown number',icon:'❔'},t),setWaypoint,interactables,makeTex});
   // every flat door has an owner with a routine of their own (neighbours.js)
   neighbours = createNeighbours({ doors: slum.flatDoors, scene, colliders, interactables, toast, raiseWanted, hasTool, lockTool,
     hours: () => (dayTime * 24 + 6) % 24, day: () => Math.floor(reconstructionDays) % 7,
@@ -9977,7 +9985,7 @@ function frame() {
     transport.update(dt);
     activeRoadUsers.update(dt);
     for(const v of vehicles)resolveRailCollision(v,v.group.position.clone());
-    metro.update(dt,reconstructionDays*DAY_LEN);bg('regionalEnv',dt,()=>regionalEnvironment.update(reconstructionDays*DAY_LEN));bg('ghostIsland',dt,d=>ghostIsland?.update(reconstructionDays*DAY_LEN,d));poisonLand?.update(dt);bg('cityLife',dt,d=>cityLife?.update(d));bg('supportSkills',dt,d=>supportSkills?.update(d));bg('cityServices',dt,d=>cityServices?.update(d));bridgeTraffic?.update(dt);bg('adventure',dt,d=>adventureServices?.update(d));navy?.update(dt);intercityRail?.update(dt);bg('regionalFac',dt,d=>regionalFacilities?.update(d));presidentialResidence?.update(dt,inCar&&driving?driving.group.position:player.position);motorcade?.update(dt,inCar&&driving?driving.group.position:player.position);guardedSites?.update(dt,inCar&&driving?driving.group.position:player.position,motorcade?.positions());bg('worldExp',dt,d=>worldExpansion?.update(d));npcConversations?.update(dt);bg('society',dt,d=>society?.update(d));story?.update(dt);system?.update(dt);bully?.update();seasons?.update(rawDt,dayTime>.55&&dayTime<.95);updateAdminGod();phone?.update(player.position,!inCar&&!swimming);systemOrb?.update(rawDt);bg('worldIds',dt,d=>worldIds?.update(d));bg('worldRegistry',dt,d=>worldRegistry?.update(d));bg('atlas',dt,d=>atlasWorld?.update(d,player.position));bg('worldWatch',dt,d=>worldWatch?.update(d));for(const b of innovationsBuilt)b.update(dt);
+    metro.update(dt,reconstructionDays*DAY_LEN);bg('regionalEnv',dt,()=>regionalEnvironment.update(reconstructionDays*DAY_LEN));bg('ghostIsland',dt,d=>ghostIsland?.update(reconstructionDays*DAY_LEN,d));poisonLand?.update(dt);bg('cityLife',dt,d=>cityLife?.update(d));bg('supportSkills',dt,d=>supportSkills?.update(d));bg('cityServices',dt,d=>cityServices?.update(d));bridgeTraffic?.update(dt);bg('adventure',dt,d=>adventureServices?.update(d));navy?.update(dt);intercityRail?.update(dt);bg('regionalFac',dt,d=>regionalFacilities?.update(d));presidentialResidence?.update(dt,inCar&&driving?driving.group.position:player.position);motorcade?.update(dt,inCar&&driving?driving.group.position:player.position);guardedSites?.update(dt,inCar&&driving?driving.group.position:player.position,motorcade?.positions());bg('worldExp',dt,d=>worldExpansion?.update(d));npcConversations?.update(dt);bg('society',dt,d=>society?.update(d));story?.update(dt);system?.update(dt);bully?.update();shieldJob?.update(dt);seasons?.update(rawDt,dayTime>.55&&dayTime<.95);updateAdminGod();phone?.update(player.position,!inCar&&!swimming);systemOrb?.update(rawDt);bg('worldIds',dt,d=>worldIds?.update(d));bg('worldRegistry',dt,d=>worldRegistry?.update(d));bg('atlas',dt,d=>atlasWorld?.update(d,player.position));bg('worldWatch',dt,d=>worldWatch?.update(d));for(const b of innovationsBuilt)b.update(dt);
     urban.update(dayTime,dt);
     updateGates(dt);
     updateDungeon(dt);
