@@ -1,6 +1,6 @@
 (() => {
  const panel=document.createElement('section');panel.id='gameLoading';panel.setAttribute('aria-label','Loading game');
- panel.innerHTML='<video muted loop playsinline preload="none" poster="./assets/auth-gameplay-poster.jpg" data-src="./assets/auth-gameplay.mp4"></video><div class="loading-content"><h1>Another World</h1><p id="loadingMessage" role="status">Loading game files...</p><progress id="loadingProgress" max="100" value="1" aria-label="Game loading progress"></progress><strong id="loadingPercent">1%</strong><button id="loadingRetry" hidden>Try again</button></div>';
+ panel.innerHTML='<video muted loop playsinline preload="none" poster="./assets/auth-gameplay-poster.jpg" data-src="./assets/auth-gameplay.mp4"></video><div class="loading-content"><h1>Cedal World</h1><p id="loadingMessage" role="status">Loading game files...</p><progress id="loadingProgress" max="100" value="1" aria-label="Game loading progress"></progress><strong id="loadingPercent">1%</strong><button id="loadingRetry" hidden>Try again</button></div>';
  document.body.append(panel);const video=panel.querySelector('video'),bar=panel.querySelector('progress'),percent=panel.querySelector('strong'),message=panel.querySelector('p');video.muted=true;
  const frame=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
  const reduce=matchMedia('(prefers-reduced-motion: reduce)');let failed=false,completion=null;

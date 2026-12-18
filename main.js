@@ -4194,7 +4194,7 @@ adBanner.tex = new THREE.CanvasTexture(adBanner.canvas);
   adBalloon.add(banner);
   scene.add(adBalloon);
 })();
-const AD_MESSAGES = ['VISIT THE CORNER CAFÉ', 'ANOTHERWORLD — YOUR STORY AWAITS', 'FRESH BREAD DAILY', 'JOIN A DUNGEON TODAY', 'NEW ELEMENTS COMING SOON'];
+const AD_MESSAGES = ['VISIT THE CORNER CAFÉ', 'CEDAL WORLD — YOUR STORY AWAITS', 'FRESH BREAD DAILY', 'JOIN A DUNGEON TODAY', 'NEW ELEMENTS COMING SOON'];
 let adBalloonA = 0;
 function updateAdBalloon(dt) {
   if(worldAdvertising){worldAdvertising.update(dt);return;}
@@ -7146,7 +7146,7 @@ function updateCivicTv(dt) {
   const hue = (performance.now() / 40) % 360;
   ctx.fillStyle = `hsl(${hue},55%,30%)`; ctx.fillRect(0, 0, 256, 160);
   ctx.fillStyle = '#fff'; ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText('ANOTHERWORLD TV', 128, 70);
+  ctx.fillText('CEDAL WORLD TV', 128, 70);
   ctx.font = '12px sans-serif'; ctx.fillText('Channel 1 — nothing on yet', 128, 92);
   civicTvTexture.needsUpdate = true;
 }
