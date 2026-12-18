@@ -59,3 +59,11 @@
 .loading-content{position:relative;z-index:1;width:min(560px,100%);text-align:center}.loading-content h1{font-size:clamp(24px,5vw,40px)}.loading-content progress{width:100%;height:18px;accent-color:#62d8ff}.loading-content strong{display:block;margin-top:12px}.loading-content button{padding:12px 24px;margin-top:12px}
 
 #hunterPanel button,#lawPanel button{display:block;width:calc(100% - 8px);text-align:left}#hunterStatus,#lawSummary{color:#9fd8ff}
+
+/* voice chat: one tap to talk to the players near you */
+#micQuick{margin-left:6px;position:relative;font-size:18px!important;padding:6px 10px!important;transition:box-shadow .08s}
+#micQuick.on{background:#1f8a4c!important;border-color:#3fd17a!important}
+#micQuick:not(.on){filter:grayscale(.6)}
+#micCount{position:absolute;top:-6px;right:-6px;min-width:16px;height:16px;border-radius:8px;background:#3fd17a;color:#062;font:700 11px/16px system-ui;text-align:center}
+#micCount:empty{display:none}
+#roomChat:has(#chatBody:not([hidden]))>#micQuick{display:none}
