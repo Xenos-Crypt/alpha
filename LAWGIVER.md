@@ -2,6 +2,33 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-18 — Cinder Row has streets out of it again (they were buried by mistake)
+
+**Player reports (world_bugs):** one unfixed, `petition:note:0,26:1796427618476` at (3, 655) (its picture: a resident standing at a street corner by the Riverside gate, cars waiting beside him). Dealt with by #183 and #190 (both merged) and not reproduced in the runs since; not re-watched this run. It can be marked fixed. No new player reports, no new world_bugs rows since 12-14. (Read through the Supabase connector; the shell cannot reach Supabase.)
+
+**Found (streets audit, starting from the "police cars parked in the carriageway" note):** the third of those stations, Poison Land's (620, 300), stood in an open field. The whole street grid it was built on (x 593–847, z 193–447, and the way west along z 240 to x 420) was gone. When the sea island was buried on 12-11 (8ee8b12), `buildPoisonLand` was moved underground whole, and the mainland streets were drawn inside that same function. The commit doesn't mention them and the file still said they are kept. What that left:
+- Cinder Row, where every new player starts, had no road to anywhere: its lanes ended in grass at z 447. The router found no way from it to the town, the hospital or the airfield.
+- The x 540 road ended in a field at z 240, and the access road at z 354 in a field at x 593.
+- Three car dealers, the tourist office, the police station, the taxi rank and the bus stop stood on grass, and the district's four cars and bus drove round on it.
+
+**Decision:** the mainland streets are their own function (`buildMainlandStreets`, `poison-land.js`) and are built at the surface, in the same places and colour as before. Laid edge to edge instead of on top of each other (no flicker), at the height of the roads they meet. The island itself stays buried. The old grey ground slab is not brought back; the blocks stay grass.
+With it, the three regional patrol cars (which would have blocked the restored z 280 street too) wait in a marked bay along the kerb outside their station, facing the way their lane runs, as outside any town police station. They were parked broadside across a live lane. Coming home, they ease into the bay instead of stopping about 3 m short at an angle.
+
+**Tested:** `npm run build`, `git checkout service-worker.js`, `npm test` 104/104, no page errors. Headless with a hook in a throwaway copy (not committed), before → after:
+- Route Cinder Row → town, dealer → hospital, airfield → Cinder Row, town → police station: not reached (714, 1084, 257 and 87 m short) → reached.
+- A car driven along the route from (680, 470) to the town centre: stopped at the edge of the district → arrives in 106 s, blocked by nothing.
+- The district's cars and bus after 60 s of driving: all off the road → all on it.
+- Patrol cars sent 70 m away and left to come home: 2.8 and 3.0 m from their spot at an angle, and Poison Land's never got back → all three in the bay (0.00 m), straight.
+- Nothing stands in the restored streets (no collider; the overhead railway's legs are clear).
+
+**Rejected / deferred:** no open issues. Open PRs #163, #196, #204, #205 left alone (no shared lines of code).
+
+**Problems noted for later:**
+- The road router finds no way from the town or Cinder Row to the Capital (it stops 195 m short at about (85, 760)), nor onto the harbour bridge (5 m short, at (220, 90)), and none from the bridge's south end to the Capital. Same before this change. From Cinder Row it doesn't reach Riverside either, though the town does and Cinder Row reaches the town: look at how the router chooses its start point.
+- The restored blocks have no pavements; residents walk round them on the grass verge, 2 m from the kerb. Many blocks are empty.
+- The two learner cars of the driving school sit inside each other at (0, 0, 0), the town's central junction, until the world's first tick.
+- Still open from before: `grass-on-road` `9,4`…`9,8` under the harbour bridge deck; the 2–3 m kink at x 178–180 where the z 74.5–81.5 access road meets the town street; the Capitol (280, 800) on the Capital's main crossroads; `surface-overlap` (-32, 1194), (-74, 1194); `grass-in-building` (12, 171), (17, 171); Anthos State Prison cell blocks reachable through the open sally port; the hospital car park's column in its driveway (-302, -196) and no ramps; another player's mansion offers no knock.
+
 ## 2026-12-17 — The hospital car park is entered at its entrance, not from any side
 
 **Player reports (world_bugs):** one unfixed, `petition:note:0,26:1796427618476` at (3, 655) (the resident standing still by the Riverside gate). Dealt with by #183 and #190 (both merged) and not reproduced since; it can be marked fixed. No new player reports, no new world_bugs rows since 12-15. (Read through the Supabase connector; the shell cannot reach Supabase.)
