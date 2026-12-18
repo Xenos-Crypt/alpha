@@ -2,6 +2,16 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-18 (song fix) — The song could not be heard at the start
+
+**The owner's report:** no song played at the start of the game.
+
+**Cause, two mistakes of mine in #214:** it waited for the first click, but for most players that click is "Continue" or "Story Mode", which closes the menu, and the song faded out with it. And if the first click was on "Music on" itself, that switched it off and remembered it.
+
+**Change:** it tries to play straight away (some browsers allow it) and otherwise on the first click or key; it carries on softly for the first minute in the world, quieter under a voice; the button says "Play music" while the browser is holding the sound back, and pressing it then always plays. The accidental "off" is forgotten. "Off" is now instant.
+
+**Tested:** headless with the real file, in a browser that blocks sound before a click and in one that doesn't: loading, menu, pressing Story Mode, 62 seconds in, and the button on and off. Most browsers still stay silent until the first click: no page can change that.
+
 ## 2026-12-18 (last) — Instinct: people decide for themselves, and you talk in your own words
 
 **The owner's decision:** players talk for themselves instead of picking options, and the characters punch, forgive, take risks, plan and talk to each other like people. An AI deciding all of that for everyone costs too much, so this first layer uses no AI and costs nothing.
