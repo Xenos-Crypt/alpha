@@ -451,7 +451,8 @@ body.cinema #hud,body.cinema #hotbar,body.cinema #inventoryBtn,body.cinema #nyCo
     // a brand-new Story Mode game: wipe the System and play the opening
     // (a new life starts beaten up from the fight that got you expelled: barely alive, and the marks on your face fade
     // over two game days)
-    async begin(life = 1) { st = fresh(); st.life = life; st.openingFirst = true; st.injuredAt = ctx.gameDays?.() ?? null; ctx.injured?.(); save(); btn.hidden = true; ctx.server?.start().catch(() => {}); if (ctx.cinema) await film(START_KEY); else await play(START_KEY); },
+    // (a new game fetches the story fresh, so changes to the scenes reach players who have played before)
+    async begin(life = 1) { if (navigator.onLine) try { localStorage.removeItem(CACHE); } catch {} st = fresh(); st.life = life; st.openingFirst = true; st.injuredAt = ctx.gameDays?.() ?? null; ctx.injured?.(); save(); btn.hidden = true; ctx.server?.start().catch(() => {}); if (ctx.cinema) await film(START_KEY); else await play(START_KEY); },
     // continuing: restore the button, the markers, and the death wait if it isn't over
     // `run` is the server's record: if it exists the System stays on even when this device lost its save,
     // and its death wait counts even if the browser's was wiped
