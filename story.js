@@ -154,9 +154,10 @@ export function createStory(ctx) {
   }
 
   let t = 0;
-  return {
+  const api = {
     get open() { return !page.hidden; },
-    T, notebook: () => T.clues.map(k => notebook[k]), lead: () => T.lead,
+    T, goOut, escorted: false,   // (escorted: out with the escort job's column, shield-job.js, which brings its own wolves)
+    notebook: () => T.clues.map(k => notebook[k]), lead: () => T.lead,
     clue, has,
     clampOutside(p) {   // keeps you between the dome and the river while you're outside
       if (!T.outside) return false;
@@ -181,9 +182,10 @@ export function createStory(ctx) {
         else if (d >= RIVER_R - 30 && T.outsideTime <= 1500 && Math.random() < dt / 8) ctx.toast('The river is wide and freezing. You aren\'t ready. Not yet. Survive out here longer.');
       } else hud.style.display = 'none';
       if (t > 0) return; t = 2;
-      if (T.outside) { spawnBeasts(); butcher(); }
+      if (T.outside) { if (!api.escorted) spawnBeasts(); butcher(); }
       checkLead();
       if (!T.lead && S.tick >= T.nextLead) { T.nextLead = S.tick + 9999; offerLead(); }
     },
   };
+  return api;
 }

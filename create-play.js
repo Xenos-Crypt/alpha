@@ -216,7 +216,7 @@ export function createPlay(ctx) {
     const r = (() => { let s = (n.p.item.seed * 9301 + 49297) % 233280; return () => ((s = (s * 9301 + 49297) % 233280) / 233280); })();
     const look = atAge(makeLook(r), 22 + Math.floor(r() * 30));
     const b = buildBody(kit, look, { outfit: n.J.outfit[0], pants: n.J.outfit[1] });
-    n.p.obj.children.filter(c => c.userData.figure).forEach(c => { c.visible = false; });
+    for (const c of n.p.obj.children) c.visible = false;   // the stand-in's parts (it used to look for a figure INSIDE this one, found none, and left the stand-in standing in the real body: a second head, a slab between the legs)
     n.p.obj.add(b.holder); n.body = b; n.p.obj.userData.body = b;
     if (n.gun) { const g = weaponMesh(n.gun); g.scale.setScalar(1.1); const hand = b.bones.hand_r || b.bones.Hand_R || b.bones.RightHand; if (hand) { const s = new THREE.Vector3(); hand.getWorldScale(s); g.scale.divide(s).multiplyScalar(1.1); g.rotation.set(0, -Math.PI / 2, -Math.PI / 2); hand.add(g); } }
   }

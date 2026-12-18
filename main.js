@@ -56,7 +56,7 @@ import {buildCityServices,taxiRoute} from './city-services.js';
 import {requireUsername,createOnlineAvatars} from './online-players.js';
 import {createRoomChat} from './room-chat.js';
 import {buildCityLife,waterFootprint} from './city-life.js';
-import {buildPoisonLand,poisonBossMultiplier} from './poison-land.js';
+import {buildPoisonLand,buildMainlandStreets,poisonBossMultiplier} from './poison-land.js';
 import {buildHighlandForest} from './forest-volcano.js';
 import {buildGhostIsland} from './ghost-island.js';
 import {createWorldAudio} from './world-audio.js';
@@ -150,6 +150,7 @@ import { makeKit } from './leisure-kit.js';
 import { makeRundown, buildAdminEstate } from './home-styles.js';
 import { createSlum, createRent, SLUM_HOME, SLUM_HOME_Y, SLUM_HOME_YARD, slumGroundAt, RENT } from './slum.js';
 import { createBully } from './bully.js';
+import { createShieldJob } from './shield-job.js';
 import { upgradeHospital, upgradePort, upgradeNavy } from './civic-upgrades.js';
 import { buildVenueFences } from './venue-fences.js';
 import { buildRoadLinks, LINKS as ROAD_LINKS, linkGroundAt } from './road-links.js';
@@ -176,7 +177,7 @@ const controlPrefs=loadControlPreferences();
 let specialUnlocked=localStorage.getItem('specialUnlocked')==='true';
 let villainKills = Number(localStorage.getItem('villainKills')) || 0;
 let isVillain = villainKills > 0;
-let adventureServices=null,bridgeTraffic=null,worldExpansion=null,npcConversations=null,society=null,worldWatch=null,atlasWorld=null,worldIds=null,registryUserId=null,infoMarkets=null,story=null,bankPanel=null,system=null,bully=null;const innovationsBuilt=[];
+let adventureServices=null,bridgeTraffic=null,worldExpansion=null,npcConversations=null,society=null,worldWatch=null,atlasWorld=null,worldIds=null,registryUserId=null,infoMarkets=null,story=null,bankPanel=null,system=null,bully=null,shieldJob=null;const innovationsBuilt=[];
 let navy=null,intercityRail=null,regionalFacilities=null;
 let worldMap=null,movieTv=null,worldAdvertising=null,capitalServiceBuildings=null;
 let onlineAccount=null;
@@ -2223,9 +2224,10 @@ const characters = [
     ],
     ult: { name: 'Terra Sovereign', icon: '🗿', dmg: '62', desc: 'Cinematic earthquake explosion, then +30% damage for 10 seconds.', run: terraUlt },
   },
-  {   // The Mythic Blood power belongs to the story's protagonist (a character in the world), not to you. Kept here
-      // for him; the player never gets it.
-    name: 'Blood', color: 0x2a1d1f, hair: 0x15100f, fx: 0xc8102e, jump: 9, cds: [0, 0, 0, 0], unlock: [1, 3, 4, 6], ultLevel: 10,
+  {   // The Mythic Blood power. In Story Mode you are its holder: it wakes in you the moment the System switches on
+      // (awakenBlood), and its skills unlock as you level. Nobody can pick it as a class.
+      // (same clothes and hair as before it woke: you are the same person in the mirror)
+    name: 'Blood', color: 0x3a4250, hair: 0x2b1d14, fx: 0xc8102e, jump: 9, cds: [0, 0, 0, 0], unlock: [1, 3, 4, 6], ultLevel: 10,
     skills: [
       { name: 'Blood Whip', icon: '🩸', cd: 3, dmg: '10', desc: 'Lash with a whip of your own blood. Costs a little health.', run: bloodWhip },
       { name: 'Blood Blade', icon: '🗡️', cd: 5, dmg: '16', desc: 'Form a blade from your blood and cut forward. Breaks guard.', run: bloodBlade },
@@ -2234,8 +2236,7 @@ const characters = [
     ],
     ult: { name: 'Crimson Rain', icon: '🌧️', dmg: '6 × 8', desc: 'Rain sharp drops of blood over everything around you.', run: bloodUlt },
   },
-  {   // Story Mode: you, before your power awakens. You're a side character with no power to start with; when and
-      // whether one awakens follows the awakening rules, and nothing here is unlocked by level alone.
+  {   // Story Mode: you, for the few minutes of the opening before the System switches on and the Blood power wakes.
     name: 'No power yet', unawakened: true, color: 0x3a4250, hair: 0x2b1d14, fx: 0x9aa4ae, jump: 8, cds: [0, 0, 0, 0], unlock: [Infinity, Infinity, Infinity, Infinity], ultLevel: Infinity,
     skills: [1, 2, 3, 4].map(() => ({ name: 'Not awakened', icon: '·', cd: 0, dmg: '-', desc: 'You have no power yet.', run: () => {} })),
     ult: { name: 'Not awakened', icon: '·', dmg: '-', desc: 'You have no power yet.', run: () => {} },
@@ -2700,7 +2701,6 @@ function applySoloSave(save) {
   stats.hp = maxHp();
   swordGrip.visible = !!origin.weapon;
   if (Array.isArray(save.unlockedCharIndices) && save.unlockedCharIndices.length >= 1) unlockedCharIndices = save.unlockedCharIndices;
-  if (save.charIdx === BLOOD_CHAR) { save.charIdx = NO_POWER_CHAR; save.unlockedCharIndices = [NO_POWER_CHAR]; unlockedCharIndices = [NO_POWER_CHAR]; }   // (older saves had you holding the protagonist's Blood power: you never had it)
   if (Number.isInteger(save.charIdx) && characters[save.charIdx]) {
     charIdx = save.charIdx;
     const c = characters[charIdx];
@@ -2729,8 +2729,8 @@ function applySoloSave(save) {
 
 }
 
-// Story Mode: no element pick. You start poor, broke in a rented room, with no power at all: you're a side character
-// in the story, not its protagonist (he's the one with the Blood power). Your own power, if it ever comes, awakens.
+// Story Mode: no element pick. You are the story's protagonist: poor, broke in a rented room, and powerless until the
+// System switches on in the opening. That is when the Blood power wakes in you.
 function storyProtagonist() {
   origin = { roll: null, family: null, backstory: null, stats: { confidence: 50, peace: 50, karma: 50, wisdom: 50 },
     perk: null, wealthTier: 'poor', housing: 'A cold rented room in the poorest district', startingGold: 12, maxHealth: 100, weapon: null };
@@ -2738,6 +2738,15 @@ function storyProtagonist() {
   charIdx = NO_POWER_CHAR; unlockedCharIndices = [NO_POWER_CHAR];
   P.mats.outfit.color.set(characters[charIdx].color); P.mats.hair.color.set(characters[charIdx].hair);
   buildHotbar();
+}
+
+// The System switched on (system.js calls this whenever it does, or when a game with it already on is continued, so
+// players from before this rule get it too). Only someone with no power yet is changed: an older save keeps its element.
+function awakenBlood() {
+  if (charIdx !== NO_POWER_CHAR) return;
+  charIdx = BLOOD_CHAR; unlockedCharIndices = [BLOOD_CHAR];
+  buildHotbar(); saveSolo();
+  toast('◆ [SYSTEM] Power acquired: Blood. Your first skill is Blood Whip.');
 }
 
 function showMenu(hasSave) {
@@ -4353,9 +4362,9 @@ function killEnemy(e, byPlayer = true) {
     const bonus=e.type==='venomSovereign'&&dungeon?.gate.finalBoss?poisonBossMultiplier(dungeon.entryLevel,prog.level):1;
     if(bonus===20){dungeon.secretBonus=true;toast('Secret victory: level 50 Sovereign defeat. Rewards multiplied by 20!');}
     const xp = bonus*Math.round(e.mdef.xp * (1 + e.level * 0.2));
-    const gold = bonus*Math.round(e.mdef.xp * 1.5 * (1 + e.level * 0.15));
+    const gold = e.noGold ? 0 : bonus*Math.round(e.mdef.xp * 1.5 * (1 + e.level * 0.15));   // (the escort job's wolves carry no purse: the job pays you, shield-job.js)
     stats.gold += gold;
-    popText(at(e.root.position, e.height + 0.6), `+${gold} gold`, 'info');
+    if (gold) popText(at(e.root.position, e.height + 0.6), `+${gold} gold`, 'info');
     gainXp(xp);
     if (e.superArmor) impactFrame(1.5);
   } else if (e.kind === 'npc' && e.cop) {
@@ -5219,6 +5228,7 @@ function hurtPlayer(dmg, from, kb, reason = 'Attacked') {
     setTimeout(() => $('hurt').style.opacity = 0, 150);
     popText(at(player.position, 2.2), Math.round(dmg), 'taken');
   }
+  if (shieldJob?.spare(dmg)) return;   // (the escort job's wolves leave you for dead: it never costs a whole life)
   stats.hp -= dmg; noteHpLoss(reason);
   pvel.addScaledVector(dir, kb);
   shake = Math.max(shake, 0.2);
@@ -5448,6 +5458,7 @@ function useSkill(i) {
   if (prog.level < skillLevel(i, c)) { toast(`${c.skills[i].name} unlocks at level ${skillLevel(i, c)}`); return; }
   c.cds[i] = c.skills[i].cd;
   c.skills[i].run();
+  if (charIdx === BLOOD_CHAR) shieldJob?.bloodUsed();
 }
 function useUlt() {
   const c = characters[charIdx];
@@ -5457,6 +5468,7 @@ function useUlt() {
   if (stats.ult < 100) { toast(`Ultimate not ready (${Math.floor(stats.ult)}%). Land hits to charge it.`); return; }
   stats.ult = 0;
   c.ult.run();
+  if (charIdx === BLOOD_CHAR) shieldJob?.bloodUsed();
 }
 
 // ---- Projectiles ----
@@ -5619,9 +5631,9 @@ function startCinematic(dur, title, color) {
   callout(title, color, true);
 }
 
-// ---- Blood (Story Mode protagonist) ----
+// ---- Blood (yours in Story Mode) ----
 const BLOOD = [0xc8102e, 0x7a0a1a, 0xff3b4e, 0x3a0510];
-function bloodCost(n) { if (stats.hp > n + 5) stats.hp -= n; }   // his power runs on his own blood, but never kills him
+function bloodCost(n) { if (stats.hp > n + 5) stats.hp -= n; }   // the power runs on your own blood, but never kills you
 function bloodWhip() {
   const f = aimForward();
   bloodCost(2);
@@ -6315,7 +6327,7 @@ function bossSpecial(e) {
 
 function updateMonster(e, dt) {
  if(e.caveHome&&distXZ(player.position,e.caveHome)>42){if(distXZ(e.root.position,e.caveHome)>2)walkTowards(e,e.caveHome,2,dt);animateHumanoid(e.h,null,false,false,true,dt);return;}
-  if(e.npcRaid)return;
+  if(e.npcRaid||e.mauling)return;   // (mauling: on someone else, shield-job.js moves it)
   if(e.controlledByPlayer||supportSkills?.invisible){animateHumanoid(e.h,null,false,false,true,dt);return;}
   const m = e.mdef, ai = e.ai, p = e.root.position, now = performance.now() / 1000;
   for (const w of e.wings) w.rotation.y = w.userData.side * (0.5 + Math.sin(now * 8 + e.seed) * 0.35);
@@ -8537,7 +8549,7 @@ function updateVehicles(dt) {
     else if (v.kind === 'police' && v.ai.dispatch) { v.ai.parked = false; v.ai.homeRoute = null; policeRespond(v, dt); }   // on the way from the station, along the roads
     else if (!v.ai.from && !v.ai.chasing && !v.ai.rejoin && v.kind !== 'tank' && !(v.kind === 'police' && v.stationHome)) { v.speed = 0; continue; }   // no lane route: just wait (never crash the traffic code)
     else if (v.kind === 'tank' && militaryAlert > 0 && !dungeon) tankChase(v, dt);
-    else if(v.kind==='police'&&v.stationHome){const h=v.stationHome;if(distXZ(v.group.position,h)<3&&!v.ai.homeRoute){v.ai.parked=true;v.ai.chasing=false;v.speed=0;}else{if(!v.ai.homeRoute){const pts=roadRouter(v.group.position,h);v.ai.homeRoute={pts:[...(pts||[]),h.clone()],i:0};}if(followRoute(v,v.ai.homeRoute,dt,11,true)){v.ai.homeRoute=null;v.ai.parked=true;v.ai.chasing=false;v.speed=0;}}}   // back to the station along the roads, then into its space
+    else if(v.kind==='police'&&v.stationHome){const h=v.stationHome;if(distXZ(v.group.position,h)<3&&!v.ai.homeRoute){v.ai.parked=true;v.ai.chasing=false;v.speed=0;}else{if(!v.ai.homeRoute){const pts=roadRouter(v.group.position,h);v.ai.homeRoute={pts:[...(pts||[]),h.clone()],i:0};}if(followRoute(v,v.ai.homeRoute,dt,11,true)){const p=v.group.position,d=distXZ(p,h),k=d>.05?Math.min(1,2*dt/d):1;p.x+=(h.x-p.x)*k;p.z+=(h.z-p.z)*k;v.group.rotation.y=k<1?lerpAngle(v.group.rotation.y,v.stationYaw||0,1-Math.exp(-3*dt)):v.stationYaw||0;/* (it stops a few metres short: the last bit is eased into the bay, straight) */if(k===1){v.ai.homeRoute=null;v.ai.parked=true;v.ai.chasing=false;v.speed=0;}}}}   // back to the station along the roads, then into its space
     else {
       if (v.ai.chasing) { v.ai.chasing = false; v.ai.rejoin = true; }   // chase over: drive back to the beat along the roads
       if (!v.ai.rejoin || policeRejoin(v, dt)) trafficDrive(v, dt);
@@ -9011,6 +9023,7 @@ const buriedPlaces={places:[]};
 function bury(build){const before=new Set(scene.children),dest=[];const r=build(dest);for(const o of [...scene.children])if(!before.has(o)&&o!==buried){scene.remove(o);buried.add(o);}for(const d of dest)buriedPlaces.places.push({...d,name:`${d.name} (buried underground)`});return r;}
 const buriedBox=(w,h,d,x,y,z,c)=>box(w,h,d,x,y,z,c,false),noMonster=()=>({alive:false,root:new THREE.Object3D()});
 buriedPlaces.poisonLand=bury(dest=>buildPoisonLand({scene,box:buriedBox,makeTex,colliders:[],bridgeY:BRIDGE_Y,interactables:[],toast,makeMonster:noMonster,removeEnemy(){},removeGate(){},createGate:o=>({...o}),destinations:dest,playerPosition:()=>player.position,inDungeon:()=>false,hurt(){}}));
+buildMainlandStreets({scene});   // (the mainland streets Cinder Row's lanes join were never on the island: they stay at the surface)
 buriedPlaces.ghostIsland=bury(dest=>buildGhostIsland({scene,box:buriedBox,interactables:[],toast,stats,destinations:dest,signboard,rand}));
 await startupStage(35,'Preparing the countryside...');
 buildHighlandForest({scene,colliders,insideCollider,groundY,addBird});
@@ -9145,7 +9158,7 @@ navyCrew = addNavyCrew({ scene, interactables, makePerson: o => makeHumanoid(o),
 intercityRail=buildIntercityRail({...regionalTransportContext,colliders,sitSpots,makeTex,playerPosition:()=>player.position,resume:()=>{if(!boardOpen&&!settingsOpen)requestGameControl();}});
 for(let i=0;i<3;i++){const v=makeVehicle('car',0x526847);detailVehicle(v,'military');v.group.position.set(286+i*7,.2,-238);v.ai={parked:true};}
 for(const v of cityServices.traffic)if(v.kind==='car'&&(v.group.position.z>640&&v.group.position.x<500))detailVehicle(v,'luxury');
-regionalFacilities=buildRegionalFacilities({...regionalTransportContext,prepareSite(x,z,w,d){for(const b of buildings)if(b.alive&&Math.abs(b.x-x)<(b.w+w)/2&&Math.abs(b.z-z)<(b.d+d)/2){b.alive=false;b.redeveloped=true;for(const m of b.meshes||[])m.visible=false;for(const [list,item]of [[colliders,b.collider],[planeBlocks,b.planeBlock],...(b.extraColliders||[]).map(c=>[colliders,c])]){const i=list.indexOf(item);if(i>=0)list.splice(i,1);}for(const block of b.blocks||[]){const i=planeBlocks.indexOf(block);if(i>=0)planeBlocks.splice(i,1);}}},civicBuildings,fence:fenceRect,reception:()=>{if(wanted>0)arrestPlayer();else toast('Police reception: reporting desk, patrol office and custody suite.');},addPolice(x,z){const v=makeVehicle('police',0xf5f6fa);v.group.position.set(x,groundY(x,z),z);v.stationHome=v.group.position.clone();v.ai={parked:true,cruise:12,ramCd:0,stopTimer:0};}});
+regionalFacilities=buildRegionalFacilities({...regionalTransportContext,prepareSite(x,z,w,d){for(const b of buildings)if(b.alive&&Math.abs(b.x-x)<(b.w+w)/2&&Math.abs(b.z-z)<(b.d+d)/2){b.alive=false;b.redeveloped=true;for(const m of b.meshes||[])m.visible=false;for(const [list,item]of [[colliders,b.collider],[planeBlocks,b.planeBlock],...(b.extraColliders||[]).map(c=>[colliders,c])]){const i=list.indexOf(item);if(i>=0)list.splice(i,1);}for(const block of b.blocks||[]){const i=planeBlocks.indexOf(block);if(i>=0)planeBlocks.splice(i,1);}}},civicBuildings,fence:fenceRect,reception:()=>{if(wanted>0)arrestPlayer();else toast('Police reception: reporting desk, patrol office and custody suite.');},addPolice(x,z,yaw=0){const v=makeVehicle('police',0xf5f6fa);v.group.position.set(x,groundY(x,z),z);v.group.rotation.y=v.stationYaw=yaw;v.stationHome=v.group.position.clone();v.ai={parked:true,cruise:12,ramCd:0,stopTimer:0};}});
 // Everyone in town gets a mind of their own, a shared city brain, and an elected government (society.js).
 society=createSociety({reputation,peds:()=>peds,isRoad:(x,z)=>isRoadAt(x,z),scene,toast,civicBuildings,groundY,playerPosition:()=>player.position,dayTime:()=>dayTime,
   gold:()=>stats.gold,addGold:n=>{stats.gold+=n;},walk:(e,t,sp,dt)=>walkTowards(e,t,sp,dt),animate:(e,pose,moving,run,dt)=>animateHumanoid(e.h,pose,moving,run,e.onGround,dt),
@@ -9384,7 +9397,7 @@ adminToolsSetUp();
 // mirror) stands you at the basin facing the glass, and the camera looks past your head into it.
 let cinemaFov=0;
 function cinemaBody(show){if(!cinemaFov)cinemaFov=camera.fov;camera.fov=show?40:cinemaFov;camera.updateProjectionMatrix();if(!show){player.visible=false;return;}const e=homeRooms.spots.end;player.position.set(e.x,HOME_Y,e.z);vy=0;yaw=Math.atan2(-e.facing.x,-e.facing.z);player.rotation.y=Math.atan2(e.facing.x,e.facing.z);player.visible=true;}
-system=createSystem({gameDays:()=>reconstructionDays,injured:()=>{stats.hp=Math.max(1,Math.round(maxHp()*0.08));},bullySpot:()=>bully?.spot(),setWaypoint,systemVoice,mood:(m,s)=>systemOrb?.feel(m,s),onOpen:()=>{systemOrb?.talk(3.5);},userId:()=>soloUserId||'guest',
+system=createSystem({awaken:awakenBlood,gameDays:()=>reconstructionDays,injured:()=>{stats.hp=Math.max(1,Math.round(maxHp()*0.08));},bullySpot:()=>bully?.spot(),setWaypoint,systemVoice,mood:(m,s)=>systemOrb?.feel(m,s),onOpen:()=>{systemOrb?.talk(3.5);},userId:()=>soloUserId||'guest',
   admin:{on:()=>isAdmin,god:()=>adminGod,edit:()=>adminEdit?.toggle(true),tools:()=>adminTools?.open(),goHome:()=>{if(!adminEstate)return;if(inCar)exitVehicle(true);player.position.set(adminEstate.home.x,CURB,adminEstate.home.z);vy=0;toast('🏛 Home: Xenos Estate.');},toggleGod:()=>{adminGod=!adminGod;adminMaxed=false;try{localStorage.setItem('adminGod',adminGod?'1':'0');}catch{}toast(adminGod?'🛠 God mode on.':'🛠 God mode off: you can get hurt, hungry and tired again.');},revive:async()=>{await supabase.rpc('story_run_revive');},levelUp:()=>{gainXp(Math.max(1,xpToNext()-prog.xp));},
     questions:async()=>{const r=await supabase.rpc('dev_queries_open');if(r.error)throw r.error;return r.data||[];}},
   // the opening plays like a film: the camera moves through the home, the player can't control anything,
@@ -9501,6 +9514,10 @@ circus=buildCircus({scene,colliders,interactables,sitSpots,planeBlocks,makeTex,t
   slum=createSlum({...leisureCtx,K:makeKit(leisureCtx),curb:CURB,drink:()=>{stats.energy=clamp(stats.energy+4,0,100);toast('💧 Warm water that tastes of the pipe. Better than nothing.');}});
   // the opening's bully, on Cinder Row's main lane (bully.js, system.js)
   bully=createBully({makeHumanoid,makeEnemy,groundY:(x,z)=>groundY(x,z,0),scene,toast,playerPos:()=>player.position,wanted:()=>!!system?.bullyWanted?.(),beaten:()=>system?.mark('bully')});
+  // the escort job outside the dome, the first event after the opening (shield-job.js)
+  shieldJob=createShieldJob({scene,DOME,system:()=>system,story:()=>story,makePerson:makeHumanoid,animate:(h,moving,run,dt,pose=null)=>animateHumanoid(h,pose,moving,run,true,dt),makeMonster,removeEnemy,
+    groundY:(x,z)=>groundY(x,z,0),player:()=>player.position,hp:()=>stats.hp,setHp:n=>{stats.hp=n;},gold:n=>{stats.gold+=n;},raiseWanted,days:()=>reconstructionDays,
+    dawn:()=>{if(dayTime<0.08)return;reconstructionDays+=1-dayTime;dayTime=0.005;},toast,message:t=>phone?.receive({id:'job:escort',name:'Unknown number',icon:'❔'},t),setWaypoint,interactables,makeTex});
   // every flat door has an owner with a routine of their own (neighbours.js)
   neighbours = createNeighbours({ doors: slum.flatDoors, scene, colliders, interactables, toast, raiseWanted, hasTool, lockTool,
     hours: () => (dayTime * 24 + 6) % 24, day: () => Math.floor(reconstructionDays) % 7,
@@ -9968,7 +9985,7 @@ function frame() {
     transport.update(dt);
     activeRoadUsers.update(dt);
     for(const v of vehicles)resolveRailCollision(v,v.group.position.clone());
-    metro.update(dt,reconstructionDays*DAY_LEN);bg('regionalEnv',dt,()=>regionalEnvironment.update(reconstructionDays*DAY_LEN));bg('ghostIsland',dt,d=>ghostIsland?.update(reconstructionDays*DAY_LEN,d));poisonLand?.update(dt);bg('cityLife',dt,d=>cityLife?.update(d));bg('supportSkills',dt,d=>supportSkills?.update(d));bg('cityServices',dt,d=>cityServices?.update(d));bridgeTraffic?.update(dt);bg('adventure',dt,d=>adventureServices?.update(d));navy?.update(dt);intercityRail?.update(dt);bg('regionalFac',dt,d=>regionalFacilities?.update(d));presidentialResidence?.update(dt,inCar&&driving?driving.group.position:player.position);motorcade?.update(dt,inCar&&driving?driving.group.position:player.position);guardedSites?.update(dt,inCar&&driving?driving.group.position:player.position,motorcade?.positions());bg('worldExp',dt,d=>worldExpansion?.update(d));npcConversations?.update(dt);bg('society',dt,d=>society?.update(d));story?.update(dt);system?.update(dt);bully?.update();seasons?.update(rawDt,dayTime>.55&&dayTime<.95);updateAdminGod();phone?.update(player.position,!inCar&&!swimming);systemOrb?.update(rawDt);bg('worldIds',dt,d=>worldIds?.update(d));bg('worldRegistry',dt,d=>worldRegistry?.update(d));bg('atlas',dt,d=>atlasWorld?.update(d,player.position));bg('worldWatch',dt,d=>worldWatch?.update(d));for(const b of innovationsBuilt)b.update(dt);
+    metro.update(dt,reconstructionDays*DAY_LEN);bg('regionalEnv',dt,()=>regionalEnvironment.update(reconstructionDays*DAY_LEN));bg('ghostIsland',dt,d=>ghostIsland?.update(reconstructionDays*DAY_LEN,d));poisonLand?.update(dt);bg('cityLife',dt,d=>cityLife?.update(d));bg('supportSkills',dt,d=>supportSkills?.update(d));bg('cityServices',dt,d=>cityServices?.update(d));bridgeTraffic?.update(dt);bg('adventure',dt,d=>adventureServices?.update(d));navy?.update(dt);intercityRail?.update(dt);bg('regionalFac',dt,d=>regionalFacilities?.update(d));presidentialResidence?.update(dt,inCar&&driving?driving.group.position:player.position);motorcade?.update(dt,inCar&&driving?driving.group.position:player.position);guardedSites?.update(dt,inCar&&driving?driving.group.position:player.position,motorcade?.positions());bg('worldExp',dt,d=>worldExpansion?.update(d));npcConversations?.update(dt);bg('society',dt,d=>society?.update(d));story?.update(dt);system?.update(dt);bully?.update();shieldJob?.update(dt);seasons?.update(rawDt,dayTime>.55&&dayTime<.95);updateAdminGod();phone?.update(player.position,!inCar&&!swimming);systemOrb?.update(rawDt);bg('worldIds',dt,d=>worldIds?.update(d));bg('worldRegistry',dt,d=>worldRegistry?.update(d));bg('atlas',dt,d=>atlasWorld?.update(d,player.position));bg('worldWatch',dt,d=>worldWatch?.update(d));for(const b of innovationsBuilt)b.update(dt);
     urban.update(dayTime,dt);
     updateGates(dt);
     updateDungeon(dt);
