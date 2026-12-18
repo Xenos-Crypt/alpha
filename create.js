@@ -16,6 +16,10 @@ import { treeMesh } from './trees.js';
 import { PLANTS, TREE_SHAPE } from './botany.js';
 import { digPond, holeMaterial, pondSlotsFree } from './ponds.js';
 import { makeId } from './world-ids.js';
+import { makeBuilding, toLocal } from './create-building.js';
+import { CARS, carMesh, WEAPONS, weaponPickup, JOBS, personFigure, crates, barrier, sandbags, container } from './create-things.js';
+import { createPlay } from './create-play.js';
+import { autoCreate, THEMES, SIZES } from './create-auto.js';
 
 const $ = id => document.getElementById(id);
 const supabase = (() => { try { return createClient(SUPABASE_URL, SUPABASE_ANON_KEY); } catch { return null; } })();
@@ -30,6 +34,7 @@ const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, .1, 250
 scene.add(new THREE.HemisphereLight(0xdfefff, 0x5a7040, .9));
 const sun = new THREE.DirectionalLight(0xfff2dc, 1.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90, near: 1, far: 400 }); scene.add(sun, sun.target);
+scene.add(camera);   // (so what's held in your hands, a child of the camera, is drawn)
 // the land: grass to the horizon
 const grassTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#5f8f45'; g.fillRect(0, 0, 128, 128);
   for (let i = 0; i < 900; i++) { g.fillStyle = `hsl(${95 + Math.random() * 20},${35 + Math.random() * 20}%,${28 + Math.random() * 14}%)`; g.fillRect(Math.random() * 128, Math.random() * 128, 2, 2); }
@@ -77,17 +82,9 @@ function signText(text, bg = '#1d3557', fg = '#ffffff') {
 }
 function sign(g, text, w, x, y, z, bg, fg) { const e = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), signText(text, bg, fg)); e.position.set(x, y, z); g.add(e); return e; }
 
-// a house, a shop, an office: walls with windows, a door at the front (+z), a roof
-function building({ w, d, floors = 1, wall, glass = 0x9cc3d9, frame = 0xf4f1ea, style = 'house', roof = null, rise = 2, doorColour, label, labelBg, labelFg, awning }) {
-  const g = new THREE.Group(), h = floors * 3;
-  walls(g, w, d, h, floors, facade(wall, glass, frame, 2, style));
-  door(g, 0, d / 2 + .02, doorColour);
-  if (roof != null) pitchedRoof(g, w, d, h, rise, roof, wall);
-  else { B(g, w + .3, .4, d + .3, 0, h + .2, 0, 0x6f6f6a); }
-  if (label) sign(g, label, Math.min(w - 1, 7), 0, Math.min(h - .5, 3.6), d / 2 + .08, labelBg, labelFg);
-  if (awning) { const a = B(g, w * .8, .1, 1.6, 0, 2.8, d / 2 + .8, awning); a.rotation.x = .18; }
-  return g;
-}
+// a house, a shop, an office: hollow, so you can go in: walls with windows, a real door at the front (+z), floors,
+// stairs, furniture and a roof (create-building.js)
+function building(spec) { return makeBuilding({ mat, facade, sign, pitchedRoof }, spec); }
 
 // ───────────────────────── roads (10 m tiles) ─────────────────────────
 const ASPHALT = 0x3b3d40, PAVE = 0xb8b2a6, KERB = .12;
@@ -113,20 +110,20 @@ const road = {
 // w × d is the footprint (metres, before turning); layer 'ground' items lie on the land, 'object' items stand on it
 const P = (id, cat, name, icon, w, d, o) => ({ id, cat, name, icon, w, d, layer: 'object', snap: 1, ...o });
 const CATALOGUE = [
-  P('cottage', 'Homes', 'Cottage', '🏡', 8, 7, { cls: 'BLD', kind: 'HSE', mat: 'BRK.WOD', maker: 'Westhaven Builders', materials: { bricks: 6, timber: 3, glass: 1, 'roof tiles': 2 }, make: () => { const g = building({ w: 8, d: 7, wall: 0xefe3c8, roof: 0x8a3b2b, rise: 2.6, doorColour: 0x2f5d8a }); B(g, .7, 1.6, .7, 2.2, 4.4, -.6, 0x8a5a44); return g; } }),
-  P('house', 'Homes', 'Family house', '🏠', 10, 8, { cls: 'BLD', kind: 'HSE', mat: 'BRK.WOD', maker: 'Westhaven Builders', materials: { bricks: 10, timber: 4, glass: 2, 'roof tiles': 3 }, make: () => building({ w: 10, d: 8, floors: 2, wall: 0xd9c7a8, roof: 0x5a4a44, rise: 2.4, style: 'brick' }) }),
-  P('terrace', 'Homes', 'Terraced row', '🏘️', 18, 8, { cls: 'BLD', kind: 'HSE', mat: 'BRK', maker: 'Westhaven Builders', materials: { bricks: 18, timber: 5, glass: 3, 'roof tiles': 5 }, make: () => { const g = building({ w: 18, d: 8, floors: 2, wall: 0xa0503c, roof: 0x3d3d44, rise: 2.2, style: 'brick', frame: 0xffffff }); for (const [x, c] of [[-6, 0x1d3557], [6, 0x2f5d3a]]) door(g, x, 4.02, c); return g; } }),
-  P('bungalow', 'Homes', 'Bungalow', '🛖', 12, 9, { cls: 'BLD', kind: 'HSE', mat: 'BRK.WOD', maker: 'Westhaven Builders', materials: { bricks: 9, timber: 4, glass: 2, 'roof tiles': 3 }, make: () => building({ w: 12, d: 9, wall: 0xf3efe6, roof: 0x6b4a3a, rise: 1.8, doorColour: 0x8a3b3b }) }),
-  P('mansion', 'Homes', 'Mansion', '🏰', 22, 14, { cls: 'BLD', kind: 'MAN', mat: 'STN.BRK', maker: 'Westhaven Builders', materials: { stone: 20, bricks: 20, timber: 8, glass: 6, 'roof tiles': 8 }, make: () => { const g = building({ w: 22, d: 14, floors: 3, wall: 0xeae2d0, roof: 0x3a3f4a, rise: 3.5, style: 'house' }); for (const x of [-3, 3]) C(g, .35, .4, 6, x, 3, 7.6, 0xf6f1e4); B(g, 8, .4, 2.4, 0, 6.2, 7.4, 0xeae2d0); return g; } }),
-  P('flats', 'Homes', 'Block of flats', '🏢', 16, 12, { cls: 'BLD', kind: 'APT', mat: 'CON.GLS', maker: 'Westhaven Builders', materials: { concrete: 30, steel: 8, glass: 10 }, make: () => building({ w: 16, d: 12, floors: 6, wall: 0xc9c2b4, glass: 0x7fa3bd, style: 'brick', frame: 0xe8e4dc }) }),
-  P('shop', 'Buildings', 'Corner shop', '🏪', 10, 10, { cls: 'BLD', kind: 'SHP', mat: 'BRK.GLS', maker: 'Westhaven Builders', materials: { bricks: 9, glass: 3, timber: 2 }, make: () => building({ w: 10, d: 10, floors: 2, wall: 0xb5651d, style: 'brick', label: 'SHOP', labelBg: '#2a9d8f', awning: 0x2a9d8f }) }),
-  P('cafe', 'Buildings', 'Café', '☕', 10, 8, { cls: 'BLD', kind: 'SHP', mat: 'BRK.GLS', maker: 'Westhaven Builders', materials: { bricks: 8, glass: 3, timber: 2 }, make: () => { const g = building({ w: 10, d: 8, wall: 0xf1e3c6, label: 'CAFÉ', labelBg: '#7a3b2b', awning: 0xc0392b }); for (const x of [-3, 3]) { C(g, .5, .5, .05, x, .75, 6, 0xffffff); C(g, .05, .05, .75, x, .37, 6, 0x333333, 6); } return g; } }),
-  P('supermarket', 'Buildings', 'Supermarket', '🛒', 24, 18, { cls: 'BLD', kind: 'SUP', mat: 'STL.GLS', maker: 'Westhaven Builders', materials: { steel: 20, glass: 12, concrete: 15 }, make: () => building({ w: 24, d: 18, floors: 2, wall: 0xe8e8e2, glass: 0x9cc3d9, style: 'glass', frame: 0xd0d0d0, label: 'SUPERMARKET', labelBg: '#e63946' }) }),
-  P('office', 'Buildings', 'Office tower', '🏙️', 14, 14, { cls: 'BLD', kind: 'OFF', mat: 'STL.GLS', maker: 'Westhaven Builders', materials: { steel: 40, glass: 40, concrete: 25 }, make: () => building({ w: 14, d: 14, floors: 12, wall: 0x5a6d7d, glass: 0x8fb8d8, frame: 0x44525e, style: 'glass' }) }),
-  P('school', 'Buildings', 'School', '🏫', 24, 16, { cls: 'BLD', kind: 'SCH', mat: 'BRK.GLS', maker: 'Westhaven Builders', materials: { bricks: 30, glass: 10, timber: 6 }, make: () => building({ w: 24, d: 16, floors: 2, wall: 0xb5523b, style: 'brick', frame: 0xffffff, label: 'SCHOOL', labelBg: '#1d3557', roof: 0x3d3d44, rise: 3 }) }),
-  P('hospital', 'Buildings', 'Hospital', '🏥', 24, 20, { cls: 'BLD', kind: 'HSP', mat: 'CON.GLS', maker: 'Westhaven Builders', materials: { concrete: 40, glass: 16, steel: 12 }, make: () => building({ w: 24, d: 20, floors: 4, wall: 0xf4f4f0, glass: 0x9cc3d9, label: '✚ HOSPITAL', labelBg: '#ffffff', labelFg: '#d62828' }) }),
-  P('police', 'Buildings', 'Police station', '🚓', 16, 12, { cls: 'BLD', kind: 'POL', mat: 'BRK.GLS', maker: 'Westhaven Builders', materials: { bricks: 16, glass: 5, steel: 3 }, make: () => building({ w: 16, d: 12, floors: 2, wall: 0xd9d4c7, label: 'POLICE', labelBg: '#1d4ed8' }) }),
-  P('fire', 'Buildings', 'Fire station', '🚒', 16, 14, { cls: 'BLD', kind: 'FIR', mat: 'BRK.STL', maker: 'Westhaven Builders', materials: { bricks: 16, steel: 6, glass: 3 }, make: () => { const g = building({ w: 16, d: 14, floors: 2, wall: 0xc8b8a0, style: 'brick', label: 'FIRE STATION', labelBg: '#d62828' }); for (const x of [-4.5, 4.5]) B(g, 4, 3.6, .15, x, 1.8, 7.05, 0xc1121f); return g; } }),
+  P('cottage', 'Homes', 'Cottage', '🏡', 8, 7, { cls: 'BLD', kind: 'HSE', mat: 'BRK.WOD', maker: 'Westhaven Builders', materials: { bricks: 6, timber: 3, glass: 1, 'roof tiles': 2 }, make: () => { const g = building({ kind: 'house', w: 8, d: 7, wall: 0xefe3c8, roof: 0x8a3b2b, rise: 2.6, doorColour: 0x2f5d8a }); B(g, .7, 1.6, .7, 2.2, 4.4, -.6, 0x8a5a44); return g; } }),
+  P('house', 'Homes', 'Family house', '🏠', 10, 8, { cls: 'BLD', kind: 'HSE', mat: 'BRK.WOD', maker: 'Westhaven Builders', materials: { bricks: 10, timber: 4, glass: 2, 'roof tiles': 3 }, make: () => building({ kind: 'house', w: 10, d: 8, floors: 2, wall: 0xd9c7a8, roof: 0x5a4a44, rise: 2.4, style: 'brick' }) }),
+  P('terrace', 'Homes', 'Terraced row', '🏘️', 18, 8, { cls: 'BLD', kind: 'HSE', mat: 'BRK', maker: 'Westhaven Builders', materials: { bricks: 18, timber: 5, glass: 3, 'roof tiles': 5 }, make: () => { const g = building({ kind: 'house', doors: [-6, 6], w: 18, d: 8, floors: 2, wall: 0xa0503c, roof: 0x3d3d44, rise: 2.2, style: 'brick', frame: 0xffffff }); return g; } }),
+  P('bungalow', 'Homes', 'Bungalow', '🛖', 12, 9, { cls: 'BLD', kind: 'HSE', mat: 'BRK.WOD', maker: 'Westhaven Builders', materials: { bricks: 9, timber: 4, glass: 2, 'roof tiles': 3 }, make: () => building({ kind: 'house', w: 12, d: 9, wall: 0xf3efe6, roof: 0x6b4a3a, rise: 1.8, doorColour: 0x8a3b3b }) }),
+  P('mansion', 'Homes', 'Mansion', '🏰', 22, 14, { cls: 'BLD', kind: 'MAN', mat: 'STN.BRK', maker: 'Westhaven Builders', materials: { stone: 20, bricks: 20, timber: 8, glass: 6, 'roof tiles': 8 }, make: () => { const g = building({ kind: 'mansion', w: 22, d: 14, floors: 3, wall: 0xeae2d0, roof: 0x3a3f4a, rise: 3.5, style: 'house' }); for (const x of [-3, 3]) C(g, .35, .4, 6, x, 3, 7.6, 0xf6f1e4); B(g, 8, .4, 2.4, 0, 6.2, 7.4, 0xeae2d0); return g; } }),
+  P('flats', 'Homes', 'Block of flats', '🏢', 16, 12, { cls: 'BLD', kind: 'APT', mat: 'CON.GLS', maker: 'Westhaven Builders', materials: { concrete: 30, steel: 8, glass: 10 }, make: () => building({ kind: 'flats', w: 16, d: 12, floors: 6, wall: 0xc9c2b4, glass: 0x7fa3bd, style: 'brick', frame: 0xe8e4dc }) }),
+  P('shop', 'Buildings', 'Corner shop', '🏪', 10, 10, { cls: 'BLD', kind: 'SHP', mat: 'BRK.GLS', maker: 'Westhaven Builders', materials: { bricks: 9, glass: 3, timber: 2 }, make: () => building({ kind: 'shop', w: 10, d: 10, floors: 2, wall: 0xb5651d, style: 'brick', label: 'SHOP', labelBg: '#2a9d8f', awning: 0x2a9d8f }) }),
+  P('cafe', 'Buildings', 'Café', '☕', 10, 8, { cls: 'BLD', kind: 'SHP', mat: 'BRK.GLS', maker: 'Westhaven Builders', materials: { bricks: 8, glass: 3, timber: 2 }, make: () => { const g = building({ kind: 'cafe', w: 10, d: 8, wall: 0xf1e3c6, label: 'CAFÉ', labelBg: '#7a3b2b', awning: 0xc0392b }); for (const x of [-3, 3]) { C(g, .5, .5, .05, x, .75, 6, 0xffffff); C(g, .05, .05, .75, x, .37, 6, 0x333333, 6); } return g; } }),
+  P('supermarket', 'Buildings', 'Supermarket', '🛒', 24, 18, { cls: 'BLD', kind: 'SUP', mat: 'STL.GLS', maker: 'Westhaven Builders', materials: { steel: 20, glass: 12, concrete: 15 }, make: () => building({ kind: 'super', w: 24, d: 18, floors: 2, wall: 0xe8e8e2, glass: 0x9cc3d9, style: 'glass', frame: 0xd0d0d0, label: 'SUPERMARKET', labelBg: '#e63946' }) }),
+  P('office', 'Buildings', 'Office tower', '🏙️', 14, 14, { cls: 'BLD', kind: 'OFF', mat: 'STL.GLS', maker: 'Westhaven Builders', materials: { steel: 40, glass: 40, concrete: 25 }, make: () => building({ kind: 'office', w: 14, d: 14, floors: 12, wall: 0x5a6d7d, glass: 0x8fb8d8, frame: 0x44525e, style: 'glass' }) }),
+  P('school', 'Buildings', 'School', '🏫', 24, 16, { cls: 'BLD', kind: 'SCH', mat: 'BRK.GLS', maker: 'Westhaven Builders', materials: { bricks: 30, glass: 10, timber: 6 }, make: () => building({ kind: 'school', w: 24, d: 16, floors: 2, wall: 0xb5523b, style: 'brick', frame: 0xffffff, label: 'SCHOOL', labelBg: '#1d3557', roof: 0x3d3d44, rise: 3 }) }),
+  P('hospital', 'Buildings', 'Hospital', '🏥', 24, 20, { cls: 'BLD', kind: 'HSP', mat: 'CON.GLS', maker: 'Westhaven Builders', materials: { concrete: 40, glass: 16, steel: 12 }, make: () => building({ kind: 'hospital', w: 24, d: 20, floors: 4, wall: 0xf4f4f0, glass: 0x9cc3d9, label: '✚ HOSPITAL', labelBg: '#ffffff', labelFg: '#d62828' }) }),
+  P('police', 'Buildings', 'Police station', '🚓', 16, 12, { cls: 'BLD', kind: 'POL', mat: 'BRK.GLS', maker: 'Westhaven Builders', materials: { bricks: 16, glass: 5, steel: 3 }, make: () => building({ kind: 'police', w: 16, d: 12, floors: 2, wall: 0xd9d4c7, label: 'POLICE', labelBg: '#1d4ed8' }) }),
+  P('fire', 'Buildings', 'Fire station', '🚒', 16, 14, { cls: 'BLD', kind: 'FIR', mat: 'BRK.STL', maker: 'Westhaven Builders', materials: { bricks: 16, steel: 6, glass: 3 }, make: () => { const g = building({ kind: 'fire', w: 16, d: 14, floors: 2, wall: 0xc8b8a0, style: 'brick', label: 'FIRE STATION', labelBg: '#d62828' }); for (const x of [-4.5, 4.5]) B(g, 4, 3.6, .15, x, 1.8, 7.05, 0xc1121f); return g; } }),
   P('road', 'Roads', 'Road', '🛣️', 10, 10, { layer: 'ground', snap: 10, road: true, cls: 'LND', kind: 'ROD', mat: 'ASP', maker: 'Westhaven Highways', materials: { asphalt: 6, 'paving slabs': 4 }, make: road.straight }),
   P('cross', 'Roads', 'Crossroads', '➕', 10, 10, { layer: 'ground', snap: 10, road: true, cls: 'LND', kind: 'ROD', mat: 'ASP', maker: 'Westhaven Highways', materials: { asphalt: 8, 'paving slabs': 2 }, make: road.cross }),
   P('tee', 'Roads', 'T-junction', '⊤', 10, 10, { layer: 'ground', snap: 10, road: true, cls: 'LND', kind: 'ROD', mat: 'ASP', maker: 'Westhaven Highways', materials: { asphalt: 7, 'paving slabs': 3 }, make: road.tee }),
@@ -149,6 +146,18 @@ const CATALOGUE = [
   P('bin', 'Park', 'Litter bin', '🗑️', 1, 1, { cls: 'PRD', kind: 'BIN', mat: 'STL', maker: 'Ironforge Steel', materials: { steel: 1 }, make: () => { const g = new THREE.Group(); C(g, .3, .26, .9, 0, .45, 0, 0x2f4f3a, 12); return g; } }),
   P('busstop', 'Park', 'Bus shelter', '🚏', 4, 2, { cls: 'PRD', kind: 'SGN', mat: 'STL.GLS', maker: 'Ironforge Steel, Clearview Glassworks', materials: { steel: 2, glass: 2 }, make: () => { const g = new THREE.Group(); B(g, 3.6, .1, 1.5, 0, 2.5, 0, 0x2b2f33); B(g, 3.6, 2.3, .05, 0, 1.25, -.7, mat(0xbfe3f2, { opacity: .35 })); for (const x of [-1.75, 1.75]) B(g, .08, 2.5, .08, x, 1.25, .65, 0x2b2f33); B(g, 2.6, .08, .4, 0, .5, -.45, 0x8a5a2b); return g; } }),
   P('railing', 'Park', 'Iron railing', '🚧', 4, 1, { cls: 'LND', kind: 'FEN', mat: 'STL', maker: 'Ironforge Steel', materials: { steel: 1 }, make: () => { const g = new THREE.Group(); for (let x = -1.9; x <= 1.9; x += .2) B(g, .03, 1.4, .03, x, .7, 0, 0x1e1f22, false); for (const y of [.15, 1.3]) B(g, 4, .05, .05, 0, y, 0, 0x1e1f22, false); return g; } }),
+  // ── for fights: cover, and a warehouse to go into
+  P('crates', 'Combat', 'Stacked crates', '📦', 2, 2, { cls: 'PRD', kind: 'CRT', mat: 'WOD', maker: 'Northwood Sawmills', materials: { timber: 3 }, h: 2.3, make: () => crates() }),
+  P('barrier', 'Combat', 'Concrete barrier', '🧱', 3, 1, { cls: 'PRD', kind: 'BAR', mat: 'CON', maker: 'Deepstone Quarries', materials: { concrete: 2 }, h: .9, standOn: true, make: () => barrier() }),
+  P('sandbags', 'Combat', 'Sandbags', '🟫', 3, 1, { cls: 'PRD', kind: 'SND', mat: 'FAB', maker: 'Loomhouse Textiles (sacks), Deepstone Quarries (sand)', materials: { fabric: 1, sand: 3 }, h: .9, standOn: true, make: () => sandbags() }),
+  P('container', 'Combat', 'Shipping container', '🚢', 6, 3, { cls: 'PRD', kind: 'CTN', mat: 'STL', maker: 'Ironforge Steel', materials: { steel: 6 }, h: 2.6, make: () => container([0x1d6fa3, 0xb5522b, 0x2f7a3a, 0x8a8f94][Math.floor(Math.random() * 4)]) }),
+  P('warehouse', 'Combat', 'Warehouse', '🏭', 20, 14, { cls: 'BLD', kind: 'WRH', mat: 'STL.CON', maker: 'Westhaven Builders', materials: { steel: 18, concrete: 12 }, make: () => building({ kind: 'warehouse', w: 20, d: 14, floors: 2, wall: 0x7d8790, glass: 0x5d7488, frame: 0x5a636b, style: 'brick', doors: [-5, 5], inside: 0xa8a8a2, floorColour: 0x7a7a74, label: 'WAREHOUSE', labelBg: '#3a4048' }) }),
+  // ── cars: get in and drive them when you play
+  ...Object.entries(CARS).map(([k, c]) => P('car-' + k, 'Vehicles', c.name, c.icon, 2, Math.ceil(c.len), { cls: 'VEH', kind: c.police ? 'POL' : c.taxi ? 'TXI' : k === 'van' ? 'VAN' : 'CAR', mat: 'STL.GLS', maker: 'Velo Motors', materials: { steel: 2, glass: 1, rubber: 1 }, vehicle: true, car: k, free: true, h: c.h, make: () => carMesh(k) })),
+  // ── people: each has a job, which decides where they go and what they do
+  ...Object.entries(JOBS).map(([k, j]) => P('person-' + k, 'People', j.name, j.icon, 1, 1, { cls: 'PER', kind: { resident: 'RES', shopkeeper: 'SHK', waiter: 'WTR', doctor: 'DOC', teacher: 'TCH', office: 'OFC', builder: 'BLR', jogger: 'JOG', firefighter: 'FFR', police: 'POL', soldier: 'SOL', gangster: 'GNG', raider: 'RAI', blasterman: 'BLT' }[k] || 'RES', mat: 'HUM', maker: 'born in Westhaven', materials: {}, person: true, job: k, free: true, make: () => personFigure(k) })),
+  // ── weapons: on a stand, to pick up when you play
+  ...Object.entries(WEAPONS).map(([k, w]) => P('wpn-' + k, 'Weapons', w.name, w.icon, 1, 1, { cls: 'PRD', kind: w.kind, mat: w.mat, maker: w.maker, materials: { steel: 1 }, pickup: true, weapon: k, free: true, make: () => weaponPickup(k) })),
 ];
 const BY_ID = Object.fromEntries(CATALOGUE.map(p => [p.id, p]));
 function flowerBed(key) {
@@ -172,7 +181,7 @@ function blocked(def, x, z, r, skip) {
   for (const p of placed) { if (p === skip) continue; const Q = rectOf(p.def, p.item.x, p.item.z, p.item.r);
     if (!overlap(R, Q)) continue;
     if (p.def.layer === def.layer) return `There's already a ${p.def.name.toLowerCase()} there`;
-    const g = def.layer === 'ground' ? def : p.def; if (g.road || g.pond) return g.pond ? 'That would be in the pond' : 'That would be in the road'; }
+    const g = def.layer === 'ground' ? def : p.def, o = def.layer === 'ground' ? p.def : def; if (g.pond) return 'That would be in the pond'; if (g.road && !o.free) return 'That would be in the road'; }
   if (def.pond && !skip && pondSlotsFree() === 0) return 'A world can have up to 8 ponds';
   return null;
 }
@@ -255,25 +264,30 @@ function select(p) {
   $('selBot').textContent = p.def.botanical ? p.def.botanical : '';
   $('selId').textContent = idOf(p.def, p.item);
   $('selMaker').textContent = `Built by you · materials from ${p.def.maker}`;
+  $('jobRow').hidden = !p.def.person; if (p.def.person) $('jobSel').value = p.def.job;
+  if (p.def.person) $('selMaker').textContent = `${JOBS[p.def.job]?.name}: ${JOBS[p.def.job]?.side === 'hostile' ? 'hostile: fights you and the police' : JOBS[p.def.job]?.side === 'law' ? 'fights the hostile ones' : 'goes to work and runs from trouble'}`;
 }
 
-// ───────────────────────── walking around what you built ─────────────────────────
+// ───────────────────────── playing in what you built (create-play.js) ─────────────────────────
 let walking = false; const me = { x: 0, z: 0, yaw: 0, pitch: 0 }; const keys = {};
+const play = createPlay({ scene, camera, placed, keys, rectOf, hint: t => hint(t), get start() { return playStart; },
+  ui: { hud: $('playHud'), health: $('hpFill'), weapon: $('weaponLine'), prompt: $('usePrompt'), crosshair: $('crosshair'), flash: $('hurtFlash') } });
+let playStart = { x: 0, z: 12, yaw: 0 };
 function startWalk() {
-  cancelTool(); select(null); walking = true; me.x = view.tx; me.z = view.tz + 12; me.yaw = 0; me.pitch = 0; grid.visible = grid10.visible = false;
-  document.body.classList.add('walking'); hint('Walking · WASD or the arrows to move, drag to look around · Esc to go back to building');
+  cancelTool(); select(null); walking = true; grid.visible = grid10.visible = false;
+  if (!world.start) playStart = { x: view.tx, z: view.tz + 12, yaw: 0 }; else playStart = { ...world.start, yaw: 0 };
+  document.body.classList.add('walking'); play.start();
 }
-function stopWalk() { walking = false; grid.visible = grid10.visible = true; document.body.classList.remove('walking'); view.tx = me.x; view.tz = me.z; hint(''); }
-function solidAt(x, z) { for (const p of placed) { if (p.def.layer !== 'object') { if (p.def.pond) { const R = rectOf(p.def, p.item.x, p.item.z, p.item.r); const rx = (R.x1 - R.x0) / 2 * .9, rz = (R.z1 - R.z0) / 2 * .9; if (((x - p.item.x) / rx) ** 2 + ((z - p.item.z) / rz) ** 2 < 1) return true; } continue; }
-  if (p.def.id === 'lawn' || p.def.id.startsWith('bed-')) continue; const R = rectOf(p.def, p.item.x, p.item.z, p.item.r); const pad = p.def.tree ? -.6 : .25; if (x > R.x0 - pad && x < R.x1 + pad && z > R.z0 - pad && z < R.z1 + pad) return true; } return false; }
+function stopWalk() {
+  const m = play.me; walking = false; play.stop(); if (document.pointerLockElement) document.exitPointerLock();
+  grid.visible = grid10.visible = true; document.body.classList.remove('walking');
+  if (m) { view.tx = m.x; view.tz = m.z; }
+  rebuildAll();   // playing changes nothing: everything goes back to where you put it
+  hint('');
+}
 function walkStep(dt) {
-  const f = (keys.KeyW || keys.ArrowUp || keys.up ? 1 : 0) - (keys.KeyS || keys.ArrowDown || keys.down ? 1 : 0), s = (keys.KeyD || keys.right ? 1 : 0) - (keys.KeyA || keys.left ? 1 : 0);
-  if (keys.ArrowLeft) me.yaw += dt * 1.8; if (keys.ArrowRight) me.yaw -= dt * 1.8;
-  const sp = (keys.ShiftLeft ? 9 : 4.5) * dt, dx = (-Math.sin(me.yaw) * f + Math.cos(me.yaw) * s) * sp, dz = (-Math.cos(me.yaw) * f - Math.sin(me.yaw) * s) * sp;
-  if (!solidAt(me.x + dx, me.z)) me.x += dx; if (!solidAt(me.x, me.z + dz)) me.z += dz;
-  let y = 1.65; for (const p of placed) if (p.def.layer === 'ground' && !p.def.road && !p.def.pond) { const R = rectOf(p.def, p.item.x, p.item.z, p.item.r); if (me.x > R.x0 && me.x < R.x1 && me.z > R.z0 && me.z < R.z1) y = 1.65 + .12; }
-  camera.position.set(me.x, y, me.z); camera.rotation.set(me.pitch, me.yaw, 0, 'YXZ');
-  sun.position.set(me.x + 60, 120, me.z + 40); sun.target.position.set(me.x, 0, me.z);
+  play.update(dt);
+  const p = play.me; if (p) { sun.position.set(p.x + 60, 120, p.z + 40); sun.target.position.set(p.x, 0, p.z); }
 }
 
 // ───────────────────────── saving ─────────────────────────
@@ -283,12 +297,12 @@ let saveTimer = 0, account = null;
 function autosave() { world.updated = Date.now(); try { const all = localWorlds(); all[world.id] = world; localStorage.setItem(LOCAL, JSON.stringify(all)); localStorage.setItem('create:last', world.id); } catch { } clearTimeout(saveTimer); saveTimer = setTimeout(cloudSave, 2500); $('saved').textContent = 'Saved on this device'; }
 async function cloudSave() {
   if (!account || !supabase) return;
-  const { error } = await supabase.from('creations').upsert({ id: world.id, owner: account.id, name: world.name, data: { items: world.items, next: world.next }, updated_at: new Date().toISOString() });
+  const { error } = await supabase.from('creations').upsert({ id: world.id, owner: account.id, name: world.name, data: { items: world.items, next: world.next, start: world.start }, updated_at: new Date().toISOString() });
   $('saved').textContent = error ? (/relation|schema|does not exist/i.test(error.message) ? 'Saved on this device (account saving needs world-mode.sql)' : 'Saved on this device (' + error.message + ')') : 'Saved to your account';
 }
 async function listWorlds() {
   const out = Object.values(localWorlds());
-  if (account && supabase) { const { data } = await supabase.from('creations').select('id,name,data,updated_at').eq('owner', account.id).order('updated_at', { ascending: false }); for (const r of data || []) if (!out.some(w => w.id === r.id)) out.push({ id: r.id, name: r.name, items: r.data?.items || [], next: r.data?.next || 1, updated: Date.parse(r.updated_at) }); }
+  if (account && supabase) { const { data } = await supabase.from('creations').select('id,name,data,updated_at').eq('owner', account.id).order('updated_at', { ascending: false }); for (const r of data || []) if (!out.some(w => w.id === r.id)) out.push({ id: r.id, name: r.name, items: r.data?.items || [], next: r.data?.next || 1, start: r.data?.start, updated: Date.parse(r.updated_at) }); }
   return out.sort((a, b) => b.updated - a.updated);
 }
 function openWorld(w) { world = { ...w, items: w.items.map(i => ({ ...i })) }; undo.length = redo.length = 0; $('worldName').value = world.name; rebuildAll(); select(null); autosave(); }
@@ -318,21 +332,29 @@ const el = renderer.domElement; el.style.touchAction = 'none';
 const pointers = new Map(); let drag = null, pinch = null;
 el.addEventListener('contextmenu', e => e.preventDefault());
 el.addEventListener('pointerdown', e => {
+  // playing: on a computer, the first click captures the mouse (to look round), then clicks shoot; on a touch
+  // screen you drag to look and use the buttons
+  if (walking && e.pointerType === 'mouse') {
+    if (document.pointerLockElement !== el) { el.requestPointerLock?.(); return; }
+    if (e.button === 0) play.fireDown(); return;
+  }
   el.setPointerCapture(e.pointerId); pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), ang: Math.atan2(b.y - a.y, b.x - a.x), dist: view.dist, yaw: view.yaw }; drag = null; return; }
   drag = { x: e.clientX, y: e.clientY, button: e.button, moved: 0, tx: view.tx, tz: view.tz, yaw: view.yaw, pitch: view.pitch, my: me.yaw, mp: me.pitch, touch: e.pointerType === 'touch' };
 });
 el.addEventListener('pointermove', e => {
+  if (walking && document.pointerLockElement === el) { play.look(e.movementX, e.movementY); return; }
   if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pinch && pointers.size === 2) { const [a, b] = [...pointers.values()]; view.dist = THREE.MathUtils.clamp(pinch.dist * pinch.d / Math.max(10, Math.hypot(a.x - b.x, a.y - b.y)), 12, 400); view.yaw = pinch.yaw - (Math.atan2(b.y - a.y, b.x - a.x) - pinch.ang); return; }
   if (!drag) { if (!walking) hover(e.clientX, e.clientY); return; }
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved = Math.max(drag.moved, Math.hypot(dx, dy));
-  if (walking) { me.yaw = drag.my - dx * .005; me.pitch = THREE.MathUtils.clamp(drag.mp - dy * .005, -1.2, 1.2); return; }
+  if (walking) { play.look(e.clientX - (drag.lx ?? drag.x), e.clientY - (drag.ly ?? drag.y)); drag.lx = e.clientX; drag.ly = e.clientY; return; }
   if (drag.button === 2 || e.shiftKey) { view.yaw = drag.yaw - dx * .006; view.pitch = THREE.MathUtils.clamp(drag.pitch + dy * .005, .25, 1.45); }
   else if (drag.moved > 6 && !(drag.touch && (tool || moving))) { const k = view.dist / innerHeight * 1.6, c = Math.cos(view.yaw), s = Math.sin(view.yaw); view.tx = drag.tx - (dx * c + dy * s) * k; view.tz = drag.tz - (-dx * s + dy * c) * k; }
   if (drag.touch && (tool || moving)) hover(e.clientX, e.clientY);
 });
 const up = e => {
+  if (walking) play.fireUp();
   pointers.delete(e.pointerId);
   if (pinch) { if (pointers.size < 2) pinch = null; drag = null; return; }
   if (drag && drag.moved < 7 && drag.button === 0 && !walking) clickAt(e.clientX, e.clientY);
@@ -343,6 +365,8 @@ el.addEventListener('wheel', e => { e.preventDefault(); view.dist = THREE.MathUt
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return;
   keys[e.code] = true;
+  if (walking && e.code !== 'Escape' && play.key(e.code)) { e.preventDefault(); return; }
+  if (walking && e.code === 'Space') e.preventDefault();
   if (e.code === 'Escape') { if (walking) stopWalk(); else if (tool || moving) { if (moving && selected) { selected.obj.position.set(selected.item.x, 0, selected.item.z); } cancelTool(); } else select(null); }
   if (e.code === 'KeyR' && !walking) turn();
   if ((e.code === 'Delete' || e.code === 'Backspace') && selected) removeSelected();
@@ -357,6 +381,27 @@ $('move').onclick = () => { if (!selected) return; moving = true; hint(`Moving: 
 $('undo').onclick = () => { if (!undo.length) return; redo.push(JSON.stringify(world.items)); restore(undo.pop()); };
 $('redo').onclick = () => { if (!redo.length) return; undo.push(JSON.stringify(world.items)); restore(redo.pop()); };
 $('walk').onclick = () => (walking ? stopWalk() : startWalk());
+// touch screens get buttons for shooting, using, switching weapon and jumping
+if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
+$('pFire').addEventListener('pointerdown', e => { e.preventDefault(); play.fireDown(); }); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('pFire').addEventListener(ev, () => play.fireUp());
+$('pUse').onclick = () => play.use(); $('pSwap').onclick = () => play.cycle(1);
+$('pJump').addEventListener('pointerdown', e => { e.preventDefault(); keys.jump = true; }); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('pJump').addEventListener(ev, () => { keys.jump = false; });
+// a person's job: change it from the selection panel
+for (const [k, j] of Object.entries(JOBS)) { const o = document.createElement('option'); o.value = k; o.textContent = `${j.icon} ${j.name}`; $('jobSel').append(o); }
+$('jobSel').onchange = e => { if (!selected?.def.person) return; remember(); const it = selected.item; it.p = 'person-' + e.target.value; unbuild(selected); const q = build(it); select(q); autosave(); refreshInfo(); };
+// auto create
+const autoPick = { theme: 'fight', size: 'medium' };
+function autoButtons(box, list, key) { box.replaceChildren(); for (const [k, v] of Object.entries(list)) { const b = document.createElement('button'); b.type = 'button'; b.textContent = (v.icon ? v.icon + ' ' : '') + v.name; b.classList.toggle('on', autoPick[key] === k); b.onclick = () => { autoPick[key] = k; autoButtons(box, list, key); }; box.append(b); } }
+$('autoBtn').onclick = () => { if (walking) stopWalk(); autoButtons($('autoThemes'), THEMES, 'theme'); autoButtons($('autoSizes'), SIZES, 'size'); $('auto').hidden = false; };
+$('autoClose').onclick = () => { $('auto').hidden = true; };
+$('autoGo').onclick = () => { $('auto').hidden = true; runAuto({ ...autoPick, people: $('autoPeople').checked, cars: $('autoCars').checked, weapons: $('autoWeapons').checked }); };
+function runAuto(opts) {
+  autosave(); world = newWorld('My world'); rebuildAll(); undo.length = redo.length = 0;
+  const { start, name } = autoCreate(opts, { BY_ID, blocked: (def, x, z, r) => blocked(def, x, z, r), add: it => { const item = { ...it, seed: world.next++ }; world.items.push(item); build(item); } });
+  world.name = name; world.start = start; $('worldName').value = name;
+  view.tx = start.x; view.tz = start.z - 12; view.dist = 110; refreshInfo(); autosave();
+  hint(`${name}: ${world.items.length} things placed. Change anything you like, or press ▶ Play.`);
+}
 $('back').onclick = () => { autosave(); location.href = './index.html'; };
 $('worldName').onchange = e => { world.name = e.target.value.trim().slice(0, 60) || 'My world'; autosave(); };
 $('newWorld').onclick = () => { if (world.items.length && !confirmTwice('newWorld', 'Press New again to start an empty world (this one stays saved).')) return; openWorld(newWorld('My world')); };
@@ -386,4 +431,4 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 // for checks
-window.__create = { CATALOGUE, get world() { return world; }, placed, startPlacing, clickAt, hover, select, turn, removeSelected, startWalk, stopWalk, view, camera, renderer, scene, blocked, BY_ID, me, keys, idOf };
+window.__create = { play, runAuto, CATALOGUE, get world() { return world; }, placed, startPlacing, clickAt, hover, select, turn, removeSelected, startWalk, stopWalk, view, camera, renderer, scene, blocked, BY_ID, me, keys, idOf };
