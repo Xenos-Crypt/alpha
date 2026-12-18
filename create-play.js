@@ -16,11 +16,27 @@
 import * as THREE from 'three';
 import { toLocal, toWorld, STOREY } from './create-building.js';
 import { CARS, WEAPONS, JOBS, weaponMesh, carMesh } from './create-things.js';
+import { personKind, setPerson, ROLES } from './create-people.js';
+import { mindPrompt, readThought } from './create-ai.js';
 import { loadPeopleKit, buildBody, play as playClip } from './people.js';
 import { makeLook, atAge } from './looks.js';
 import { createScripts } from './create-code.js';
 
 const PR = .3, EYE = 1.62, GRAV = 22;
+
+// someone's real body, in place of the blocky stand-in: the same person every time (their looks come from their number)
+export function dressPerson(kit, p) {
+  if (p.obj.userData.body) return p.obj.userData.body;
+  const { J, gun } = personKind(p.item, p.def.job), seed = [...String(p.item.seed)].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 233280;
+  const r = (() => { let s = (seed * 9301 + 49297) % 233280; return () => ((s = (s * 9301 + 49297) % 233280) / 233280); })(); r(); r();
+  const colour = (h, d) => (/^#[0-9a-f]{6}$/i.test(h) ? parseInt(h.slice(1), 16) : d);
+  const look = atAge(makeLook(r), 22 + Math.floor(r() * 30)), b = buildBody(kit, look, { outfit: colour(p.item.shirt, J.outfit[0]), pants: colour(p.item.trousers, J.outfit[1]) });
+  for (const c of p.obj.children) c.visible = false;   // the stand-in's parts
+  b.holder.traverse(o => { o.userData.item = p.item; }); p.obj.add(b.holder); p.obj.userData.body = b;
+  if (gun) { const g = weaponMesh(gun), hand = b.bones.hand_r || b.bones.Hand_R || b.bones.RightHand; if (hand) { p.obj.updateMatrixWorld(true); const s = new THREE.Vector3(); hand.getWorldScale(s); g.scale.setScalar(1.1).divide(s).multiplyScalar(1.1); g.rotation.set(0, -Math.PI / 2, -Math.PI / 2); hand.add(g); } }
+  playClip(kit, b, 'Idle_Loop', 0); b.mixer.update(r() * 3);
+  return b;
+}
 
 export function createPlay(ctx) {
   const { scene, camera, placed, keys } = ctx;
@@ -119,13 +135,92 @@ export function createPlay(ctx) {
     return [toWorld(p.item, door.x, door.z + 1.6), toWorld(p.item, door.x, door.z - 1.2), toWorld(p.item, s.x, s.z)];
   }
   function routeOut(p) { const parts = p.obj.userData.parts, door = parts.doors[0] || { x: 0, z: parts.d / 2 }; return [toWorld(p.item, door.x, door.z - 1.2), toWorld(p.item, door.x, door.z + 2)]; }
-  function spawnNpc(p) {
-    const job = JOBS[p.def.job] ? p.def.job : 'resident', J = JOBS[job];
-    const n = { p, job, J, x: p.item.x, z: p.item.z, feet: 0, yaw: -p.item.r * Math.PI / 2, hp: 100, dead: 0, path: [], plan: 'start', wait: rand() * 2, anim: '', cool: 1 + rand(), target: null, scared: 0, home: { x: p.item.x, z: p.item.z }, gun: J.gun || null, inside: null };
+  // what code can have someone do (me.act)
+  const ACTS = { idle: 'Idle_Loop', talk: 'Idle_Talking_Loop', phone: 'Idle_TalkingPhone_Loop', arms: 'Idle_FoldArms_Loop', sit: 'Sitting_Idle_Loop', 'sit-talk': 'Sitting_Talking_Loop', push: 'Push_Loop', carry: 'Walk_Carry_Loop' };
+  function spawnNpc(p, coded = false) {
+    const job = JOBS[p.def.job] ? p.def.job : 'resident', { J, R, gun } = personKind(p.item, job);
+    const n = { p, job, J, R, x: p.item.x, z: p.item.z, feet: 0, yaw: -p.item.r * Math.PI / 2, hp: 100, dead: 0, path: [], plan: 'start', wait: rand() * 2, anim: '', cool: 1 + rand(), target: null, scared: 0, home: { x: p.item.x, z: p.item.z }, gun, inside: null };
     n.feet = floorAt(n.x, n.z, 50);
     // a hitbox for bullets (people's bodies are skinned, so they're too slow to hit-test exactly)
     n.hit = new THREE.Mesh(new THREE.BoxGeometry(.6, 1.8, .45), new THREE.MeshBasicMaterial({ visible: false })); n.hit.userData.npc = n; scene.add(n.hit);
-    npcs.push(n);
+    n.sid = p.item.seed; n.label = p.item.name || p.def.name.toLowerCase(); if (coded || p.item.code) n.script = { mode: 'idle', act: 'Idle_Loop' };   // (someone with code does what the code says, not their job's round)
+    npcs.push(n); return n;
+  }
+  // the words over someone's head
+  function bubble(n, text) {
+    if (n.bub) { n.p.obj.remove(n.bub); n.bub.material.map.dispose(); n.bub.material.dispose(); n.bub = null; }
+    if (!text) return;
+    const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 512; g.font = '600 30px system-ui, sans-serif';
+    const lines = ['']; for (const w of String(text).split(/\s+/)) { const t = lines.at(-1) ? lines.at(-1) + ' ' + w : w; if (g.measureText(t).width > 470 && lines.at(-1)) lines.push(w); else lines[lines.length - 1] = t; } lines.length = Math.min(lines.length, 5);
+    c.height = lines.length * 38 + 24; g.font = '600 30px system-ui, sans-serif'; const w = Math.min(512, Math.max(...lines.map(l => g.measureText(l).width)) + 40);
+    g.fillStyle = '#fffffff0'; g.beginPath(); g.roundRect((512 - w) / 2, 0, w, c.height, 16); g.fill(); g.fillStyle = '#14202e'; g.textAlign = 'center'; g.textBaseline = 'middle'; lines.forEach((l, i) => g.fillText(l, 256, 12 + 38 * i + 19));
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false })); s.material.map.colorSpace = THREE.SRGBColorSpace;
+    n.bubH = 2.2 * c.height / 512; s.scale.set(2.2, n.bubH, 1); s.position.y = 1.92 + n.bubH / 2; n.p.obj.add(s); n.bub = s; n.bubT = 2.5 + text.length * .05;
+  }
+  // ───────────────────────── people who think (your own AI key, create-ai.js) ─────────────────────────
+  // One at a time, never more than one every few seconds, and a set number each time you press Play: it's your money.
+  const THOUGHTS = 60; let thoughts = 0, thinking = false, mindClock = 0, mindOver = false;
+  const canThink = n => !!(n.p.item.think && ctx.mind?.ready());
+  const whoIs = x => (x === 'you' ? 'the player' : x.label);
+  function remember(n, what) { (n.memory ||= []).push(what); if (n.memory.length > 8) n.memory.shift(); }
+  function situation(n) {
+    const near = [{ name: 'the player', x: me.x, z: me.z, hp: me.hp, side: 'law', dead: me.dead }, ...npcs.filter(o => o !== n).map(o => ({ name: o.label, x: o.x, z: o.z, hp: o.hp, side: o.J.side, dead: o.dead }))]
+      .map(o => ({ ...o, d: Math.hypot(o.x - n.x, o.z - n.z) })).filter(o => o.d < 70).sort((a, b) => a.d - b.d).slice(0, 8);
+    return { name: n.label, job: n.J.name, side: n.J.side, role: n.p.item.role || null, character: n.p.item.character || '', hp: Math.round(n.hp), x: Math.round(n.x), z: Math.round(n.z), near, fighting: n.target ? whoIs(n.target) : null, memory: n.memory || [], coded: !!n.p.item.code };
+  }
+  async function think(n, said = null) {
+    if (thinking && said == null) return null;
+    if (thoughts >= THOUGHTS) { if (!mindOver) { mindOver = true; ctx.hint(`Your people have had ${THOUGHTS} AI thoughts this time. They carry on without it; press Play again for more.`); } return null; }
+    thoughts++; thinking = true; n.mindAt = t;
+    if (said != null) remember(n, `The player said to you: "${said}"`);
+    try {
+      const play = round, T = readThought(await ctx.mind.ask(mindPrompt(situation(n), said), said != null ? 'They spoke to you. Answer them.' : 'What do you do now?'));
+      if (!on || n.dead || play !== round) return null;
+      if (T.say) { bubble(n, T.say); remember(n, `You said: "${T.say}"`); }
+      if (!n.p.item.code) {   // (someone with code: the code decides what they do; the AI only speaks for them)
+        if (T.role) n.R = n.J.side === 'civ' ? null : ROLES[T.role];
+        const run = { run: true };
+        if (T.do === 'goTo') npcCmd({ id: n.handle || n.sid, cmd: 'go', x: T.x, z: T.z, run: T.run });
+        else if (T.do === 'follow') npcCmd({ id: n.handle || n.sid, cmd: 'follow', who: T.who, ...run });
+        else if (T.do === 'stay') npcCmd({ id: n.handle || n.sid, cmd: 'stop' });
+        else if (T.do === 'work') npcCmd({ id: n.handle || n.sid, cmd: 'work' });
+        else if (T.do === 'retreat') { const f = n.target ? (n.target === 'you' ? me : n.target) : me, d = Math.hypot(n.x - f.x, n.z - f.z) || 1; npcCmd({ id: n.handle || n.sid, cmd: 'go', x: n.x + (n.x - f.x) / d * 18, z: n.z + (n.z - f.z) / d * 18, run: true }); n.ordered = true; }
+        if (T.do && T.do !== 'stay') remember(n, 'You decided to: ' + T.do);
+      }
+      return T.say || null;
+    } catch (e) { ctx.hint('🧠 ' + e.message); thoughts = Math.max(thoughts, /key|limit|credit/i.test(e.message) ? THOUGHTS : thoughts); return null; }
+    finally { thinking = false; }
+  }
+  let round = 0;
+  function minds(dt) {
+    if ((mindClock -= dt) > 0 || thinking) return; mindClock = 3;
+    // whoever near you has something new to think about, then whoever has waited longest
+    const c = npcs.filter(n => !n.dead && canThink(n) && Math.hypot(n.x - me.x, n.z - me.z) < 45 && t - (n.mindAt ?? -99) > (n.news ? 6 : 14)).sort((a, b) => (b.news ? 1 : 0) - (a.news ? 1 : 0) || (a.mindAt ?? -99) - (b.mindAt ?? -99))[0];
+    if (c) { c.news = false; think(c); }
+  }
+  const npcOf = id => npcs.find(n => n.sid === id || n.handle === id), named = who => (who === 'player' ? (me.dead ? null : { x: me.x, z: me.z }) : npcs.find(n => !n.dead && n.label === who) || null);
+  function npcCmd(c) {
+    const n = npcOf(c.id); if (!n || n.dead) return;
+    const S = n.script ||= { mode: 'idle', act: 'Idle_Loop' };
+    if (c.cmd === 'go') Object.assign(S, { mode: 'go', x: c.x, z: c.z, run: c.run });
+    else if (c.cmd === 'follow') Object.assign(S, { mode: 'follow', who: c.who, run: c.run });
+    else if (c.cmd === 'stop') Object.assign(S, { mode: 'idle', act: 'Idle_Loop' });
+    else if (c.cmd === 'act') Object.assign(S, { mode: 'idle', act: Object.hasOwn(ACTS, c.act) ? ACTS[c.act] : 'Idle_Loop' });
+    else if (c.cmd === 'face') { const to = named(c.who); if (to) n.yaw = Math.atan2(to.x - n.x, to.z - n.z); }
+    else if (c.cmd === 'say') bubble(n, c.text);
+    else if (c.cmd === 'put') { n.x = c.x; n.z = c.z; n.feet = floorAt(n.x, n.z, n.feet + .5); }
+    else if (c.cmd === 'work') { n.script = null; n.plan = 'start'; n.wait = 0; }
+  }
+  function followCode(n, dt) {
+    const S = n.script;
+    if (S.mode === 'go') {
+      const there = stepTo(n, S, S.run ? 4.6 : 1.5, dt); anim(n, S.run ? 'Jog_Fwd_Loop' : 'Walk_Loop');
+      if (there) { const got = Math.hypot(S.x - n.x, S.z - n.z) < .6; S.mode = 'idle'; S.act = 'Idle_Loop'; scripts.event(n.handle || n.sid, got ? 'arrive' : 'stuck'); }
+    } else if (S.mode === 'follow') {
+      const to = named(S.who), d = to ? Math.hypot(to.x - n.x, to.z - n.z) : 0;
+      if (to && d > 2) { const run = S.run && d > 4; stepTo(n, to, run ? 5.2 : 2, dt); anim(n, run ? 'Jog_Fwd_Loop' : 'Walk_Loop'); } else anim(n, 'Idle_Loop');
+    } else anim(n, S.act);
+    place(n);
   }
   const enemiesOf = side => side === 'law' ? ['hostile'] : side === 'hostile' ? ['law', 'you'] : [];
   // who can see whom: nothing solid in the way (walls, objects, cars)
@@ -141,7 +236,7 @@ export function createPlay(ctx) {
   function meHead() { return new THREE.Vector3(me.x, me.feet + EYE, me.z); }
   function findEnemy(n) {
     const kinds = enemiesOf(n.J.side); if (!kinds.length) return null;
-    let best = null, bd = 38;
+    let best = null, bd = n.R?.see || 38;
     if (kinds.includes('you') && !me.dead && !driving) { const d = Math.hypot(me.x - n.x, me.z - n.z); if (d < bd && clearLine(npcHead(n), meHead())) { best = 'you'; bd = d; } }
     if (kinds.includes('you') && driving && !me.dead) { const d = Math.hypot(driving.x - n.x, driving.z - n.z); if (d < bd) { best = 'you'; bd = d; } }
     for (const o of npcs) if (o !== n && !o.dead && kinds.includes(o.J.side)) { const d = Math.hypot(o.x - n.x, o.z - n.z); if (d < bd && clearLine(npcHead(n), npcHead(o))) { best = o; bd = d; } }
@@ -180,19 +275,28 @@ export function createPlay(ctx) {
   }
   function anim(n, name, speed = 1) { if (!n.body) return; if (n.anim !== name) { playClip(kit, n.body, name, .25, speed); n.anim = name; } }
   function updateNpc(n, dt) {
+    if (n.bub && (n.bubT -= dt) <= 0) bubble(n, null);
+    if (n.bub) { const k = THREE.MathUtils.clamp(Math.hypot(n.x - camera.position.x, n.z - camera.position.z) / 5, .3, 3); n.bub.scale.set(2.2 * k, n.bubH * k, 1); n.bub.position.y = 1.92 + n.bubH * k / 2; }   // (about the same size to read near or far)
     if (n.dead) { n.deadT += dt; if (n.body && n.deadT < 1) { n.body.holder.rotation.x = -Math.min(1, n.deadT * 2.2) * Math.PI / 2; } return; }
     n.cool -= dt; n.scared = Math.max(0, n.scared - dt);
     const J = n.J;
     // fighters: look for someone to fight
     if (J.side !== 'civ' && (n.look = (n.look || 0) - dt) <= 0) { n.look = .4; n.target = findEnemy(n); }
     if (n.target && (n.target === 'you' ? me.dead : n.target.dead)) n.target = null;
+    // a medic goes to whoever's hurt on their side first
+    if (n.R?.heals && !n.ordered && healSomeone(n, dt)) { place(n); return; }
+    if (n.ordered) { followCode(n, dt); if (n.script?.mode === 'idle') n.ordered = false; return; }   // (told to get away: does that before fighting)
     if (n.target) {
       const tp = n.target === 'you' ? (driving ? { x: driving.x, z: driving.z } : me) : n.target, d = Math.hypot(tp.x - n.x, tp.z - n.z);
       n.yaw = Math.atan2(tp.x - n.x, tp.z - n.z);
-      if (d > 22) { stepTo(n, tp, 3.2, dt); anim(n, 'Jog_Fwd_Loop'); }
-      else { anim(n, aimClip()); if (n.cool <= 0) { npcFire(n, tp, d); n.cool = (WEAPONS[n.gun]?.rate || .5) * (J.side === 'hostile' ? 2.6 : 2.2) + rand() * .5; } }
+      const R = n.R || ROLES.fighter, atPost = !R.leash || Math.hypot(tp.x - n.home.x, tp.z - n.home.z) < R.leash + R.near;
+      const away = R.far && d < R.far ? { x: n.x - (tp.x - n.x) / d * 6, z: n.z - (tp.z - n.z) / d * 6 } : null;   // (a sniper who's been got close to backs off)
+      if (away && !blocked(n.x + (away.x - n.x) * .2, n.z + (away.z - n.z) * .2, n.feet)) { stepTo(n, away, 4.6, dt); anim(n, 'Jog_Fwd_Loop'); }
+      else if (d > R.near && atPost) { stepTo(n, tp, R.speed || 3.2, dt); anim(n, 'Jog_Fwd_Loop'); }
+      else { anim(n, aimClip()); if (n.cool <= 0) { npcFire(n, tp, d); n.cool = (R.rest || (WEAPONS[n.gun]?.rate || .5) * (J.side === 'hostile' ? 2.6 : 2.2)) + rand() * .5; } }
       place(n); return;
     }
+    if (n.script) { followCode(n, dt); return; }   // told what to do by code
     // everyone else: run from trouble
     if (n.scared > 0 && n.fleeFrom) { const a = Math.atan2(n.x - n.fleeFrom.x, n.z - n.fleeFrom.z); stepTo(n, { x: n.x + Math.sin(a) * 5, z: n.z + Math.cos(a) * 5 }, 5.5, dt); anim(n, 'Sprint_Loop'); place(n); return; }
     if (n.plan === 'stay' || n.plan === 'start') { n.wait -= dt; anim(n, J.side === 'civ' && n.inside ? 'Idle_Talking_Loop' : 'Idle_Loop'); if (n.wait <= 0) planNext(n); place(n); return; }
@@ -212,13 +316,8 @@ export function createPlay(ctx) {
     n.hit.position.set(n.x, n.feet + .9, n.z); n.hit.rotation.y = n.yaw;
   }
   function dressNpc(n) {
-    if (!kit || n.body || n.p.obj.userData.body) return;
-    const r = (() => { let s = (n.p.item.seed * 9301 + 49297) % 233280; return () => ((s = (s * 9301 + 49297) % 233280) / 233280); })();
-    const look = atAge(makeLook(r), 22 + Math.floor(r() * 30));
-    const b = buildBody(kit, look, { outfit: n.J.outfit[0], pants: n.J.outfit[1] });
-    for (const c of n.p.obj.children) c.visible = false;   // the stand-in's parts (it used to look for a figure INSIDE this one, found none, and left the stand-in standing in the real body: a second head, a slab between the legs)
-    n.p.obj.add(b.holder); n.body = b; n.p.obj.userData.body = b;
-    if (n.gun) { const g = weaponMesh(n.gun); g.scale.setScalar(1.1); const hand = b.bones.hand_r || b.bones.Hand_R || b.bones.RightHand; if (hand) { const s = new THREE.Vector3(); hand.getWorldScale(s); g.scale.divide(s).multiplyScalar(1.1); g.rotation.set(0, -Math.PI / 2, -Math.PI / 2); hand.add(g); } }
+    if (!kit || n.body) return;
+    n.body = dressPerson(kit, n.p);   // (already dressed while you were building, usually)
   }
 
   // ───────────────────────── shooting ─────────────────────────
@@ -236,7 +335,7 @@ export function createPlay(ctx) {
   }
   function hurt(who, dmg, from) {
     if (who === 'you') { if (me.dead) return; me.hp -= dmg; me.hurtAt = t; if (ui?.flash) { ui.flash.style.opacity = .5; } if (me.hp <= 0) die(); hud(); return; }
-    if (who.npc) { const n = who.npc; if (n.dead) return; n.hp -= dmg; if (n.J.side === 'civ') { n.scared = 6; n.fleeFrom = from; } else if (!n.target && from) n.target = from.isYou ? 'you' : from.npc || n.target; if (n.hp <= 0) kill(n); return; }
+    if (who.npc) { const n = who.npc; if (n.dead) return; n.hp -= dmg; if (from && n.p.item.think && !n.news) { n.news = true; remember(n, `${from.isYou ? 'The player' : from.npc?.label || 'Someone'} hurt you`); } if (n.J.side === 'civ') { n.scared = 6; n.fleeFrom = from; } else if (!n.target && from) n.target = from.isYou ? 'you' : from.npc || n.target; if (n.hp <= 0) kill(n); return; }
     if (who.car) { const c = who.car; if (c.dead) return; c.hp -= dmg; if (c.hp <= 0) wreck(c); }
   }
   function kill(n) {
@@ -270,14 +369,14 @@ export function createPlay(ctx) {
       const h = hits.find(h => { const w = hitWhat(h.object); return !(by.npc && w.npc === by.npc); });
       const end = h ? h.point : from.clone().addScaledVector(d, W.range);
       tracer(from.clone().addScaledVector(d, .6), end);
-      if (h) { const w = hitWhat(h.object); if (w.npc || w.car) hurt(w, W.dmg, by); else puff(h.point); }
+      if (h) { const w = hitWhat(h.object); if (w.npc || w.car) hurt(w, by.dmg || W.dmg, by); else puff(h.point); }
     }
   }
   function npcFire(n, tp, d) {
     const W = WEAPONS[n.gun] || WEAPONS.pistol, from = new THREE.Vector3(n.x + Math.sin(n.yaw) * .4, n.feet + 1.35, n.z + Math.cos(n.yaw) * .4);
     const aimAt = tp === me || n.target === 'you' ? new THREE.Vector3(tp.x, (driving ? .9 : me.feet + 1.2), tp.z) : new THREE.Vector3(tp.x, (tp.feet || 0) + 1.1, tp.z);
     // they miss more the further away you are (and hostile ones miss a bit more than trained police)
-    const miss = (n.J.side === 'hostile' ? .055 : .04) + d * .0025;
+    const aim = n.R?.aim ?? 1, miss = ((n.J.side === 'hostile' ? .055 : .04) + d * .0025) * aim * (aim < 1 ? Math.min(1, 30 / d) : 1), dmg = n.R?.dmg || W.dmg;
     const dir = aimAt.clone().sub(from).normalize().add(new THREE.Vector3((Math.random() - .5) * miss * 2, (Math.random() - .5) * miss * 2, (Math.random() - .5) * miss * 2)).normalize();
     if (W.bolt) { shoot(n.gun, from, dir, { npc: n }); return; }
     if (n.target === 'you') {   // against you: an instant bullet that hits if it would pass close enough to you
@@ -285,10 +384,21 @@ export function createPlay(ctx) {
       const blockedShot = !clearLine(from, aimAt);
       const end = blockedShot ? from.clone().addScaledVector(dir, Math.min(along, 6)) : from.clone().addScaledVector(dir, along + 3);
       tracer(from, end, 0xffd0a0);
-      if (!blockedShot && closest < .55) hurt(driving ? { car: driving } : 'you', W.dmg * (driving ? 1 : .55), { npc: n });
+      if (!blockedShot && closest < .55) hurt(driving ? { car: driving } : 'you', dmg * (driving ? 1 : .55), { npc: n });
       return;
     }
-    shoot(n.gun, from, dir, { npc: n });
+    shoot(n.gun, from, dir, { npc: n, dmg: W.pellets ? null : n.R?.dmg });
+  }
+  // a medic: walks to the nearest hurt one on their side (you too, if they're on yours) and patches them up
+  function healSomeone(n, dt) {
+    let best = null, bd = 30;
+    if (n.J.side === 'law' && !me.dead && !driving && me.hp < 70) { const d = Math.hypot(me.x - n.x, me.z - n.z); if (d < bd) { best = 'you'; bd = d; } }
+    for (const o of npcs) if (o !== n && !o.dead && o.J.side === n.J.side && o.hp < 70) { const d = Math.hypot(o.x - n.x, o.z - n.z); if (d < bd) { best = o; bd = d; } }
+    if (!best) return false;
+    const to = best === 'you' ? me : best; n.yaw = Math.atan2(to.x - n.x, to.z - n.z);
+    if (bd > 1.8) { stepTo(n, to, 4.8, dt); anim(n, 'Jog_Fwd_Loop'); return true; }
+    anim(n, 'Push_Loop'); if (best === 'you') { me.hp = Math.min(100, me.hp + 22 * dt); hud(); } else best.hp = Math.min(100, best.hp + 22 * dt);
+    return true;
   }
   function yourShot() {
     if (!me.gun || me.dead || driving) return;
@@ -364,8 +474,10 @@ export function createPlay(ctx) {
     let best = null, bd = 2.6;
     for (const c of cars) if (!c.dead) { const d = Math.hypot(c.x - me.x, c.z - me.z) - c.def.len * .35; if (d < bd) { bd = d; best = { label: `Get in the ${c.def.name.toLowerCase()}`, act: () => enterCar(c) }; } }
     for (const k of pickups) if (!k.taken) { const d = Math.hypot(k.x - me.x, k.z - me.z); if (d < Math.min(bd, 2)) { bd = d; best = { label: `Pick up the ${WEAPONS[k.key].name.toLowerCase()}`, act: () => take(k) }; } }
-    for (const p of placed) if (p.def.layer === 'inside' && (usable.has(p.item.seed) || p.def.usable)) { const P = posOf(p); const d = Math.hypot(P.x - me.x, P.z - me.z) - Math.max(p.def.w, p.def.d) * .4; if (d < Math.min(bd, 2) && Math.abs(P.y - me.feet) < 2.5) { bd = d; best = usable.has(p.item.seed) ? { label: `Use the ${p.def.name.toLowerCase()}`, act: () => scripts.event(p.item.seed, 'use') } : { label: 'Use the phone', act: () => ctx.hint('☎️ You pick up the phone. The dial tone hums. (Phones can do more with code: give it a script with on(\'use\', ...))') }; } }
-    for (const n of npcs) if (!n.dead && n.J.heals) { const d = Math.hypot(n.x - me.x, n.z - me.z); if (d < Math.min(bd, 2.2) && me.hp < 100) { bd = d; best = { label: 'Ask the doctor to patch you up', act: () => { me.hp = 100; hud(); ctx.hint('The doctor patches you up. Full health.'); } }; } }
+    for (const p of placed) if (!p.def.person && (usable.has(p.item.seed) || p.def.usable)) { const P = posOf(p); const d = Math.hypot(P.x - me.x, P.z - me.z) - Math.max(p.def.w, p.def.d) * .4; if (d < Math.min(bd, 2) && Math.abs(P.y - me.feet) < 2.5) { bd = d; best = usable.has(p.item.seed) ? { label: `Use the ${p.def.name.toLowerCase()}`, act: () => scripts.event(p.item.seed, 'use') } : { label: 'Use the phone', act: () => ctx.hint('☎️ You pick up the phone. The dial tone hums. (Phones can do more with code: give it a script with on(\'use\', ...))') }; } }
+    for (const n of npcs) if (!n.dead && n.J.side !== 'hostile' && canThink(n)) { const d = Math.hypot(n.x - me.x, n.z - me.z); if (d < bd && Math.abs(n.feet - me.feet) < 2) { bd = d; best = { label: `Talk to ${n.label}`, act: () => { n.yaw = Math.atan2(me.x - n.x, me.z - n.z); if (usable.has(n.handle || n.sid)) scripts.event(n.handle || n.sid, 'use'); ctx.talk?.({ name: n.label, say: text => think(n, text) }); } }; } }
+    for (const n of npcs) if (!n.dead && !canThink(n) && usable.has(n.handle || n.sid)) { const d = Math.hypot(n.x - me.x, n.z - me.z); if (d < bd && Math.abs(n.feet - me.feet) < 2) { bd = d; best = { label: `Talk to ${n.label}`, act: () => scripts.event(n.handle || n.sid, 'use') }; } }
+    for (const n of npcs) if (!n.dead && n.J.heals && !n.script) { const d = Math.hypot(n.x - me.x, n.z - me.z); if (d < Math.min(bd, 2.2) && me.hp < 100) { bd = d; best = { label: 'Ask the doctor to patch you up', act: () => { me.hp = 100; hud(); ctx.hint('The doctor patches you up. Full health.'); } }; } }
     return best;
   }
   function take(k) { k.taken = true; k.p.obj.visible = false; me.guns[k.key] = true; if (me.ammo[k.key] == null) me.ammo[k.key] = WEAPONS[k.key].mag; hold(k.key); }
@@ -392,6 +504,7 @@ export function createPlay(ctx) {
       }
       for (const t of m.says || []) ctx.say?.(t);
       for (const b of m.builds || []) codeBuild(b);
+      for (const c of m.npc || []) npcCmd(c);
     },
   });
   let rideOn = null;
@@ -410,7 +523,7 @@ export function createPlay(ctx) {
       const i = extras.findIndex(e => e.h === b.h); if (i >= 0) { scene.remove(extras[i].mesh); extras.splice(i, 1); return; }
       const p = temps.get(b.h); if (p) { ctx.unplaceTemp(p); temps.delete(b.h); }
     } else if (b.op === 'place') {
-      const p = ctx.placeTemp?.(b.id, b.o); if (p) { temps.set(b.h, p); if (p.def.person) spawnNpc(p); else if (p.def.vehicle) spawnCar(p); else if (p.def.pickup) pickups.push({ p, key: p.def.weapon, x: p.item.x, z: p.item.z, taken: false }); }
+      const p = ctx.placeTemp?.(b.id, b.o); if (p) { temps.set(b.h, p); if (p.def.person) { setPerson(p.item, b.o); const n = spawnNpc(p, !!b.coded); n.handle = b.h; n.label = String(b.o.name || p.def.name).slice(0, 40); } else if (p.def.vehicle) spawnCar(p); else if (p.def.pickup) pickups.push({ p, key: p.def.weapon, x: p.item.x, z: p.item.z, taken: false }); }
     }
   }
   const pick = o => { const r = {}; for (const k of ['x', 'y', 'z', 'turn']) if (o[k] != null) r[k] = +o[k]; return r; };
@@ -422,17 +535,18 @@ export function createPlay(ctx) {
       const code = p.item.code ?? p.def.script; if (!code) continue;
       bySeed.set(p.item.seed, p);
       const P = posOf(p), b = ctx.buildingAt?.(P.x, P.z);
-      units.push({ id: p.item.seed, code, me: { x: P.x, y: P.y, z: P.z, turn: P.turn, name: p.item.name || `${p.def.name} ${p.item.seed}`, base: P.y, top: b ? Math.max(P.y, (b.storeys - 1) * STOREY + .05) : P.y + 6 } });
+      units.push({ id: p.item.seed, code, person: !!p.def.person, me: { x: P.x, y: P.y, z: P.z, turn: P.turn, name: p.item.name || `${p.def.name} ${p.item.seed}`, base: P.y, top: b ? Math.max(P.y, (b.storeys - 1) * STOREY + .05) : P.y + 6 } });
     }
     const wc = ctx.worldCode?.(); if (wc && wc.trim()) units.push({ id: 'world', code: wc, world: true, me: { x: 0, y: 0, z: 0, turn: 0, name: 'world' } });
     if (units.length) scripts.load(units, playerState());
   }
+  const peopleState = () => { const o = {}; for (const n of npcs) if (n.handle || n.p.item.code) o[n.handle || n.sid] = [n.x, n.feet, n.z, n.yaw, n.dead ? 0 : n.hp]; return o; };
   const playerState = () => ({ x: me.x, y: me.feet, z: me.z, health: me.hp });
 
   // ───────────────────────── start, stop, each frame ─────────────────────────
   const playHint = 'Playing · WASD to move, drag to look, Space to jump · E to use (cars, weapons, doctors) · click to shoot, Q or 1-6 to switch weapon, R to reload · Esc to stop';
   function start() {
-    on = true; t = 0; npcs = []; cars = []; pickups = []; bolts = []; fx = []; driving = null; aimName = null;
+    on = true; t = 0; round++; thoughts = 0; mindClock = 2; mindOver = false; npcs = []; cars = []; pickups = []; bolts = []; fx = []; driving = null; aimName = null;
     spawn(); solidCache = solidMeshes();
     for (const p of placed) {
       if (p.def.person) spawnNpc(p);
@@ -455,7 +569,7 @@ export function createPlay(ctx) {
   let firing = false, touched = null;
   function update(dt) {
     if (!on) return; t += dt;
-    scripts.tick(dt, playerState());
+    scripts.tick(dt, playerState(), peopleState());
     if (me.dead) { me.dead -= dt; if (me.dead <= 0) { const keep = { guns: me.guns, ammo: me.ammo }; spawn(); me.guns = keep.guns; me.ammo = keep.ammo; hold(Object.keys(me.guns)[0] || null); ctx.hint(playHint); } }
     me.cool -= dt;
     if (me.reloading > 0) { me.reloading -= dt; if (me.reloading <= 0) { me.ammo[me.gun] = WEAPONS[me.gun].mag; } hud(); }
@@ -488,6 +602,7 @@ export function createPlay(ctx) {
       camera.position.set(me.x, me.feet + EYE, me.z); camera.rotation.set(me.pitch, me.yaw, 0, 'YXZ');
       if (view) { view.position.z += (-.45 - view.position.z) * Math.min(1, dt * 12); view.rotation.x *= Math.pow(.001, dt); }
     }
+    minds(dt);
     // doors open for anyone who comes up to them
     const bodies = [{ x: me.x, z: me.z }, ...npcs.filter(n => !n.dead)];
     for (const p of placed) { const parts = p.obj.userData.parts; if (!parts) continue; for (const d of parts.doors) { const w = toWorld(p.item, d.x, d.z); const open = bodies.some(b => Math.hypot(b.x - w.x, b.z - w.z) < 2.4); d.open += ((open ? 1 : 0) - d.open) * Math.min(1, dt * 5); for (const pv of d.pivots || [d.pivot]) pv.rotation.y = -(pv.userData.side ?? -1) * -d.open * 1.45; } }
