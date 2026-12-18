@@ -15,10 +15,12 @@
   if(mobile&&innerHeight>innerWidth){message.textContent='Rotate your phone sideways to enter the game.';await new Promise(resolve=>{const cleanup=()=>{removeEventListener('resize',check);window.visualViewport?.removeEventListener('resize',check);signal.removeEventListener('abort',abort);};const abort=()=>{cleanup();resolve();};const check=()=>{if(innerWidth>innerHeight){cleanup();resolve();}};addEventListener('resize',check);window.visualViewport?.addEventListener('resize',check);signal.addEventListener('abort',abort,{once:true});check();});}
   if(signal.aborted)return;show(100,'Fully loaded. Welcome to your world!');await frame();if(!signal.aborted)hide();
  }
- function fail(text){cancelCompletion();failed=true;show(Number(bar.value),'Could not finish loading: '+text);const retry=panel.querySelector('button');retry.hidden=false;retry.onclick=()=>location.reload();}
+ // (the small code at the end says which spot in the game's files went wrong, so a screenshot is enough to find it)
+ const spot=s=>{const m=/([\w.-]+\.js)[^:\s]*:(\d+):(\d+)/.exec(s||'');return m?` [${m[1]}:${m[2]}:${m[3]}]`:'';};
+ function fail(text,stack){cancelCompletion();failed=true;show(Number(bar.value),'Could not finish loading: '+text+spot(stack));const retry=panel.querySelector('button');retry.hidden=false;retry.onclick=()=>location.reload();}
  window.gameLoading={show,hide,complete,fail};
  // Resource failures do not bubble. Only the entry module is required here;
  // optional videos and images should not prevent entering the world.
- addEventListener('error',event=>{if(panel.hidden)return;const target=event.target;if(target instanceof HTMLScriptElement){if(new URL(target.src,location.href).pathname.endsWith('/dist/bundle.js'))fail('The game files could not download. Check your connection and try again.');}else if(event.message)fail(event.message);},true);
+ addEventListener('error',event=>{if(panel.hidden)return;const target=event.target;if(target instanceof HTMLScriptElement){if(new URL(target.src,location.href).pathname.endsWith('/dist/bundle.js'))fail('The game files could not download. Check your connection and try again.');}else if(event.message)fail(event.message,event.error?.stack||`${event.filename}:${event.lineno}:${event.colno}`);},true);
  document.addEventListener('visibilitychange',updateVideo);reduce.addEventListener('change',updateVideo);updateVideo();
 })();

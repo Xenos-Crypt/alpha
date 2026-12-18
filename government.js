@@ -94,7 +94,10 @@ export function createGovernment(api) {
   function election(snap) {
     G.lastElection = S.tick; G.low = 0; G.snapAt = null;
     partyVote(false);
-    const field = G.field || presidentialField();
+    // only people who are still in the city can stand; with nobody at all standing, the government stays as it is
+    const here = f => (f || []).filter(k => k.id === 'player' || citizens[k.id]);
+    const field = here(G.field).length ? here(G.field) : presidentialField();
+    if (!field.length) { news('Nobody stood for President: the government stays on.', true); G.field = null; return; }
     const res = runRace(field, citizens, 'President'), win = res[0], old = G.president;
     G.lastResult = res.map(r => [candName(r), r.party != null ? PARTIES[r.party].short : 'Ind.', r.votes]);
     news(`${snap ? 'SNAP ' : ''}ELECTION: ${candName(win)} (${win.party != null ? PARTIES[win.party].short : 'independent'}) ${win.id === old ? 're-elected' : 'elected'} President with ${win.votes} votes. ${res.slice(1).map(r => candName(r) + ' ' + r.votes).join(', ')}.`, true);
