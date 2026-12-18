@@ -172,7 +172,7 @@ body.cinema #hud,body.cinema #hotbar,body.cinema #inventoryBtn,body.cinema #nyCo
         subtitle(n.title, pages[i], n.type === 'system');
         await lineDone(pages[i], n.type === 'system');
       }
-      if (n.enable === 'system') { st.on = true; btn.hidden = false; }
+      if (n.enable === 'system') switchOn();
       // a film has no choices: it follows the first path
       k = n.choices ? n.choices[0].next : n.next;
     }
@@ -180,6 +180,9 @@ body.cinema #hud,body.cinema #hotbar,body.cinema #inventoryBtn,body.cinema #nyCo
     page.className = ''; ctx.cinema.end(); close();
     if (st.on) { startOpening(); refreshDay(); }
   }
+
+  // the System comes on, and the player's power wakes with it
+  function switchOn() { st.on = true; btn.hidden = false; ctx.awaken?.(); }
 
   async function play(key) {
     let n = await node(key);
@@ -194,10 +197,21 @@ body.cinema #hud,body.cinema #hotbar,body.cinema #inventoryBtn,body.cinema #nyCo
       });
       if (choice) { st.log.push({ t: Date.now(), kind: 'choice', detail: (n.title || key) + ': ' + choice.label }); if (choice.flag) st.hidden[choice.flag] = (st.hidden[choice.flag] || 0) + (choice.by || 1); save(); return play(choice.next); }
     }
-    if (n.enable === 'system') { st.on = true; btn.hidden = false; startOpening(); refreshDay(); }
+    if (n.enable === 'system') { switchOn(); startOpening(); refreshDay(); }
     save();
     if (n.next) return play(n.next);
     close();
+  }
+  // One scene outside the chain of pieces, for an event in the world (shield-job.js): the story table's own words if it
+  // has them, else the plain ones given. Resolves with the number of the button pressed on its last page.
+  async function tell(key, plain, buttons) {
+    const n = await node(key), title = n?.title || plain.title, pages = n?.pages || plain.pages; let pressed = 0;
+    for (let i = 0; i < pages.length; i++) {
+      const labels = i === pages.length - 1 ? buttons || ['Close'] : ['Next'];
+      pressed = await new Promise(res => show({ title, text: pages[i], system: n?.type === 'system', buttons: labels.map((label, k) => ({ label, go: () => res(k) })) }));
+    }
+    close();
+    return pressed;
   }
   function offlineNotice() {
     show({ title: 'Story Mode', text: navigator.onLine ? 'The story could not be loaded just now. Try again in a moment.' : 'Connect to the internet once so the story can download. After that it works offline.', buttons: [{ label: 'Close', go: close }] });
@@ -229,7 +243,7 @@ body.cinema #hud,body.cinema #hotbar,body.cinema #inventoryBtn,body.cinema #nyCo
       if (!out) return null;
       for (const r of out.resolve || []) {
         const q = st.quests.find(x => x.id === r.id && !x.done && !x.failed);
-        if (!q) continue;
+        if (!q || q.kind === 'event') continue;   // (an event in the world decides its own outcome)
         if (r.outcome === 'done') { q.progress = q.target; complete(q, r.note); } else if (r.outcome === 'failed') { q.failed = true; ctx.toast(`◆ [SYSTEM] Quest failed: ${q.title}.${r.note ? ' ' + r.note : ''}`); }
       }
       const fresh = cleanQuests(out.quests || [], reason === 'daily');
@@ -347,11 +361,11 @@ body.cinema #hud,body.cinema #hotbar,body.cinema #inventoryBtn,body.cinema #nyCo
     for (const q of shown) {
       const d = document.createElement('div'); d.className = 'q' + (q.done ? ' done' : '');
       const unit = q.kind === 'run' ? ' m' : q.kind === 'gold' ? ' gold' : '';
-      const measured = q.kind !== 'open' && q.kind !== 'visit' && q.kind !== 'beat';
+      const measured = q.kind !== 'open' && q.kind !== 'visit' && q.kind !== 'beat' && q.kind !== 'event';
       d.innerHTML = `<b></b><div class="d"></div><div class="m"></div>` + (measured ? `<div class="bar"><i style="width:${Math.round(q.progress / q.target * 100)}%"></i></div>` : '');
       d.querySelector('b').textContent = (q.done ? '✓ ' : '') + q.title + (q.daily ? '' : '   [ quest ]');
       d.querySelector('.d').textContent = q.detail || '';
-      d.querySelector('.m').textContent = (measured ? `${Math.floor(q.progress)}${unit} / ${q.target}${unit}   ·   ` : q.kind === 'visit' ? `Go to: ${q.place}   ·   ` : q.kind === 'beat' ? 'Cinder Row, the main lane   ·   ' : '') + `+${q.xp} XP`;
+      d.querySelector('.m').textContent = (measured ? `${Math.floor(q.progress)}${unit} / ${q.target}${unit}   ·   ` : q.kind === 'visit' ? `Go to: ${q.place}   ·   ` : q.kind === 'event' ? `${q.place}   ·   ` : q.kind === 'beat' ? 'Cinder Row, the main lane   ·   ' : '') + `+${q.xp} XP`;
       if (q.kind === 'reps' && !q.done) {
         const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Do one ' + q.exercise; b.style.marginTop = '8px';
         b.onclick = () => rep(q.exercise, b); d.append(b);
@@ -469,6 +483,7 @@ body.cinema #hud,body.cinema #hotbar,body.cinema #inventoryBtn,body.cinema #nyCo
       // saves from before the opening existed: a new-ish player still gets it, anyone further on has outgrown it
       if (st.on && !st.opening) { st.opening = ctx.level() < 5 ? 'workout' : 'done'; save(); }
       btn.hidden = !st.on; placeDropped();
+      if (st.on && !st.reborn) ctx.awaken?.();   // (a game from before the power came with the System)
       if (st.reborn) { if (st.deadUntil > Date.now()) deathScreen(); else startOver(); }   // died last time: wait, then start again as someone new
       else if (st.on) { startOpening(); refreshDay(); } },
     died,
@@ -476,6 +491,13 @@ body.cinema #hud,body.cinema #hotbar,body.cinema #inventoryBtn,body.cinema #nyCo
     mark,
     // the bully's quest is open: he'll take it up when you come close
     bullyWanted: () => st.on && st.opening === 'bully' && !st.flags.bully,
+    // ---- events in the world (shield-job.js): what happened is kept here, so it saves and ends with this life ----
+    ready: () => st.on && st.opening === 'done' && !st.reborn && !st.deadUntil,
+    event: id => ((st.events ||= {})[id] ||= {}),
+    saveEvents: save,
+    tell, words: node,
+    addEvent(q) { if (st.quests.some(x => x.id === q.id)) return; st.quests.unshift({ ...q, kind: 'event', target: 1, progress: 0, done: false, daily: false }); ctx.toast(`◆ [SYSTEM] New quest: ${q.title}`); save(); },
+    endEvent(id, ok) { const q = st.quests.find(x => x.id === id && !x.done && !x.failed); if (!q) return; if (ok) { q.progress = 1; complete(q); } else { q.failed = true; ctx.toast(`◆ [SYSTEM] Quest failed: ${q.title}.`); save(); } },
     quests: () => st.quests.filter(q => !q.failed),
     toggle() { if (open && page.dataset.view === 'window') close(); else showWindow(); },
     show() { if (!(open && page.dataset.view === 'window')) showWindow(); },

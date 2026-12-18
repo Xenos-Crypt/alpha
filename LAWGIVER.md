@@ -2,6 +2,27 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-18 (evening) — The escort job: the first event after the opening
+
+**The owner's decision:** build it, with the other numbered boy as the one who sees your power.
+
+**Change:** `shield-job.js` (new). After the bully is beaten, an unknown number offers escort work. You sign on at the South Gate (it skips to dawn), walk out with a numbered crew of nine and three hunters, and wolves hit the column 75 m out. What you do decides it: fight the wolves off number eight, use the Blood power where he can see, run, or lose. Then pay: take half, argue, or hit the hunter. The result is kept in the System's save (`system.event('job')`) for later events. Two world days after an ignored offer, it comes back at 60 gold.
+- Losing never costs a life: the wolves leave you for dead and take number eight.
+- The wolves drop no gold (three of them paid 129, against a 40-gold job).
+- The story's own words are not in the repo: they come from `story_nodes` (`ch1.job`, `ch1.job.*`). Until those rows exist, plain stand-in lines show.
+
+**Tested:** build, `npm test` 107/107 (3 new). Headless, the event stepped with the world paused: fight with Blood (he saw, full pay when you argue), run, lose, turn back before the attack, and a continued game on the way home. No page errors. Not played live from start to finish.
+
+**Noted for later:** headless, the page's memory climbs from 1.9 GB to over 3 GB within 30 s of the player taking control, on main as well, even with the frame loop stopped. Worth finding: it may affect real players on phones.
+
+## 2026-12-18 (later) — In Story Mode the Blood power comes with the System
+
+**The owner's decision:** the player is the story's hero, and gets the Blood power the moment the System switches on. The code said the opposite (you were a side character with no power, and the power was someone else's), and took it out of any save that had it.
+
+**Change:** `awakenBlood` (main.js), called by system.js whenever the System comes on, and when a game with the System already on is continued. Blood Whip works at once; the other skills still unlock at levels 3, 4, 6 and 10. Only a player with no power is changed: an old save with another element keeps it. The power no longer changes hair or clothes colour, so the mirror shows the same person.
+
+**Tested:** build, `npm test` 104/104. Headless, hook in a throwaway copy: new game has no power → System on → Blood, and saved; Blood Whip fires and costs 2 health; a continued save with no power gets Blood; a save with Blood keeps it; an old fire save stays fire. No page errors. The browser closed by itself once, right after the opening finished; the checks passed on a second run with the opening skipped (an earlier run noted the running world exhausts memory headless).
+
 ## 2026-12-18 — Cinder Row has streets out of it again (they were buried by mistake)
 
 **Player reports (world_bugs):** one unfixed, `petition:note:0,26:1796427618476` at (3, 655) (its picture: a resident standing at a street corner by the Riverside gate, cars waiting beside him). Dealt with by #183 and #190 (both merged) and not reproduced in the runs since; not re-watched this run. It can be marked fixed. No new player reports, no new world_bugs rows since 12-14. (Read through the Supabase connector; the shell cannot reach Supabase.)
