@@ -322,6 +322,7 @@ const outline = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeom
 function showOutline(def, x, z, r, ok, h = 0, y0 = 0) { const [w, d] = sizeOf(def, r); outline.visible = true; outline.scale.set(w, Math.max(.3, h), d); outline.position.set(x, y0 + Math.max(.3, h) / 2, z); outline.material.color.set(ok ? 0x3fd17a : 0xff4d4d); }
 function snap(def, v, r) { const s = def.snap; const [w, d] = sizeOf(def, r); return { x: Math.round((v.x - w / 2) / s) * s + w / 2, z: Math.round((v.z - d / 2) / s) * s + d / 2 }; }
 function startPlacing(def) {
+  if (visiting) return;
   cancelTool(); select(null); tool = { def, r: 0 };
   ghost = def.make({ seed: 1 }); ghost.traverse(o => { if (o.material) { o.material = (Array.isArray(o.material) ? o.material[0] : o.material).clone(); o.material.transparent = true; o.material.opacity = .55; o.material.depthWrite = false; } o.castShadow = false; }); scene.add(ghost);
   hint(`Placing: ${def.name}. Click or tap to place · R or ⟳ to turn · Esc to stop`);
@@ -338,6 +339,7 @@ function hover(cx, cy) {
   else if (moving && selected) { const { x, z } = snap(selected.def, g, selected.item.r); selected.obj.position.set(x, placeY(selected.def, x, z), z); const why = blocked(selected.def, x, z, selected.item.r, selected); ghostOK = !why; showOutline(selected.def, x, z, selected.item.r, ghostOK); $('why').textContent = why || ''; }
 }
 function clickAt(cx, cy) {
+  if (visiting && !walking) { select(pickAt(cx, cy)); return; }
   const g = groundAt(cx, cy); if (!g) return;
   if (tool) {
     hover(cx, cy); if (!ghostOK) return;
@@ -405,18 +407,21 @@ function walkStep(dt) {
 const LOCAL = 'create:worlds';
 const localWorlds = () => { try { return JSON.parse(localStorage.getItem(LOCAL)) || {}; } catch { return {}; } };
 let saveTimer = 0, account = null;
-function autosave() { world.updated = Date.now(); try { const all = localWorlds(); all[world.id] = world; localStorage.setItem(LOCAL, JSON.stringify(all)); localStorage.setItem('create:last', world.id); } catch { } clearTimeout(saveTimer); saveTimer = setTimeout(cloudSave, 2500); $('saved').textContent = 'Saved on this device'; }
+let visiting = null;   // { owner, author } while you're looking round someone else's shared world
+function autosave() { if (visiting) return; world.updated = Date.now(); try { const all = localWorlds(); all[world.id] = world; localStorage.setItem(LOCAL, JSON.stringify(all)); localStorage.setItem('create:last', world.id); } catch { } clearTimeout(saveTimer); saveTimer = setTimeout(cloudSave, 2500); $('saved').textContent = 'Saved on this device'; }
 async function cloudSave() {
   if (!account || !supabase) return;
-  const { error } = await supabase.from('creations').upsert({ id: world.id, owner: account.id, name: world.name, data: { items: world.items, next: world.next, start: world.start, code: world.code, designs: world.designs }, updated_at: new Date().toISOString() });
+  if (visiting) return;
+  const { error } = await supabase.from('creations').upsert({ id: world.id, owner: account.id, name: world.name, shared: !!world.shared, data: { items: world.items, next: world.next, start: world.start, code: world.code, designs: world.designs, author: myName }, updated_at: new Date().toISOString() });
+  if (world.shared) $('shareMsg').textContent = error ? 'Couldn\'t share it: ' + error.message : 'Shared. Anyone with the link can play it.';
   $('saved').textContent = error ? (/relation|schema|does not exist/i.test(error.message) ? 'Saved on this device (account saving needs world-mode.sql)' : 'Saved on this device (' + error.message + ')') : 'Saved to your account';
 }
 async function listWorlds() {
   const out = Object.values(localWorlds());
-  if (account && supabase) { const { data } = await supabase.from('creations').select('id,name,data,updated_at').eq('owner', account.id).order('updated_at', { ascending: false }); for (const r of data || []) if (!out.some(w => w.id === r.id)) out.push({ id: r.id, name: r.name, items: r.data?.items || [], next: r.data?.next || 1, start: r.data?.start, code: r.data?.code, designs: r.data?.designs, updated: Date.parse(r.updated_at) }); }
+  if (account && supabase) { const { data } = await supabase.from('creations').select('id,name,data,shared,updated_at').eq('owner', account.id).order('updated_at', { ascending: false }); for (const r of data || []) if (!out.some(w => w.id === r.id)) out.push({ id: r.id, name: r.name, items: r.data?.items || [], next: r.data?.next || 1, start: r.data?.start, code: r.data?.code, designs: r.data?.designs, shared: r.shared, updated: Date.parse(r.updated_at) }); }
   return out.sort((a, b) => b.updated - a.updated);
 }
-function openWorld(w) { for (const [id, spec] of Object.entries(w.designs || {})) registerDesign(id, spec); world = { ...w, items: w.items.map(i => ({ ...i })) }; undo.length = redo.length = 0; $('worldName').value = world.name; rebuildAll(); select(null); autosave(); }
+function openWorld(w, visit = null) { visiting = visit; document.body.classList.toggle('visiting', !!visit); $('visitBar').hidden = !visit; if (visit) $('visitText').textContent = `🌍 Visiting “${w.name}”${visit.author ? ' by ' + visit.author : ''}`; $('worldName').readOnly = !!visit; for (const [id, spec] of Object.entries(w.designs || {})) registerDesign(id, spec); world = { ...w, items: w.items.map(i => ({ ...i })) }; undo.length = redo.length = 0; $('worldName').value = world.name; rebuildAll(); select(null); autosave(); }
 
 // ───────────────────────── panels ─────────────────────────
 function hint(t) { $('hint').textContent = t || 'Pick something from the catalogue, then click on the land to place it. Click a placed thing to move, turn, copy or remove it.'; }
@@ -627,12 +632,55 @@ function runAuto(opts) {
 $('back').onclick = () => { autosave(); location.href = './index.html'; };
 $('worldName').onchange = e => { world.name = e.target.value.trim().slice(0, 60) || 'My world'; autosave(); };
 $('newWorld').onclick = () => { if (world.items.length && !confirmTwice('newWorld', 'Press New again to start an empty world (this one stays saved).')) return; openWorld(newWorld('My world')); };
-$('openWorld').onclick = async () => {
-  const box = $('worlds'), list = $('worldList'); list.replaceChildren(); box.hidden = false;
+async function showMine() {
+  const list = $('worldList'); list.replaceChildren(); $('tabMine').classList.add('on'); $('tabShared').classList.remove('on');
   const ws = await listWorlds();
-  for (const w of ws) { const b = document.createElement('button'); b.type = 'button'; b.textContent = `${w.name} · ${w.items.length} things · ${new Date(w.updated).toLocaleDateString()}`; b.onclick = () => { box.hidden = true; openWorld(w); }; list.append(b); }
+  for (const w of ws) { const b = document.createElement('button'); b.type = 'button'; b.textContent = `${w.shared ? '🌍 ' : ''}${w.name} · ${w.items.length} things · ${new Date(w.updated).toLocaleDateString()}`; b.onclick = () => { $('worlds').hidden = true; openWorld(w); }; list.append(b); }
   if (!ws.length) { const p = document.createElement('p'); p.textContent = 'No saved worlds yet.'; list.append(p); }
+}
+async function showShared() {
+  const list = $('worldList'); list.replaceChildren(); $('tabShared').classList.add('on'); $('tabMine').classList.remove('on');
+  const p0 = document.createElement('p'); p0.textContent = 'Loading…'; list.append(p0);
+  let rows = [], err = null;
+  try { const r = await supabase.from('creations').select('id,owner,name,data,updated_at').eq('shared', true).order('updated_at', { ascending: false }).limit(60); rows = r.data || []; err = r.error; } catch (e) { err = e; }
+  list.replaceChildren();
+  if (err) { const p = document.createElement('p'); p.textContent = 'Couldn\'t load shared worlds: ' + (err.message || err); list.append(p); return; }
+  for (const r of rows) {
+    const row = document.createElement('div'); row.className = 'shared';
+    const t = document.createElement('span'); t.textContent = `${r.name}${r.data?.author ? ' · by ' + r.data.author : ''} · ${(r.data?.items || []).length} things`;
+    const play = document.createElement('button'); play.type = 'button'; play.textContent = '▶ Play'; play.onclick = () => { $('worlds').hidden = true; visit(r, true); };
+    const look = document.createElement('button'); look.type = 'button'; look.textContent = 'Look round'; look.onclick = () => { $('worlds').hidden = true; visit(r, false); };
+    row.append(t, look, play); list.append(row);
+  }
+  if (!rows.length) { const p = document.createElement('p'); p.textContent = 'Nobody has shared a world yet. Share yours with 🔗 Share!'; list.append(p); }
+}
+// open a shared world from the list or a link: yours opens as normal; someone else's opens to look round and play
+function worldFromRow(r) { return { id: r.id, name: r.name, items: Array.isArray(r.data?.items) ? r.data.items : [], next: r.data?.next || 1, start: r.data?.start, code: r.data?.code, designs: r.data?.designs, shared: r.shared, updated: Date.parse(r.updated_at) }; }
+function visit(r, andPlay) {
+  if (walking) stopWalk();
+  const w = worldFromRow(r);
+  if (account && r.owner === account.id) openWorld(w); else openWorld(w, { owner: r.owner, author: r.data?.author || null });
+  const s0 = w.start; if (s0) { view.tx = s0.x; view.tz = s0.z - 12; }
+  if (andPlay) startWalk(); else if (visiting) hint('Look round, then press ▶ Play to play it. To change it, make your own copy.');
+}
+$('openWorld').onclick = () => { $('worlds').hidden = false; showMine(); };
+$('tabMine').onclick = () => showMine(); $('tabShared').onclick = () => showShared();
+$('visitPlay').onclick = () => startWalk();
+$('visitCopy').onclick = () => { const w = { ...world, id: crypto.randomUUID(), name: (world.name + ' (my copy)').slice(0, 60), shared: false, updated: Date.now() }; openWorld(w); hint('This copy is yours: change anything you like. It saves as your own world.'); };
+// sharing yours
+let myName = null;
+function shareLinks() { const base = location.origin + location.pathname; return { look: `${base}?world=${world.id}`, play: `${base}?world=${world.id}&play=1` }; }
+$('shareBtn').onclick = () => {
+  $('share').hidden = false; $('shareMsg').textContent = '';
+  $('shareWhy').textContent = account ? 'Share it with a link: friends can look round it and play it on their own device.' : 'To share a world you need to be signed in (it\'s saved to your account so others can open it). Sign in from the main menu, then come back here.';
+  $('shareOn').disabled = !account; $('shareOn').checked = !!world.shared; refreshShare();
 };
+function refreshShare() { const on = !!world.shared && !!account; $('shareLinks').hidden = !on; if (on) { const l = shareLinks(); $('shareLink').value = l.look; $('playLink').value = l.play; } $('nativeShare').hidden = !navigator.share; }
+$('shareOn').onchange = async e => { world.shared = e.target.checked; refreshShare(); $('shareMsg').textContent = 'Saving…'; clearTimeout(saveTimer); world.updated = Date.now(); try { const all = localWorlds(); all[world.id] = world; localStorage.setItem(LOCAL, JSON.stringify(all)); } catch { } await cloudSave(); if (!world.shared) $('shareMsg').textContent = 'Not shared any more: the link won\'t open it.'; };
+const copy = async (v, what) => { try { await navigator.clipboard.writeText(v); $('shareMsg').textContent = what + ' copied.'; } catch { $('shareMsg').textContent = 'Select the link and copy it.'; } };
+$('copyLink').onclick = () => copy($('shareLink').value, 'Link'); $('copyPlay').onclick = () => copy($('playLink').value, 'Play link');
+$('nativeShare').onclick = () => navigator.share?.({ title: world.name, text: `Play my world “${world.name}” in Another World`, url: $('playLink').value }).catch(() => { });
+$('shareClose').onclick = () => { $('share').hidden = true; };
 $('worldsClose').onclick = () => { $('worlds').hidden = true; };
 const armed = {}; function confirmTwice(k, msg) { if (Date.now() - (armed[k] || 0) < 4000) return true; armed[k] = Date.now(); hint(msg); return false; }
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
@@ -642,6 +690,13 @@ buildCatalogue(); hint(''); refreshInfo();
 (async () => {
   try { const { data } = await supabase.auth.getSession(); account = data?.session?.user || null; } catch { }
   $('who').textContent = account ? 'Saving to your account' : 'Guest: saving on this device only';
+  if (account) try { const { data } = await supabase.rpc('get_my_username'); myName = data || null; } catch { }
+  const q = new URLSearchParams(location.search), wantId = q.get('world');
+  if (wantId && /^[0-9a-f-]{36}$/i.test(wantId)) {
+    let r = null; try { const res = await supabase.from('creations').select('id,owner,name,data,shared,updated_at').eq('id', wantId).maybeSingle(); r = res.data; } catch { }
+    if (r) { visit(r, q.get('play') === '1'); return; }
+    hint('That shared world couldn\'t be found: it may have stopped being shared.');
+  }
   const last = localStorage.getItem('create:last'), all = localWorlds();
   if (last && all[last]) openWorld(all[last]); else { $('worldName').value = world.name; autosave(); }
 })();
@@ -653,4 +708,4 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 // for checks
-window.__create = { build, rebuildAll, play, runAuto, furnish, setStorey, openCode, saveCode, registerDesign, buildingAt, get viewStorey() { return viewStorey; }, CATALOGUE, get world() { return world; }, placed, startPlacing, clickAt, hover, select, turn, removeSelected, startWalk, stopWalk, view, camera, renderer, scene, blocked, BY_ID, me, keys, idOf };
+window.__create = { visit, get visiting() { return visiting; }, build, rebuildAll, play, runAuto, furnish, setStorey, openCode, saveCode, registerDesign, buildingAt, get viewStorey() { return viewStorey; }, CATALOGUE, get world() { return world; }, placed, startPlacing, clickAt, hover, select, turn, removeSelected, startWalk, stopWalk, view, camera, renderer, scene, blocked, BY_ID, me, keys, idOf };

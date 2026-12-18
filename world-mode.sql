@@ -26,3 +26,7 @@ drop policy if exists "Owners manage their creations" on public.creations;
 create policy "Owners manage their creations" on public.creations for all to authenticated using (owner = auth.uid()) with check (owner = auth.uid());
 drop policy if exists "Shared creations are readable" on public.creations;
 create policy "Shared creations are readable" on public.creations for select using (shared);
+-- the rules above only say WHICH rows; these let the site touch the table at all (without them nothing saves or shares)
+grant select, insert, update, delete on public.creations to authenticated;
+grant select on public.creations to anon;
+create index if not exists creations_shared_updated on public.creations (updated_at desc) where shared;
