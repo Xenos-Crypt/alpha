@@ -49,6 +49,18 @@ One entry per run: what was decided, why, and what was declined. The owner revie
 
 **Noted for later:** coded and thinking people walk in straight lines and don't find their way round buildings.
 
+## 2026-12-18 (music and film) — The game has a song, and a new video behind the menu
+
+**The owner's decision:** update the video and make a song for the game.
+
+**Change:**
+- "Another World", the theme (2:44, no singing), written for the game and made from sine waves and noise in `make-theme.py`: no samples, nothing borrowed. It plays on the sign-in screen, the menu and while loading, and fades out as you enter the world.
+- `theme-music.js` (new): it starts with your first click (browsers allow no sound before that), downloads only then (2.7 MB), follows the volume in Settings, and has an on/off button that is remembered.
+- A new 38-second film (3.5 MB, was 2.9): Cinder Row, the hero running, driving, the funfair at night, Skyhaven, Deephaven, fire and wind powers, the city at night. The old one showed the game before Cinder Row and the fair.
+- `capture-auth-gameplay.cjs` films it again whenever the game changes. The Blood power and the System are left out on purpose: they are the story's to reveal.
+
+**Tested:** build, `npm test`, headless: the music before and after a click, in the game, back at the menu, switched off, on a phone-sized screen. The sound was checked by measurements, not by ear.
+
 ## 2026-12-18 (night) — Create Mode's people are no longer drawn twice
 
 **The owner's report:** "NPC looking weird." In Create Mode, pressing Play, each person's real body was added while the blocky stand-in stayed visible inside it: a second head and a slab between the legs.
