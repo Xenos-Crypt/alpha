@@ -85,14 +85,21 @@
   #say { position: fixed; left: 50%; top: 18%; transform: translateX(-50%); z-index: 7; background: #0f1824e6; border: 1px solid #4a6285; border-radius: 10px; padding: 8px 14px; font-size: 15px; opacity: 0; transition: opacity .3s; pointer-events: none; max-width: 80vw; }
   .newDesign { grid-column: 1 / -1; border-style: dashed !important; }
   #share { position: fixed; inset: 0; background: #0008; display: flex; align-items: center; justify-content: center; z-index: 11; } #share[hidden] { display: none; }
-  #share > div { background: #162238; border-radius: 14px; padding: 16px; width: min(520px, 94vw); box-sizing: border-box; }
+  #share h3 { margin: 12px 0 4px; font-size: 14px; } #share .tick { display: block; margin: 4px 0; font-size: 13.5px; }
+  #peopleList .person { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 13.5px; } #peopleList .person span { flex: 1; } #peopleList i { color: var(--muted); font-size: 12px; }
+  #share > div { max-height: 90vh; overflow-y: auto; background: #162238; border-radius: 14px; padding: 16px; width: min(520px, 94vw); box-sizing: border-box; }
   #shareCode { margin: 12px 0 0; text-align: center; font: 800 46px/1.1 ui-monospace, monospace; letter-spacing: .35em; color: #ffd43b; }
   #joinCode { font: 700 30px ui-monospace, monospace; letter-spacing: .3em; width: 6.2em; text-align: center; padding: 6px; border-radius: 10px; border: 1px solid #4a6285; background: #0f1824; color: var(--ink); }
   #worldList .shared { display: flex; gap: 6px; align-items: center; } #worldList .shared span { flex: 1; font-size: 13px; } #worldList .shared button { width: auto; margin: 4px 0; }
   #tabMine.on, #tabShared.on { background: #3867d6; border-color: #3867d6; }
+  #logPanel { position: fixed; inset: 0; background: #0008; display: flex; align-items: center; justify-content: center; z-index: 12; } #logPanel[hidden] { display: none; }
+  #logPanel > div { background: #162238; border-radius: 14px; padding: 16px; width: min(520px, 94vw); max-height: 80vh; overflow-y: auto; box-sizing: border-box; }
+  #logList { margin: 0; padding-left: 18px; font-size: 13.5px; } #logList li { margin: 5px 0; } #logList small { color: var(--muted); }
+  #codeChip { font: 700 15px ui-monospace, monospace; letter-spacing: .12em; background: #3a2f0b; border-color: #ffd43b; color: #ffd43b; }
+  #saveGuests { background: #1f6f4a; border-color: #3fd17a; }
   #visitBar { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); z-index: 7; display: flex; gap: 8px; align-items: center; background: #1f6f4ae6; border: 1px solid #3fd17a; border-radius: 10px; padding: 6px 10px; font-size: 14px; max-width: 94vw; }
   #visitBar[hidden] { display: none; }
-  body.visiting #cat, body.visiting #newWorld, body.visiting #undo, body.visiting #redo, body.visiting #autoBtn, body.visiting #shareBtn, body.visiting #worldCode, body.visiting #sel .row, body.visiting #nameRow, body.visiting #doorRow, body.visiting #jobRow { display: none !important; }
+  body.visiting #cat, body.visiting #newWorld, body.visiting #undo, body.visiting #redo, body.visiting #autoBtn, body.visiting #settingsBtn, body.visiting #saveGuests, body.visiting #worldCode, body.visiting #sel .row, body.visiting #nameRow, body.visiting #doorRow, body.visiting #jobRow { display: none !important; }
   body.walking #visitBar { display: none; }
   @media (max-width: 700px) { #visitBar { top: auto; bottom: max(14px, env(safe-area-inset-bottom)); font-size: 13px; gap: 6px; padding: 6px 8px; } #visitBar button { white-space: nowrap; padding: 6px 8px; } #visitText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; } }
   #worlds { position: fixed; inset: 0; background: #0008; display: flex; align-items: center; justify-content: center; z-index: 10; }
@@ -113,12 +120,15 @@
 <div id="top">
   <h1>🏗️ Create Mode</h1>
   <input id="worldName" aria-label="World name" maxlength="60">
+  <button id="codeChip" type="button" hidden title="This world's code: tap to copy it"></button>
   <button id="newWorld" type="button">New</button>
   <button id="openWorld" type="button">Open</button>
+  <button id="joinBtn" type="button">🚪 Join world</button>
   <button id="undo" type="button" title="Undo (Ctrl+Z)">↶</button>
   <button id="redo" type="button" title="Redo (Ctrl+Y)">↷</button>
   <span id="storeyBox" title="Which floor you're working on: everything above it is cut away so you can see in"><button id="stDown" type="button" aria-label="Floor down">▼</button><b id="stName">Outside</b><button id="stUp" type="button" aria-label="Floor up">▲</button></span>
-  <button id="shareBtn" type="button">🔢 Share</button>
+  <button id="settingsBtn" type="button" hidden>⚙ Settings</button>
+  <button id="saveGuests" type="button" hidden></button>
   <button id="worldCode" type="button">&lt;/&gt; World code</button>
   <button id="autoBtn" type="button">✨ Auto create</button>
   <button id="walk" type="button">▶ Play</button>
@@ -151,6 +161,7 @@
   <div class="row">
     <button id="furnish" type="button" hidden>🛋 Furnish it</button>
     <button id="codeBtn" type="button">&lt;/&gt; Code</button>
+    <button id="logBtn" type="button" hidden>📜 Log</button>
   </div>
 </section>
 <div id="walkPad">
@@ -212,20 +223,28 @@
   <div style="display:flex;gap:8px;margin-top:12px"><button id="autoGo" type="button" style="background:#1f6f4a;border-color:#3fd17a">Create it</button><button id="autoClose" type="button">Cancel</button></div>
 </div></div>
 <div id="worlds" hidden><div>
-  <div class="row" style="margin-bottom:8px"><button id="tabMine" type="button" class="on">Your worlds</button><button id="tabShared" type="button">🔢 Join with a code</button></div>
+  <div class="row" style="margin-bottom:8px"><button id="tabMine" type="button" class="on">Your worlds</button><button id="tabShared" type="button">🚪 Join with a code</button></div>
   <div id="worldList"></div><button id="worldsClose" type="button" style="margin-top:8px">Close</button>
 </div></div>
 <div id="share" hidden><div>
-  <h2 style="margin:0 0 4px;font-size:17px">🔢 Share this world</h2>
-  <p id="shareWhy" style="margin:0 0 10px;color:var(--muted);font-size:13px"></p>
-  <label class="tick" style="font-size:14px"><input type="checkbox" id="shareOn"> Share it with a 4-digit code</label>
-  <div id="shareLinks" hidden>
-    <div id="shareCode" aria-label="Share code"></div>
-    <div class="row" style="margin-top:8px;justify-content:center"><button id="copyCode" type="button">⧉ Copy code</button><button id="newCode" type="button">↻ New code</button></div>
-    <p style="margin:8px 0 0;color:var(--muted);font-size:12px">Friends open Create Mode, press Open, then 🔢 Join with a code. They can look round it and play it, but not change yours: they can make their own copy. Changes you make reach them as soon as they're saved. A new code stops the old one working.</p>
-  </div>
+  <h2 style="margin:0 0 4px;font-size:17px">⚙ World settings</h2>
+  <p style="margin:0;color:var(--muted);font-size:13px">Friends press 🚪 Join world and type this code:</p>
+  <div id="shareCode" aria-label="World code"></div>
+  <div class="row" style="margin-top:6px;justify-content:center"><button id="copyCode" type="button">⧉ Copy code</button><button id="newCode" type="button">↻ New code</button></div>
+  <h3>Who can join</h3>
+  <label class="tick"><input type="radio" name="vis" id="visPublic"> 🌍 Public: anyone with the code, guests too</label>
+  <label class="tick"><input type="radio" name="vis" id="visPrivate"> 🔒 Private: only you and your admins</label>
+  <label class="tick"><input type="checkbox" id="everyoneBuilds"> Everyone who joins can build (you or an admin press 💾 Save to keep guests' changes)</label>
+  <h3>Here now</h3><div id="peopleList"></div>
+  <p id="adminCount" style="margin:6px 0 0;color:var(--muted);font-size:12px"></p>
+  <div class="row" style="margin-top:8px"><button id="worldLog" type="button">📜 Everything that's changed</button></div>
   <p id="shareMsg" style="margin:8px 0 0;font-size:13px"></p>
   <button id="shareClose" type="button" style="margin-top:10px">Close</button>
+</div></div>
+<div id="logPanel" hidden><div>
+  <h2 id="logTitle" style="margin:0 0 8px;font-size:17px"></h2>
+  <ul id="logList"></ul>
+  <button id="logClose" type="button" style="margin-top:8px">Close</button>
 </div></div>
 <div id="visitBar" hidden><span id="visitText"></span><button id="visitPlay" type="button">▶ Play</button><button id="visitCopy" type="button">⧉ Make my own copy</button></div>
 <script type="module" src="./dist/create.js"></script>
