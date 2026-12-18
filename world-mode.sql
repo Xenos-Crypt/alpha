@@ -58,7 +58,7 @@ begin
   select count(*) into tries from public.creation_code_tries where user_id = auth.uid() and at > now() - interval '1 hour';
   if tries >= 15 then raise exception 'Too many wrong codes. Try again in an hour.'; end if;
   select * into r from public.creations where shared and share_code = p_code;
-  if r.id is null then insert into public.creation_code_tries (user_id) values (auth.uid()); raise exception 'No world has that code.'; end if;
+  if r.id is null then insert into public.creation_code_tries (user_id) values (auth.uid()); return null; end if;   -- not an error, so the wrong guess is kept and counted
   return json_build_object('id', r.id, 'owner', r.owner, 'name', r.name, 'data', r.data, 'shared', r.shared, 'updated_at', r.updated_at);
 end $$;
 revoke all on function public.share_creation(uuid, boolean), public.open_shared_world(text) from public, anon;

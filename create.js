@@ -650,7 +650,7 @@ async function showShared() {
   const go = async andPlay => {
     if (!account) return; if (!/^\d{4}$/.test(inp.value)) { msg.textContent = 'The code is 4 numbers.'; return; }
     look.disabled = play.disabled = true; msg.textContent = 'Finding it…';
-    try { const { data, error } = await supabase.rpc('open_shared_world', { p_code: inp.value }); if (error) throw error; $('worlds').hidden = true; visit(data, andPlay); }
+    try { const { data, error } = await supabase.rpc('open_shared_world', { p_code: inp.value }); if (error) throw error; if (!data) throw new Error('No world has that code.'); $('worlds').hidden = true; visit(data, andPlay); }
     catch (e) { msg.textContent = /function|schema cache/i.test(e.message || '') ? 'Joining by code needs the latest world-mode.sql in Supabase.' : (e.message || String(e)); }
     finally { look.disabled = play.disabled = false; }
   };
