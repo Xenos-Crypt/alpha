@@ -10051,5 +10051,5 @@ doors?.adopt();   // buildings registered after buildDoors (venues, Northhaven, 
   for (const t of trafficLights) { const p = { x: t.root.position.x, z: t.root.position.z }; if (clearOf(p)) { t.root.position.x = t.x = p.x; t.root.position.z = t.z = p.z; } }
 }
 if (window.__aw) window.__aw.diagnostics = { buildings, civicBuildings, planeBlocks, doors, transport, intercityRail, reputation, society, peds };
-boot().catch(error=>window.gameLoading?.fail(error.message));
+boot().catch(error=>window.gameLoading?.fail(error.message,error.stack));
 frame();
