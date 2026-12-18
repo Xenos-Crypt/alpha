@@ -65,6 +65,25 @@
   #auto > div { background: #162238; border-radius: 14px; padding: 18px; width: min(460px, 94vw); max-height: 86vh; overflow: auto; }
   .pickRow { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; } .pickRow button.on { background: #3867d6; border-color: #3867d6; }
   .tick { display: block; margin: 4px 0; font-size: 13px; }
+  #storeyBox { display: inline-flex; align-items: center; gap: 4px; background: #0f1824; border: 1px solid #4a6285; border-radius: 8px; padding: 2px 4px; }
+  #storeyBox b { font-size: 12.5px; min-width: 78px; text-align: center; } #storeyBox button { padding: 2px 7px; }
+  body.walking #storeyBox, body.walking #worldCode { display: none; }
+  #search { width: 100%; box-sizing: border-box; font: inherit; color: var(--ink); background: #0f1824; border: 1px solid #4a6285; border-radius: 8px; padding: 6px 8px; margin-bottom: 6px; }
+  #items h3 { grid-column: 1 / -1; margin: 10px 0 2px; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+  #items h3:first-child { margin-top: 2px; }
+  #nameRow, #doorRow { display: block; margin-top: 8px; font-size: 13px; } #doorRow[hidden], #furnish[hidden] { display: none; }
+  #selNameIn, #doorSel { font: inherit; color: var(--ink); background: #0f1824; border: 1px solid #4a6285; border-radius: 8px; padding: 4px 6px; margin-left: 6px; width: 150px; }
+  #code, #design { position: fixed; inset: 0; background: #0008; display: flex; align-items: center; justify-content: center; z-index: 11; }
+  #code[hidden], #design[hidden] { display: none; }
+  #code > div, #design > div { background: #162238; border-radius: 14px; padding: 16px; width: min(760px, 96vw); max-height: 92vh; overflow: auto; box-sizing: border-box; }
+  #codeText { display: block; width: 100%; box-sizing: border-box; height: min(48vh, 420px); margin: 8px 0; font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; color: #e6edf3; background: #0b1220; border: 1px solid #4a6285; border-radius: 8px; padding: 10px; tab-size: 2; white-space: pre; }
+  #codeLog { margin: 0 0 8px; min-height: 18px; max-height: 90px; overflow: auto; font: 12px ui-monospace, monospace; color: #ffb4a2; white-space: pre-wrap; }
+  #codeEx { font: inherit; color: var(--ink); background: #0f1824; border: 1px solid #4a6285; border-radius: 8px; padding: 3px 6px; }
+  .dgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 12px; font-size: 13px; }
+  .dgrid label { display: flex; flex-direction: column; gap: 3px; } .dgrid input, .dgrid select { font: inherit; color: var(--ink); background: #0f1824; border: 1px solid #4a6285; border-radius: 8px; padding: 4px 6px; }
+  .dgrid input[type=color] { height: 32px; padding: 2px; }
+  #say { position: fixed; left: 50%; top: 18%; transform: translateX(-50%); z-index: 7; background: #0f1824e6; border: 1px solid #4a6285; border-radius: 10px; padding: 8px 14px; font-size: 15px; opacity: 0; transition: opacity .3s; pointer-events: none; max-width: 80vw; }
+  .newDesign { grid-column: 1 / -1; border-style: dashed !important; }
   #worlds { position: fixed; inset: 0; background: #0008; display: flex; align-items: center; justify-content: center; z-index: 10; }
   #worlds > div { background: #162238; border-radius: 14px; padding: 18px; width: min(420px, 92vw); max-height: 80vh; overflow: auto; }
   #worldList button { display: block; width: 100%; text-align: left; margin: 6px 0; }
@@ -87,6 +106,8 @@
   <button id="openWorld" type="button">Open</button>
   <button id="undo" type="button" title="Undo (Ctrl+Z)">↶</button>
   <button id="redo" type="button" title="Redo (Ctrl+Y)">↷</button>
+  <span id="storeyBox" title="Which floor you're working on: everything above it is cut away so you can see in"><button id="stDown" type="button" aria-label="Floor down">▼</button><b id="stName">Outside</b><button id="stUp" type="button" aria-label="Floor up">▲</button></span>
+  <button id="worldCode" type="button">&lt;/&gt; World code</button>
   <button id="autoBtn" type="button">✨ Auto create</button>
   <button id="walk" type="button">▶ Play</button>
   <span id="count"></span>
@@ -95,6 +116,7 @@
   <button id="back" type="button">Back to menu</button>
 </div>
 <aside id="cat">
+  <input id="search" type="search" placeholder="Search everything…" aria-label="Search the catalogue">
   <div id="tabs"></div>
   <div id="items"></div>
   <div id="billBox"><b>Bill of materials</b><ul id="bill"></ul></div>
@@ -112,6 +134,12 @@
     <button id="del" type="button">🗑 Remove</button>
   </div>
   <label id="jobRow" hidden>Job <select id="jobSel"></select></label>
+  <label id="doorRow" hidden>Front door <select id="doorSel"></select></label>
+  <label id="nameRow">Name <input id="selNameIn" maxlength="40" placeholder="(for code: find('name'))"></label>
+  <div class="row">
+    <button id="furnish" type="button" hidden>🛋 Furnish it</button>
+    <button id="codeBtn" type="button">&lt;/&gt; Code</button>
+  </div>
 </section>
 <div id="walkPad">
   <button id="wup" type="button" aria-label="Forward">▲</button>
@@ -132,6 +160,35 @@
   <button id="pSwap" type="button" aria-label="Switch weapon">⇄</button>
   <button id="pJump" type="button" aria-label="Jump">⤒</button>
 </div>
+<div id="code" hidden><div>
+  <h2 id="codeTitle" style="margin:0 0 4px;font-size:17px"></h2>
+  <p id="codeHelp" style="margin:0 0 8px;color:var(--muted);font-size:12.5px;line-height:1.45"></p>
+  <label style="font-size:13px">Start from an example: <select id="codeEx"></select></label>
+  <textarea id="codeText" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+  <pre id="codeLog"></pre>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="codeSave" type="button" style="background:#1f6f4a;border-color:#3fd17a">Save</button><button id="codePlay" type="button">Save and ▶ Play</button><button id="codeReset" type="button">Reset</button><button id="codeClose" type="button">Close</button></div>
+</div></div>
+<div id="design" hidden><div>
+  <h2 style="margin:0 0 4px;font-size:17px">🏡 Design your own house</h2>
+  <p style="margin:0 0 10px;color:var(--muted);font-size:13px">Choose its size, floors, walls, roof and doors. It goes in Buildings › Your designs, and you can place as many as you like. Inside it's empty: put in the stairs, lifts and furniture yourself, or press Furnish.</p>
+  <div class="dgrid">
+    <label>Name <input id="dName" maxlength="40" value="My house"></label>
+    <label>Kind <select id="dKind"><option value="house">Home</option><option value="shop">Shop</option><option value="cafe">Café</option><option value="office">Office</option><option value="school">School</option><option value="hospital">Hospital</option><option value="police">Police station</option><option value="warehouse">Warehouse</option></select></label>
+    <label>Width (m) <input id="dW" type="number" min="6" max="40" value="12"></label>
+    <label>Depth (m) <input id="dD" type="number" min="6" max="40" value="10"></label>
+    <label>Floors <input id="dF" type="number" min="1" max="30" value="2"></label>
+    <label>Walls <select id="dStyle"><option value="house">Painted</option><option value="brick">Brick</option><option value="glass">Glass</option></select></label>
+    <label>Wall colour <input id="dWall" type="color" value="#e8dcc4"></label>
+    <label>Window colour <input id="dGlass" type="color" value="#9cc3d9"></label>
+    <label>Window frames <input id="dFrame" type="color" value="#f4f1ea"></label>
+    <label>Roof <select id="dRoof"><option value="pitched">Pitched</option><option value="flat">Flat</option></select></label>
+    <label>Roof colour <input id="dRoofC" type="color" value="#7a3b2e"></label>
+    <label>Front door <select id="dDoor"></select></label>
+    <label>Doors at the front <select id="dDoors"><option value="1">One</option><option value="2">Two</option><option value="3">Three</option></select></label>
+  </div>
+  <div style="display:flex;gap:8px;margin-top:12px"><button id="dSave" type="button" style="background:#1f6f4a;border-color:#3fd17a">Save design</button><button id="dClose" type="button">Cancel</button></div>
+</div></div>
+<div id="say"></div>
 <div id="auto" hidden><div>
   <h2 style="margin:0 0 4px;font-size:17px">✨ Auto create</h2>
   <p style="margin:0 0 10px;color:var(--muted);font-size:13px">Pick what kind of world you want and it's laid out for you. It opens as a new world (this one stays saved), and you can change anything afterwards.</p>

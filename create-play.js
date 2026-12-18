@@ -18,6 +18,7 @@ import { toLocal, toWorld, STOREY } from './create-building.js';
 import { CARS, WEAPONS, JOBS, weaponMesh, carMesh } from './create-things.js';
 import { loadPeopleKit, buildBody, play as playClip } from './people.js';
 import { makeLook, atAge } from './looks.js';
+import { createScripts } from './create-code.js';
 
 const PR = .3, EYE = 1.62, GRAV = 22;
 
@@ -27,6 +28,11 @@ export function createPlay(ctx) {
   const ui = ctx.ui;   // { hud, health, weapon, prompt, crosshair, flash }
 
   // ───────────────────────── what's solid, what you stand on ─────────────────────────
+  // things placed inside (furniture, stairs, lifts...) stand on a storey, and a script may have moved them
+  const posOf = p => p.live || (p.live0 ||= { x: p.item.x, y: ctx.baseY(p.item), z: p.item.z, turn: -p.item.r * Math.PI / 2 });
+  const localOf = (P, x, z) => { const c = Math.cos(-P.turn), s = Math.sin(-P.turn), dx = x - P.x, dz = z - P.z; return { x: dx * c + dz * s, z: -dx * s + dz * c }; };
+  const solidsOf = d => d.solids || (d.h > 0 ? [[-d.w / 2, d.w / 2, -d.d / 2, d.d / 2]] : []);
+  const extras = [];   // blocks made by world code: { h, mesh, x0, x1, z0, z1, y0, y1, solid }
   const near = (p, x, z, r) => { const R = ctx.rectOf(p.def, p.item.x, p.item.z, p.item.r); return x > R.x0 - r && x < R.x1 + r && z > R.z0 - r && z < R.z1 + r; };
   // can a body of radius r with its feet at `feet` (and `tall` metres high) be at x, z?
   function blocked(x, z, feet, r = PR, tall = 1.7, skipCar = null) {
@@ -39,17 +45,27 @@ export function createPlay(ctx) {
         continue;
       }
       const d = p.def;
+      if (d.layer === 'inside') {
+        const P = posOf(p); if (Math.abs(x - P.x) > d.w + d.d + 1 || Math.abs(z - P.z) > d.w + d.d + 1) continue;
+        const L = localOf(P, x, z);
+        for (const [x0, x1, z0, z1] of solidsOf(d)) if (feet + .35 < P.y + d.h && feet + tall > P.y && L.x > x0 - r && L.x < x1 + r && L.z > z0 - r && L.z < z1 + r) return true;
+        // the body of a staircase: you can walk onto it from its foot, but not into its side or under it
+        if (d.climb && !d.moves) { const c = d.climb(L.x, L.z, d.w); if (c != null && P.y + c > feet + .55 && feet < P.y + c - .3 && feet + tall > P.y) return true; }
+        continue;
+      }
       if (d.layer !== 'object' || d.person || d.pickup || d.vehicle) { if (d.pond && near(p, x, z, -.6)) return true; continue; }
       const h = d.h ?? 3, pad = d.tree ? -.6 : -.05 + r;
       if (feet + .35 < h && near(p, x, z, pad)) return true;
     }
     for (const c of cars) if (c !== skipCar && !c.dead && carHits(c, x, z, r) && feet < 1.4) return true;
+    for (const e of extras) if (e.solid && feet + .35 < e.y1 && feet + tall > e.y0 && x > e.x0 - r && x < e.x1 + r && z > e.z0 - r && z < e.z1 + r) return true;
     return false;
   }
   function carHits(c, x, z, r) { const dx = x - c.x, dz = z - c.z, s = Math.sin(c.yaw), co = Math.cos(c.yaw); const lx = dx * co - dz * s, lz = dx * s + dz * co; return Math.abs(lx) < c.def.wid / 2 + r && Math.abs(lz) < c.def.len / 2 + r; }
   // the highest thing under x, z that you could be standing on from `feet` (you can step up half a metre)
+  let standing = null;   // the inside thing the last floorAt found you on (a lift, a platform...)
   function floorAt(x, z, feet) {
-    let best = 0;
+    let best = 0; standing = null;
     for (const p of placed) {
       const parts = p.obj.userData.parts, d = p.def;
       if (parts) {
@@ -62,7 +78,16 @@ export function createPlay(ctx) {
         }
       } else if (d.layer === 'ground' && !d.road && !d.pond && near(p, x, z, 0)) best = Math.max(best, .12);
       else if (d.layer === 'object' && d.standOn && near(p, x, z, -.1)) { const h = d.h ?? 1; if (h <= feet + .5 && h > best) best = h; }
+      else if (d.layer === 'inside' && (d.standOn || d.climb)) {
+        const P = posOf(p); if (Math.abs(x - P.x) > d.w + d.d || Math.abs(z - P.z) > d.w + d.d) continue;
+        const L = localOf(P, x, z);
+        let y = null;
+        if (d.climb) { const c = d.climb(L.x, L.z, d.w); if (c != null) y = P.y + c; }
+        else if (Math.abs(L.x) < d.w / 2 && Math.abs(L.z) < d.d / 2) y = P.y + d.h;
+        if (y != null && y <= feet + .5 && y > best) { best = y; standing = p; }
+      }
     }
+    for (const e of extras) if (e.solid && x > e.x0 && x < e.x1 && z > e.z0 && z < e.z1 && e.y1 <= feet + .5 && e.y1 > best) { best = e.y1; standing = null; }
     return best;
   }
 
@@ -339,6 +364,7 @@ export function createPlay(ctx) {
     let best = null, bd = 2.6;
     for (const c of cars) if (!c.dead) { const d = Math.hypot(c.x - me.x, c.z - me.z) - c.def.len * .35; if (d < bd) { bd = d; best = { label: `Get in the ${c.def.name.toLowerCase()}`, act: () => enterCar(c) }; } }
     for (const k of pickups) if (!k.taken) { const d = Math.hypot(k.x - me.x, k.z - me.z); if (d < Math.min(bd, 2)) { bd = d; best = { label: `Pick up the ${WEAPONS[k.key].name.toLowerCase()}`, act: () => take(k) }; } }
+    for (const p of placed) if (p.def.layer === 'inside' && (usable.has(p.item.seed) || p.def.usable)) { const P = posOf(p); const d = Math.hypot(P.x - me.x, P.z - me.z) - Math.max(p.def.w, p.def.d) * .4; if (d < Math.min(bd, 2) && Math.abs(P.y - me.feet) < 2.5) { bd = d; best = usable.has(p.item.seed) ? { label: `Use the ${p.def.name.toLowerCase()}`, act: () => scripts.event(p.item.seed, 'use') } : { label: 'Use the phone', act: () => ctx.hint('☎️ You pick up the phone. The dial tone hums. (Phones can do more with code: give it a script with on(\'use\', ...))') }; } }
     for (const n of npcs) if (!n.dead && n.J.heals) { const d = Math.hypot(n.x - me.x, n.z - me.z); if (d < Math.min(bd, 2.2) && me.hp < 100) { bd = d; best = { label: 'Ask the doctor to patch you up', act: () => { me.hp = 100; hud(); ctx.hint('The doctor patches you up. Full health.'); } }; } }
     return best;
   }
@@ -347,6 +373,61 @@ export function createPlay(ctx) {
   function die() {
     me.dead = 2.5; me.hp = 0; if (driving) leaveCar(); ctx.hint('You were killed. Starting again where you began…');
   }
+
+  // ───────────────────────── code: things that move by their scripts, and world code ─────────────────────────
+  const usable = new Set();
+  const bySeed = new Map();
+  const scripts = createScripts({
+    onError: er => ctx.codeError?.(er),
+    onFrame: m => {
+      if (!on) return;
+      if (m.uses) for (const id of m.uses) usable.add(id);
+      for (const mv of m.moves || []) {
+        const p = bySeed.get(mv.id); if (!p) continue;
+        const P = posOf(p), was = { ...P };
+        p.live = { x: mv.x, y: mv.y, z: mv.z, turn: mv.turn };
+        p.obj.position.set(mv.x, mv.y, mv.z); p.obj.rotation.y = mv.turn;
+        // carry you along if you're standing on it
+        if (rideOn === p && !driving) { me.x += mv.x - was.x; me.z += mv.z - was.z; me.feet += mv.y - was.y; if (mv.y > was.y) me.vy = 0; }
+      }
+      for (const t of m.says || []) ctx.say?.(t);
+      for (const b of m.builds || []) codeBuild(b);
+    },
+  });
+  let rideOn = null;
+  function codeBuild(b) {
+    if (b.op === 'box') {
+      const o = b.o, w = +o.w || 1, h = +o.h || 1, d = +o.d || 1, x = +o.x || 0, y = o.y != null ? +o.y : h / 2, z = +o.z || 0;
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: new THREE.Color(o.colour || o.color || '#cccccc'), roughness: .7 }));
+      mesh.position.set(x, y, z); mesh.castShadow = mesh.receiveShadow = true; scene.add(mesh);
+      extras.push({ h: b.h, mesh, w, hh: h, d, x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, y0: y - h / 2, y1: y + h / 2, solid: o.solid !== false });
+      solidCache?.push(mesh);
+    } else if (b.op === 'move') {
+      const e = extras.find(e => e.h === b.h); if (!e) { const p = temps.get(b.h); if (p) { const P = posOf(p); p.live = { ...P, ...pick(b.o) }; p.obj.position.set(p.live.x, p.live.y, p.live.z); p.obj.rotation.y = p.live.turn; } return; }
+      const o = b.o, m = e.mesh; if (o.x != null) m.position.x = +o.x; if (o.y != null) m.position.y = +o.y; if (o.z != null) m.position.z = +o.z;
+      Object.assign(e, { x0: m.position.x - e.w / 2, x1: m.position.x + e.w / 2, z0: m.position.z - e.d / 2, z1: m.position.z + e.d / 2, y0: m.position.y - e.hh / 2, y1: m.position.y + e.hh / 2 });
+    } else if (b.op === 'remove') {
+      const i = extras.findIndex(e => e.h === b.h); if (i >= 0) { scene.remove(extras[i].mesh); extras.splice(i, 1); return; }
+      const p = temps.get(b.h); if (p) { ctx.unplaceTemp(p); temps.delete(b.h); }
+    } else if (b.op === 'place') {
+      const p = ctx.placeTemp?.(b.id, b.o); if (p) { temps.set(b.h, p); if (p.def.person) spawnNpc(p); else if (p.def.vehicle) spawnCar(p); else if (p.def.pickup) pickups.push({ p, key: p.def.weapon, x: p.item.x, z: p.item.z, taken: false }); }
+    }
+  }
+  const pick = o => { const r = {}; for (const k of ['x', 'y', 'z', 'turn']) if (o[k] != null) r[k] = +o[k]; return r; };
+  const temps = new Map();
+  function loadScripts() {
+    usable.clear(); bySeed.clear();
+    const units = [];
+    for (const p of placed) {
+      const code = p.item.code ?? p.def.script; if (!code) continue;
+      bySeed.set(p.item.seed, p);
+      const P = posOf(p), b = ctx.buildingAt?.(P.x, P.z);
+      units.push({ id: p.item.seed, code, me: { x: P.x, y: P.y, z: P.z, turn: P.turn, name: p.item.name || `${p.def.name} ${p.item.seed}`, base: P.y, top: b ? Math.max(P.y, (b.storeys - 1) * STOREY + .05) : P.y + 6 } });
+    }
+    const wc = ctx.worldCode?.(); if (wc && wc.trim()) units.push({ id: 'world', code: wc, world: true, me: { x: 0, y: 0, z: 0, turn: 0, name: 'world' } });
+    if (units.length) scripts.load(units, playerState());
+  }
+  const playerState = () => ({ x: me.x, y: me.feet, z: me.z, health: me.hp });
 
   // ───────────────────────── start, stop, each frame ─────────────────────────
   const playHint = 'Playing · WASD to move, drag to look, Space to jump · E to use (cars, weapons, doctors) · click to shoot, Q or 1-6 to switch weapon, R to reload · Esc to stop';
@@ -360,17 +441,21 @@ export function createPlay(ctx) {
     }
     hold(null); hud(); ctx.hint(playHint);
     if (ui) ui.hud.hidden = false;
+    extras.length = 0; temps.clear(); rideOn = null; loadScripts();
     loadPeopleKit().then(k => { kit = k; if (on) for (const n of npcs) dressNpc(n); }).catch(() => { });
   }
   function stop() {
     on = false; if (view) { camera.remove(view); view = null; }
     for (const n of npcs) scene.remove(n.hit); for (const c of cars) scene.remove(c.hitbox); for (const b of bolts) scene.remove(b.m); for (const f of fx) scene.remove(f.o);
+    for (const e of extras) scene.remove(e.mesh); extras.length = 0; scripts.stop(); for (const p of temps.values()) ctx.unplaceTemp?.(p); temps.clear();
+    for (const p of placed) { p.live = null; p.live0 = null; }
     npcs = []; cars = []; bolts = []; fx = []; driving = null;
     if (ui) { ui.hud.hidden = true; ui.prompt.textContent = ''; }
   }
-  let firing = false;
+  let firing = false, touched = null;
   function update(dt) {
     if (!on) return; t += dt;
+    scripts.tick(dt, playerState());
     if (me.dead) { me.dead -= dt; if (me.dead <= 0) { const keep = { guns: me.guns, ammo: me.ammo }; spawn(); me.guns = keep.guns; me.ammo = keep.ammo; hold(Object.keys(me.guns)[0] || null); ctx.hint(playHint); } }
     me.cool -= dt;
     if (me.reloading > 0) { me.reloading -= dt; if (me.reloading <= 0) { me.ammo[me.gun] = WEAPONS[me.gun].mag; } hud(); }
@@ -394,6 +479,10 @@ export function createPlay(ctx) {
       if ((keys.Space || keys.jump) && me.feet <= fl + .02) me.vy = 6.5;
       me.vy -= GRAV * dt; me.feet += me.vy * dt;
       if (me.feet <= fl) { me.feet = fl; me.vy = 0; }
+      rideOn = me.feet <= fl + .05 ? standing : null;
+      if (rideOn && rideOn !== touched) { touched = rideOn; if (bySeed.has(rideOn.item.seed)) scripts.event(rideOn.item.seed, 'touch'); } else if (!rideOn) touched = null;
+      // an escalator carries you up
+      if (rideOn?.def.push) { const P = posOf(rideOn), dx = Math.sin(P.turn + Math.PI) * rideOn.def.push * dt, dz = Math.cos(P.turn + Math.PI) * rideOn.def.push * dt; if (!blocked(me.x + dx, me.z + dz, me.feet)) { me.x += dx; me.z += dz; } }
       // don't jump your head through a ceiling
       if (me.vy > 0 && blocked(me.x, me.z, me.feet + .3, PR, 1.7)) me.vy = 0;
       camera.position.set(me.x, me.feet + EYE, me.z); camera.rotation.set(me.pitch, me.yaw, 0, 'YXZ');
@@ -401,7 +490,8 @@ export function createPlay(ctx) {
     }
     // doors open for anyone who comes up to them
     const bodies = [{ x: me.x, z: me.z }, ...npcs.filter(n => !n.dead)];
-    for (const p of placed) { const parts = p.obj.userData.parts; if (!parts) continue; for (const d of parts.doors) { const w = toWorld(p.item, d.x, d.z); const open = bodies.some(b => Math.hypot(b.x - w.x, b.z - w.z) < 2.4); d.open += ((open ? 1 : 0) - d.open) * Math.min(1, dt * 5); d.pivot.rotation.y = -d.open * 1.45; } }
+    for (const p of placed) { const parts = p.obj.userData.parts; if (!parts) continue; for (const d of parts.doors) { const w = toWorld(p.item, d.x, d.z); const open = bodies.some(b => Math.hypot(b.x - w.x, b.z - w.z) < 2.4); d.open += ((open ? 1 : 0) - d.open) * Math.min(1, dt * 5); for (const pv of d.pivots || [d.pivot]) pv.rotation.y = -(pv.userData.side ?? -1) * -d.open * 1.45; } }
+    for (const p of placed) { const dd = p.obj.userData.door; if (!dd) continue; const P = posOf(p); const open = bodies.some(b => Math.hypot(b.x - P.x, b.z - P.z) < 1.9) && Math.abs(P.y - me.feet) < 2.5; dd.open = (dd.open || 0) + ((open ? 1 : 0) - (dd.open || 0)) * Math.min(1, dt * 5); for (const pv of dd.pivots) { if (dd.sliding) pv.position.x = pv.userData.side * dd.width / 2 + pv.userData.side * dd.open * dd.width * .95; else pv.rotation.y = -pv.userData.side * dd.open * 1.45; } }
     // people
     for (const n of npcs) { updateNpc(n, dt); if (n.body) n.body.mixer.update(dt); }
     if (kit) for (const n of npcs) if (!n.body) dressNpc(n);
@@ -444,6 +534,6 @@ export function createPlay(ctx) {
   function fireDown() { firing = true; yourShot(); }
   function fireUp() { firing = false; }
   function look(dx, dy) { if (driving || !me) return; me.yaw -= dx * .005; me.pitch = THREE.MathUtils.clamp(me.pitch - dy * .005, -1.3, 1.3); }
-  return { los: (a, b) => clearLine(a, b), start, stop, update, key, fireDown, fireUp, look, use: () => key('KeyE'), cycle, get on() { return on; }, get me() { return me; }, get npcs() { return npcs; }, get cars() { return cars; }, get driving() { return driving; }, blocked, floorAt, get kit() { return kit; }, hurt };
+  return { get riding() { return rideOn?.def.id || null; }, los: (a, b) => clearLine(a, b), start, stop, update, key, fireDown, fireUp, look, use: () => key('KeyE'), cycle, get on() { return on; }, get me() { return me; }, get npcs() { return npcs; }, get cars() { return cars; }, get driving() { return driving; }, blocked, floorAt, get kit() { return kit; }, hurt };
 }
 void STOREY; void carMesh;

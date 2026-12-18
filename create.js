@@ -16,7 +16,9 @@ import { treeMesh } from './trees.js';
 import { PLANTS, TREE_SHAPE } from './botany.js';
 import { digPond, holeMaterial, pondSlotsFree } from './ponds.js';
 import { makeId } from './world-ids.js';
-import { makeBuilding, toLocal } from './create-building.js';
+import { makeBuilding, toLocal, toWorld, STOREY, DOOR_STYLES } from './create-building.js';
+import { INSIDE, LIFT_SCRIPT, SIDEWAYS_LIFT_SCRIPT } from './create-inside.js';
+import { createScripts, EXAMPLES } from './create-code.js';
 import { CARS, carMesh, WEAPONS, weaponPickup, JOBS, personFigure, crates, barrier, sandbags, container } from './create-things.js';
 import { createPlay } from './create-play.js';
 import { autoCreate, THEMES, SIZES } from './create-auto.js';
@@ -84,7 +86,8 @@ function sign(g, text, w, x, y, z, bg, fg) { const e = new THREE.Mesh(new THREE.
 
 // a house, a shop, an office: hollow, so you can go in: walls with windows, a real door at the front (+z), floors,
 // stairs, furniture and a roof (create-building.js)
-function building(spec) { return makeBuilding({ mat, facade, sign, pitchedRoof }, spec); }
+let BUILD_HOLES = [], BUILD_ITEM = null;   // (set by build() while it makes a building: see holesFor)
+function building(spec) { return makeBuilding({ mat, facade, sign, pitchedRoof }, { ...spec, door: BUILD_ITEM?.door || spec.door }, BUILD_HOLES); }
 
 // ───────────────────────── roads (10 m tiles) ─────────────────────────
 const ASPHALT = 0x3b3d40, PAVE = 0xb8b2a6, KERB = .12;
@@ -124,6 +127,15 @@ const CATALOGUE = [
   P('hospital', 'Buildings', 'Hospital', '🏥', 24, 20, { cls: 'BLD', kind: 'HSP', mat: 'CON.GLS', maker: 'Westhaven Builders', materials: { concrete: 40, glass: 16, steel: 12 }, make: () => building({ kind: 'hospital', w: 24, d: 20, floors: 4, wall: 0xf4f4f0, glass: 0x9cc3d9, label: '✚ HOSPITAL', labelBg: '#ffffff', labelFg: '#d62828' }) }),
   P('police', 'Buildings', 'Police station', '🚓', 16, 12, { cls: 'BLD', kind: 'POL', mat: 'BRK.GLS', maker: 'Westhaven Builders', materials: { bricks: 16, glass: 5, steel: 3 }, make: () => building({ kind: 'police', w: 16, d: 12, floors: 2, wall: 0xd9d4c7, label: 'POLICE', labelBg: '#1d4ed8' }) }),
   P('fire', 'Buildings', 'Fire station', '🚒', 16, 14, { cls: 'BLD', kind: 'FIR', mat: 'BRK.STL', maker: 'Westhaven Builders', materials: { bricks: 16, steel: 6, glass: 3 }, make: () => { const g = building({ kind: 'fire', w: 16, d: 14, floors: 2, wall: 0xc8b8a0, style: 'brick', label: 'FIRE STATION', labelBg: '#d62828' }); for (const x of [-4.5, 4.5]) B(g, 4, 3.6, .15, x, 1.8, 7.05, 0xc1121f); return g; } }),
+  P('villa', 'Homes', 'Modern villa', '🏝️', 16, 12, { cls: 'BLD', kind: 'HSE', mat: 'CON.GLS', maker: 'Westhaven Builders', materials: { concrete: 14, glass: 8, steel: 3 }, make: () => building({ kind: 'house', w: 16, d: 12, floors: 2, wall: 0xf5f3ee, glass: 0x7fa7c2, frame: 0x2b2b2b, style: 'glass', door: 'glass', doors: [-3] }) }),
+  P('cabin', 'Homes', 'Log cabin', '🪵', 9, 7, { cls: 'BLD', kind: 'HSE', mat: 'WOD', maker: 'Northwood Sawmills', materials: { timber: 12, glass: 1 }, make: () => building({ kind: 'house', w: 9, d: 7, floors: 1, wall: 0x8b5a2b, glass: 0x9cc3d9, frame: 0x5a3a1e, style: 'brick', roof: 0x4e3221, rise: 2.4, door: 'wood', inside: 0xd8c3a0, floorColour: 0x8b5a2b }) }),
+  P('townhouse', 'Homes', 'Townhouse', '🏚️', 7, 10, { cls: 'BLD', kind: 'HSE', mat: 'BRK', maker: 'Westhaven Builders', materials: { bricks: 14, timber: 4, glass: 3 }, make: () => building({ kind: 'house', w: 7, d: 10, floors: 3, wall: 0x8c4a3a, glass: 0x9cc3d9, frame: 0xf4f1ea, style: 'brick', roof: 0x3d3d3d, rise: 2.2, door: 'red' }) }),
+  P('towerflats', 'Homes', 'Tower block', '🏬', 18, 16, { cls: 'BLD', kind: 'APT', mat: 'CON.GLS', maker: 'Westhaven Builders', materials: { concrete: 60, steel: 16, glass: 20 }, make: () => building({ kind: 'flats', w: 18, d: 16, floors: 10, wall: 0xb9b4aa, glass: 0x7fa7c2, frame: 0x6f6f6a, style: 'house', door: 'metal', doors: [-2, 2] }) }),
+  P('office-glass', 'Buildings', 'Glass office', '🔷', 16, 14, { cls: 'BLD', kind: 'OFF', mat: 'STL.GLS', maker: 'Westhaven Builders', materials: { steel: 30, glass: 50 }, make: () => building({ kind: 'office', w: 16, d: 14, floors: 8, wall: 0x2f4a62, glass: 0x5aa0c8, frame: 0x1e2a36, style: 'glass', door: 'glass', doors: [0], label: 'OFFICES', labelBg: '#1e2a36' }) }),
+  P('office-park', 'Buildings', 'Business park', '🏢', 30, 16, { cls: 'BLD', kind: 'OFF', mat: 'BRK.GLS', maker: 'Westhaven Builders', materials: { bricks: 30, glass: 20, steel: 10 }, make: () => building({ kind: 'office', w: 30, d: 16, floors: 2, wall: 0xd9d4c7, glass: 0x7fa7c2, frame: 0x3a3a3a, style: 'glass', door: 'double', doors: [-8, 8] }) }),
+  P('skyscraper', 'Buildings', 'Skyscraper', '🌆', 20, 20, { cls: 'BLD', kind: 'OFF', mat: 'STL.GLS', maker: 'Westhaven Builders', materials: { steel: 120, glass: 140, concrete: 60 }, make: () => building({ kind: 'office', w: 20, d: 20, floors: 24, wall: 0x22303c, glass: 0x6fb0d8, frame: 0x101820, style: 'glass', door: 'glass', doors: [-2, 2] }) }),
+  P('factory', 'Buildings', 'Factory', '🏭', 26, 18, { cls: 'BLD', kind: 'IND', mat: 'STL.BRK', maker: 'Westhaven Builders', materials: { steel: 30, bricks: 24 }, make: () => building({ kind: 'warehouse', w: 26, d: 18, floors: 2, wall: 0x9b5a3c, glass: 0x5d7488, frame: 0x3a3a3a, style: 'brick', door: 'metal', doors: [-7, 0, 7], label: 'FACTORY', labelBg: '#3a3a3a', inside: 0xa8a8a2, floorColour: 0x6f6f6a }) }),
+  P('garage', 'Buildings', 'Garage workshop', '🔧', 10, 8, { cls: 'BLD', kind: 'IND', mat: 'STL.CON', maker: 'Westhaven Builders', materials: { steel: 6, concrete: 6 }, make: () => building({ kind: 'warehouse', w: 10, d: 8, floors: 1, wall: 0x7d8790, glass: 0x5d7488, frame: 0x5a636b, style: 'brick', door: 'metal', doors: [-2.5, 2.5], label: 'GARAGE', labelBg: '#3a4048', inside: 0xa8a8a2, floorColour: 0x6f6f6a }) }),
   P('road', 'Roads', 'Road', '🛣️', 10, 10, { layer: 'ground', snap: 10, road: true, cls: 'LND', kind: 'ROD', mat: 'ASP', maker: 'Westhaven Highways', materials: { asphalt: 6, 'paving slabs': 4 }, make: road.straight }),
   P('cross', 'Roads', 'Crossroads', '➕', 10, 10, { layer: 'ground', snap: 10, road: true, cls: 'LND', kind: 'ROD', mat: 'ASP', maker: 'Westhaven Highways', materials: { asphalt: 8, 'paving slabs': 2 }, make: road.cross }),
   P('tee', 'Roads', 'T-junction', '⊤', 10, 10, { layer: 'ground', snap: 10, road: true, cls: 'LND', kind: 'ROD', mat: 'ASP', maker: 'Westhaven Highways', materials: { asphalt: 7, 'paving slabs': 3 }, make: road.tee }),
@@ -158,8 +170,50 @@ const CATALOGUE = [
   ...Object.entries(JOBS).map(([k, j]) => P('person-' + k, 'People', j.name, j.icon, 1, 1, { cls: 'PER', kind: { resident: 'RES', shopkeeper: 'SHK', waiter: 'WTR', doctor: 'DOC', teacher: 'TCH', office: 'OFC', builder: 'BLR', jogger: 'JOG', firefighter: 'FFR', police: 'POL', soldier: 'SOL', gangster: 'GNG', raider: 'RAI', blasterman: 'BLT' }[k] || 'RES', mat: 'HUM', maker: 'born in Westhaven', materials: {}, person: true, job: k, free: true, make: () => personFigure(k) })),
   // ── weapons: on a stand, to pick up when you play
   ...Object.entries(WEAPONS).map(([k, w]) => P('wpn-' + k, 'Weapons', w.name, w.icon, 1, 1, { cls: 'PRD', kind: w.kind, mat: w.mat, maker: w.maker, materials: { steel: 1 }, pickup: true, weapon: k, free: true, make: () => weaponPickup(k) })),
+  // ── inside: stairs, lifts, walls, doors and furniture (create-inside.js); you place these yourself, a storey at a time
+  ...INSIDE.map(t => P(t.id, ['Staircases', 'Lifts & platforms'].includes(t.sub) ? 'Stairs & lifts' : 'Furniture', t.name, t.icon, t.w, t.d, { ...t, layer: 'inside', snap: .5, cls: 'PRD',
+    kind: { Staircases: 'STR', 'Lifts & platforms': 'LFT', 'Walls & doors': t.door ? 'DOR' : 'WAL', Chairs: 'CHR', Tables: 'TBL', 'Sofas & beds': 'SOF', 'TVs & screens': 'TVS', Phones: 'PHN', Kitchen: 'KIT', Bathroom: 'BTH', Storage: 'STO', Lights: 'LGT', Decor: 'DEC' }[t.sub] || 'FRN',
+    mat: t.mat || 'WOD', maker: makerOf(t), materials: t.materials || { timber: 1 } })),
 ];
+function makerOf(t) {
+  if (['Staircases', 'Lifts & platforms'].includes(t.sub) && /STL|GLS/.test(t.mat || '')) return 'Ironforge Steel (frames), Clearview Glassworks (glass)';
+  if (['TVs & screens', 'Phones'].includes(t.sub)) return 'Atlas Dynamics';
+  if (t.sub === 'Bathroom' || /CER|STN/.test(t.mat || '')) return 'Deepstone Quarries';
+  if (t.sub === 'Lights') return 'Spark & Pipe Utilities';
+  if (/FAB|LTH/.test(t.mat || '')) return 'Loomhouse Textiles, Northwood Sawmills';
+  if (/STL/.test(t.mat || '')) return 'Ironforge Steel';
+  return 'Northwood Sawmills';
+}
+// titles and the groups under them
+const SUBS = {
+  cottage: 'Houses', house: 'Houses', terrace: 'Houses', bungalow: 'Houses', mansion: 'Houses', villa: 'Houses', cabin: 'Houses', townhouse: 'Houses',
+  flats: 'Flats', towerflats: 'Flats',
+  shop: 'Shops & food', cafe: 'Shops & food', supermarket: 'Shops & food',
+  office: 'Offices', 'office-glass': 'Offices', 'office-park': 'Offices', skyscraper: 'Offices',
+  school: 'Public buildings', hospital: 'Public buildings', police: 'Public buildings', fire: 'Public buildings',
+  warehouse: 'Industrial', factory: 'Industrial', garage: 'Industrial',
+  pavement: 'Paving', plaza: 'Paving', lawn: 'Ground', pond: 'Ground', hedge: 'Flowers & hedges',
+  bench: 'Seats & tables', picnic: 'Seats & tables', lamp: 'Street things', bin: 'Street things', busstop: 'Street things', railing: 'Street things', fountain: 'Features & play', swings: 'Features & play',
+  crates: 'Cover', barrier: 'Cover', sandbags: 'Cover', container: 'Cover',
+};
+for (const p of CATALOGUE) {
+  if (['Homes', 'Buildings'].includes(p.cat) || p.id === 'warehouse') { p.cat = 'Buildings'; p.building = true; }
+  if (p.id === 'fountain') p.building = false;
+  p.sub ||= SUBS[p.id] || (p.cat === 'Roads' ? 'Roads' : p.tree ? 'Trees' : p.id.startsWith('bed-') ? 'Flowers & hedges' : p.vehicle ? (CARS[p.car]?.police || CARS[p.car]?.taxi || p.car === 'van' ? 'Service vehicles' : 'Cars')
+    : p.person ? ({ police: 'Services', doctor: 'Services', firefighter: 'Services', soldier: 'Fighters', gangster: 'Fighters', raider: 'Fighters', blasterman: 'Fighters' }[p.job] || 'Everyday') : p.pickup ? ({ blaster: 'Energy', plasma: 'Energy', rocket: 'Heavy' }[p.weapon] || 'Guns') : 'Other');
+}
+const TITLES = ['Buildings', 'Furniture', 'Stairs & lifts', 'Roads', 'Nature', 'Park', 'Vehicles', 'People', 'Weapons', 'Combat'];
 const BY_ID = Object.fromEntries(CATALOGUE.map(p => [p.id, p]));
+// houses you design yourself (Buildings > Your designs): kept with the world, and in your library on this device
+const DESIGNS_KEY = 'create:designs';
+function designDef(id, spec) {
+  const d = P('custom-' + id, 'Buildings', spec.name || 'My house', spec.icon || '🏡', Math.round(spec.w), Math.round(spec.d), { sub: 'Your designs', building: true, custom: id, spec, cls: 'BLD', kind: 'HSE', mat: spec.style === 'glass' ? 'STL.GLS' : 'BRK.WOD', maker: 'Westhaven Builders (to your design)',
+    materials: { bricks: Math.round(spec.w * spec.d * spec.floors / 12), glass: spec.floors * 2, timber: 3 }, make: () => building({ kind: spec.kind || 'house', w: spec.w, d: spec.d, floors: spec.floors, wall: spec.wall, glass: spec.glass, frame: spec.frame, style: spec.style, roof: spec.roof === 'flat' ? null : spec.roofColour, rise: Math.min(3, spec.w / 5), door: spec.door, doors: spec.doors }) });
+  return d;
+}
+function registerDesign(id, spec) { const d = designDef(id, spec); const i = CATALOGUE.findIndex(p => p.id === d.id); if (i >= 0) CATALOGUE[i] = d; else CATALOGUE.push(d); BY_ID[d.id] = d; return d; }
+function libraryDesigns() { try { return JSON.parse(localStorage.getItem(DESIGNS_KEY)) || {}; } catch { return {}; } }
+for (const [id, spec] of Object.entries(libraryDesigns())) registerDesign(id, spec);
 function flowerBed(key) {
   const g = new THREE.Group(); B(g, 4, .18, 2, 0, .09, 0, 0x4a3426, false);
   const s = PLANTS[key], tall = key === 'sunflower' ? 1.7 : key === 'lavender' ? .5 : .45;
@@ -176,9 +230,17 @@ const sizeOf = (def, r) => (r % 2 ? [def.d, def.w] : [def.w, def.d]);
 const rectOf = (def, x, z, r) => { const [w, d] = sizeOf(def, r); return { x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2 }; };
 const overlap = (a, b) => a.x0 < b.x1 - .01 && a.x1 > b.x0 + .01 && a.z0 < b.z1 - .01 && a.z1 > b.z0 + .01;
 // can this go here? ground can't overlap ground; objects can't overlap objects, and don't stand on roads or in ponds
-function blocked(def, x, z, r, skip) {
+function blocked(def, x, z, r, skip, storey = Math.max(0, viewStorey)) {
   const R = rectOf(def, x, z, r);
-  for (const p of placed) { if (p === skip) continue; const Q = rectOf(p.def, p.item.x, p.item.z, p.item.r);
+  if (def.layer === 'inside') {
+    const b = buildingAt(x, z, skip?.def.building ? skip : null);
+    if (storey > 0 && (!b || storey >= b.storeys)) return b ? `That building only has ${b.storeys} floor${b.storeys > 1 ? 's' : ''}` : 'Upstairs things go inside a building';
+    if (def.cut && (!b || storey >= b.storeys - 1)) return b ? 'Stairs and lifts need a floor above them' : 'Stairs and lifts go inside a building with more than one floor';
+    if (b) { const I = b.parts.inner, c = [toLocal(b.p.item, R.x0, R.z0), toLocal(b.p.item, R.x1, R.z1)]; if (Math.min(c[0].x, c[1].x) < I.x0 - .01 || Math.max(c[0].x, c[1].x) > I.x1 + .01 || Math.min(c[0].z, c[1].z) < I.z0 - .01 || Math.max(c[0].z, c[1].z) > I.z1 + .01) return 'That would go through the wall'; }
+    for (const p of placed) { if (p === skip || p.def.layer !== 'inside' || (p.item.s || 0) !== storey) continue; if (overlap(R, rectOf(p.def, p.item.x, p.item.z, p.item.r))) return `There's already a ${p.def.name.toLowerCase()} there`; }
+    return null;
+  }
+  for (const p of placed) { if (p === skip || p.def.layer === 'inside') continue; const Q = rectOf(p.def, p.item.x, p.item.z, p.item.r);
     if (!overlap(R, Q)) continue;
     if (p.def.layer === def.layer) return `There's already a ${p.def.name.toLowerCase()} there`;
     const g = def.layer === 'ground' ? def : p.def, o = def.layer === 'ground' ? p.def : def; if (g.pond) return 'That would be in the pond'; if (g.road && !o.free) return 'That would be in the road'; }
@@ -188,11 +250,49 @@ function blocked(def, x, z, r, skip) {
 const idOf = (def, item) => makeId(def.cls, def.kind, def.mat, 'PLR', `create:${world.id}:${item.seed}`);
 function build(item) {
   const def = BY_ID[item.p]; if (!def) return null;
-  const obj = def.make(item); obj.position.set(item.x, 0, item.z); obj.rotation.y = -item.r * Math.PI / 2;
+  if (def.building) { BUILD_HOLES = holesFor(item, def); BUILD_ITEM = item; }
+  let obj; try { obj = def.make(item); } finally { BUILD_HOLES = []; BUILD_ITEM = null; }
+  obj.position.set(item.x, def.layer === 'inside' ? baseY(item) : 0, item.z); obj.rotation.y = -item.r * Math.PI / 2;
   obj.traverse(o => { o.userData.item = item; }); scene.add(obj);
   const p = { item, def, obj };
   if (def.pond) { const [w, d] = sizeOf(def, item.r); p.pond = digPond(scene, { x: item.x, z: item.z, rx: w / 2, rz: d / 2, rim: .01, level: -.3, bed: -1.4, materials: [groundMat] }); }
-  placed.push(p); return p;
+  placed.push(p); cutaway(p); return p;
+}
+// ---- inside things: the storey they stand on, the building they're in, and the holes their stairs and lifts cut
+function buildingAt(x, z, skip) {
+  for (const p of placed) { if (p === skip || !p.def.building) continue; const parts = p.obj.userData.parts; if (!parts) continue; const L = toLocal(p.item, x, z), I = parts.inner; if (L.x > I.x0 && L.x < I.x1 && L.z > I.z0 && L.z < I.z1) return { p, parts, storeys: parts.storeys }; }
+  return null;
+}
+function baseY(item) { const s = item.s || 0; return s * STOREY + (s > 0 || buildingAt(item.x, item.z) ? .05 : 0); }
+function holesFor(bItem, bDef) {
+  const out = [], R = rectOf(bDef, bItem.x, bItem.z, bItem.r), floors = bDef.spec?.floors ?? null;
+  for (const it of world.items) {
+    const d = BY_ID[it.p]; if (!d?.cut || d.layer !== 'inside') continue;
+    const Q = rectOf(d, it.x, it.z, it.r); if (Q.x0 < R.x0 || Q.x1 > R.x1 || Q.z0 < R.z0 || Q.z1 > R.z1) continue;
+    const c = [toLocal(bItem, Q.x0, Q.z0), toLocal(bItem, Q.x1, Q.z1)], s = it.s || 0;
+    out.push({ x0: Math.min(c[0].x, c[1].x), x1: Math.max(c[0].x, c[1].x), z0: Math.min(c[0].z, c[1].z), z1: Math.max(c[0].z, c[1].z), from: s + 1, to: d.cut === 'shaft' ? 99 : s + 1 });
+  }
+  void floors; return out;
+}
+// a staircase or lift was put in, moved or taken out: the buildings round it remake their floors
+function refreshBuildingsAt(...pts) {
+  const hit = new Set(); for (const [x, z] of pts) { const b = buildingAt(x, z); if (b) hit.add(b.p); }
+  for (const p of hit) { const it = p.item; unbuild(p); build(it); }
+}
+// seeing inside: everything above the storey you're working on is cut away
+let viewStorey = -1;
+function cutaway(p) {
+  const k = viewStorey;
+  if (p.def.building) p.obj.traverse(o => { if (o.userData.storey != null) o.visible = k < 0 || o.userData.storey <= k; });
+  else if (p.def.layer === 'inside') p.obj.visible = k < 0 || (p.item.s || 0) <= k;
+}
+function setStorey(k) {
+  const max = Math.max(0, ...placed.filter(p => p.def.building).map(p => p.obj.userData.parts?.storeys || 1)) - 1;
+  viewStorey = THREE.MathUtils.clamp(k, -1, Math.max(0, max));
+  $('stName').textContent = viewStorey < 0 ? 'Outside' : viewStorey === 0 ? 'Ground floor' : `Floor ${viewStorey}`;
+  for (const p of placed) cutaway(p);
+  plane.constant = -(Math.max(0, viewStorey) * STOREY + (viewStorey > 0 ? .05 : 0));
+  if (lastPointer) hover(...lastPointer);
 }
 function unbuild(p) { scene.remove(p.obj); p.pond?.remove(); const i = placed.indexOf(p); if (i >= 0) placed.splice(i, 1); }
 function rebuildAll() { for (const p of [...placed]) unbuild(p); for (const it of world.items) build(it); refreshInfo(); }
@@ -212,14 +312,14 @@ function placeCamera() {
 }
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hitP = new THREE.Vector3();
 function groundAt(cx, cy) { ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); return ray.ray.intersectPlane(plane, hitP) ? hitP.clone() : null; }
-function pickAt(cx, cy) { ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); const hits = ray.intersectObjects(placed.map(p => p.obj), true); const objHit = hits.find(h => h.object.userData.item && BY_ID[h.object.userData.item.p].layer === 'object') || hits[0]; return objHit ? placed.find(p => p.item === objHit.object.userData.item) : null; }
+function pickAt(cx, cy) { ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); const hits = ray.intersectObjects(placed.map(p => p.obj).filter(o => o.visible), true).filter(h => { let o = h.object; while (o) { if (!o.visible) return false; o = o.parent; } return true; }); const objHit = hits.find(h => h.object.userData.item && BY_ID[h.object.userData.item.p].layer === 'object') || hits[0]; return objHit ? placed.find(p => p.item === objHit.object.userData.item) : null; }
 
 // ───────────────────────── tools: place, select, move ─────────────────────────
 let tool = null;            // { def, r } while placing
 let selected = null, moving = false;
 let ghost = null, ghostOK = true;
 const outline = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineBasicMaterial({ color: 0x3fd17a })); outline.visible = false; scene.add(outline);
-function showOutline(def, x, z, r, ok, h = 0) { const [w, d] = sizeOf(def, r); outline.visible = true; outline.scale.set(w, Math.max(.3, h), d); outline.position.set(x, Math.max(.3, h) / 2, z); outline.material.color.set(ok ? 0x3fd17a : 0xff4d4d); }
+function showOutline(def, x, z, r, ok, h = 0, y0 = 0) { const [w, d] = sizeOf(def, r); outline.visible = true; outline.scale.set(w, Math.max(.3, h), d); outline.position.set(x, y0 + Math.max(.3, h) / 2, z); outline.material.color.set(ok ? 0x3fd17a : 0xff4d4d); }
 function snap(def, v, r) { const s = def.snap; const [w, d] = sizeOf(def, r); return { x: Math.round((v.x - w / 2) / s) * s + w / 2, z: Math.round((v.z - d / 2) / s) * s + d / 2 }; }
 function startPlacing(def) {
   cancelTool(); select(null); tool = { def, r: 0 };
@@ -229,32 +329,36 @@ function startPlacing(def) {
 }
 function cancelTool() { if (ghost) { scene.remove(ghost); ghost = null; } tool = null; moving = false; outline.visible = false; $('why').textContent = ''; document.querySelectorAll('.cat-item').forEach(b => b.classList.remove('on')); hint(''); }
 let lastPointer = null;
+// the height a thing being placed stands at: inside things on the storey you're working on
+function placeY(def, x, z) { if (def.layer !== 'inside') return 0; const k = Math.max(0, viewStorey); return k * STOREY + (k > 0 || buildingAt(x, z) ? .05 : 0); }
 function hover(cx, cy) {
   lastPointer = [cx, cy];
   const g = groundAt(cx, cy); if (!g) return;
-  if (tool) { const { x, z } = snap(tool.def, g, tool.r); ghost.position.set(x, 0, z); ghost.rotation.y = -tool.r * Math.PI / 2; const why = blocked(tool.def, x, z, tool.r); ghostOK = !why; showOutline(tool.def, x, z, tool.r, ghostOK, 0); $('why').textContent = why || ''; }
-  else if (moving && selected) { const { x, z } = snap(selected.def, g, selected.item.r); selected.obj.position.set(x, 0, z); const why = blocked(selected.def, x, z, selected.item.r, selected); ghostOK = !why; showOutline(selected.def, x, z, selected.item.r, ghostOK); $('why').textContent = why || ''; }
+  if (tool) { const { x, z } = snap(tool.def, g, tool.r), y = placeY(tool.def, x, z); ghost.position.set(x, y, z); ghost.rotation.y = -tool.r * Math.PI / 2; const why = blocked(tool.def, x, z, tool.r); ghostOK = !why; showOutline(tool.def, x, z, tool.r, ghostOK, tool.def.h || 0, y); $('why').textContent = why || ''; }
+  else if (moving && selected) { const { x, z } = snap(selected.def, g, selected.item.r); selected.obj.position.set(x, placeY(selected.def, x, z), z); const why = blocked(selected.def, x, z, selected.item.r, selected); ghostOK = !why; showOutline(selected.def, x, z, selected.item.r, ghostOK); $('why').textContent = why || ''; }
 }
 function clickAt(cx, cy) {
   const g = groundAt(cx, cy); if (!g) return;
   if (tool) {
     hover(cx, cy); if (!ghostOK) return;
-    remember(); const { x, z } = ghost.position; const item = { p: tool.def.id, x, z, r: tool.r, seed: world.next++ }; world.items.push(item); build(item); autosave(); refreshInfo();
+    remember(); const { x, z } = ghost.position; const item = { p: tool.def.id, x, z, r: tool.r, seed: world.next++ }; if (tool.def.layer === 'inside') item.s = Math.max(0, viewStorey); world.items.push(item); build(item); if (tool.def.cut) refreshBuildingsAt([x, z]); autosave(); refreshInfo();
     return;
   }
   if (moving && selected) {
     hover(cx, cy); if (!ghostOK) return;
-    remember(); const it = selected.item, { x, z } = selected.obj.position; it.x = x; it.z = z; const p = selected; unbuild(p); const q = build(it); moving = false; select(q); autosave(); return;
+    remember(); const it = selected.item, { x, z } = selected.obj.position, was = [it.x, it.z], inner = selected.def.building ? insideOf({ ...selected, item: { ...it } }) : []; it.x = x; it.z = z; if (selected.def.layer === 'inside') it.s = Math.max(0, viewStorey); const p = selected; unbuild(p); carryInside(inner, o => { o.x += x - was[0]; o.z += z - was[1]; }); let q = build(it); for (const o of inner) build(o.item); if (p.def.cut) { refreshBuildingsAt(was, [x, z]); q = placed.find(o => o.item === it); } moving = false; select(q); autosave(); return;
   }
   select(pickAt(cx, cy));
 }
 function turn() {
   if (tool) { tool.r = (tool.r + 1) % 4; if (lastPointer) hover(...lastPointer); return; }
   if (!selected) return;
-  const it = selected.item, r = (it.r + 1) % 4; if (blocked(selected.def, it.x, it.z, r, selected)) { $('why').textContent = 'No room to turn it here'; return; }
-  remember(); it.r = r; unbuild(selected); const q = build(it); select(q); autosave();
+  const it = selected.item, r = (it.r + 1) % 4; if (blocked(selected.def, it.x, it.z, r, selected, it.s || 0)) { $('why').textContent = 'No room to turn it here'; return; }
+  remember(); const inner = selected.def.building ? insideOf(selected) : []; it.r = r; const cut = selected.def.cut; unbuild(selected); carryInside(inner, o => { const dx = o.x - it.x, dz = o.z - it.z; o.x = it.x - dz; o.z = it.z + dx; o.r = (o.r + 1) % 4; }); let q = build(it); for (const o of inner) build(o.item); if (inner.length) { const b = placed.find(o => o.item === it); if (b) { unbuild(b); q = build(it); } } if (cut) { refreshBuildingsAt([it.x, it.z]); q = placed.find(o => o.item === it); } select(q); autosave();
 }
-function removeSelected() { if (!selected) return; remember(); world.items.splice(world.items.indexOf(selected.item), 1); unbuild(selected); select(null); autosave(); refreshInfo(); }
+function insideOf(bp) { const R = rectOf(bp.def, bp.item.x, bp.item.z, bp.item.r); return placed.filter(o => o.def.layer === 'inside' && o.item.x > R.x0 && o.item.x < R.x1 && o.item.z > R.z0 && o.item.z < R.z1); }
+function carryInside(list, fn) { for (const o of list) { fn(o.item); unbuild(o); } }   // (they're built again after the building, so they stand on its floors)
+function removeSelected() { if (!selected) return; remember(); if (selected.def.building) for (const o of insideOf(selected)) { world.items.splice(world.items.indexOf(o.item), 1); unbuild(o); } const it = selected.item, cut = selected.def.cut; world.items.splice(world.items.indexOf(it), 1); unbuild(selected); if (cut) refreshBuildingsAt([it.x, it.z]); select(null); autosave(); refreshInfo(); }
 function copySelected() { if (!selected) return; startPlacing(selected.def); tool.r = selected.item.r; }
 function select(p) {
   selected = p; moving = false;
@@ -265,16 +369,23 @@ function select(p) {
   $('selId').textContent = idOf(p.def, p.item);
   $('selMaker').textContent = `Built by you · materials from ${p.def.maker}`;
   $('jobRow').hidden = !p.def.person; if (p.def.person) $('jobSel').value = p.def.job;
+  $('doorRow').hidden = $('furnish').hidden = !p.def.building; if (p.def.building) $('doorSel').value = p.item.door || p.def.spec?.door || 'wood';
+  $('selNameIn').value = p.item.name || '';
+  if (p.def.layer === 'inside') $('selBot').textContent = (p.item.s || 0) === 0 ? 'On the ground floor' : `On floor ${p.item.s}`;
+  if (p.item.code || p.def.script) $('selBot').textContent += (p.item.code ? ' · has your code' : ' · moves by its code');
   if (p.def.person) $('selMaker').textContent = `${JOBS[p.def.job]?.name}: ${JOBS[p.def.job]?.side === 'hostile' ? 'hostile: fights you and the police' : JOBS[p.def.job]?.side === 'law' ? 'fights the hostile ones' : 'goes to work and runs from trouble'}`;
 }
 
 // ───────────────────────── playing in what you built (create-play.js) ─────────────────────────
 let walking = false; const me = { x: 0, z: 0, yaw: 0, pitch: 0 }; const keys = {};
 const play = createPlay({ scene, camera, placed, keys, rectOf, hint: t => hint(t), get start() { return playStart; },
+  baseY, buildingAt: (x, z) => buildingAt(x, z), worldCode: () => world.code, codeError: er => codeError(er), say: t => say(t),
+  placeTemp: (id, o) => { const def = BY_ID[id]; if (!def) { codeError({ id: 'world', message: `build.place: there's nothing called '${id}' in the catalogue` }); return null; } const item = { p: id, x: +o.x || 0, z: +o.z || 0, r: ((Math.round((+o.turn || 0) / (Math.PI / 2)) % 4) + 4) % 4, s: Math.max(0, Math.round(+o.storey || 0)), seed: 'code' + (++codeSeeds) }; const p = build(item); if (p) p.temp = true; return p; },
+  unplaceTemp: p => unbuild(p),
   ui: { hud: $('playHud'), health: $('hpFill'), weapon: $('weaponLine'), prompt: $('usePrompt'), crosshair: $('crosshair'), flash: $('hurtFlash') } });
-let playStart = { x: 0, z: 12, yaw: 0 };
+let playStart = { x: 0, z: 12, yaw: 0 }, codeSeeds = 0;
 function startWalk() {
-  cancelTool(); select(null); walking = true; grid.visible = grid10.visible = false;
+  cancelTool(); select(null); walking = true; grid.visible = grid10.visible = false; if (viewStorey >= 0) setStorey(-1);
   if (!world.start) playStart = { x: view.tx, z: view.tz + 12, yaw: 0 }; else playStart = { ...world.start, yaw: 0 };
   document.body.classList.add('walking'); play.start();
 }
@@ -297,15 +408,15 @@ let saveTimer = 0, account = null;
 function autosave() { world.updated = Date.now(); try { const all = localWorlds(); all[world.id] = world; localStorage.setItem(LOCAL, JSON.stringify(all)); localStorage.setItem('create:last', world.id); } catch { } clearTimeout(saveTimer); saveTimer = setTimeout(cloudSave, 2500); $('saved').textContent = 'Saved on this device'; }
 async function cloudSave() {
   if (!account || !supabase) return;
-  const { error } = await supabase.from('creations').upsert({ id: world.id, owner: account.id, name: world.name, data: { items: world.items, next: world.next, start: world.start }, updated_at: new Date().toISOString() });
+  const { error } = await supabase.from('creations').upsert({ id: world.id, owner: account.id, name: world.name, data: { items: world.items, next: world.next, start: world.start, code: world.code, designs: world.designs }, updated_at: new Date().toISOString() });
   $('saved').textContent = error ? (/relation|schema|does not exist/i.test(error.message) ? 'Saved on this device (account saving needs world-mode.sql)' : 'Saved on this device (' + error.message + ')') : 'Saved to your account';
 }
 async function listWorlds() {
   const out = Object.values(localWorlds());
-  if (account && supabase) { const { data } = await supabase.from('creations').select('id,name,data,updated_at').eq('owner', account.id).order('updated_at', { ascending: false }); for (const r of data || []) if (!out.some(w => w.id === r.id)) out.push({ id: r.id, name: r.name, items: r.data?.items || [], next: r.data?.next || 1, start: r.data?.start, updated: Date.parse(r.updated_at) }); }
+  if (account && supabase) { const { data } = await supabase.from('creations').select('id,name,data,updated_at').eq('owner', account.id).order('updated_at', { ascending: false }); for (const r of data || []) if (!out.some(w => w.id === r.id)) out.push({ id: r.id, name: r.name, items: r.data?.items || [], next: r.data?.next || 1, start: r.data?.start, code: r.data?.code, designs: r.data?.designs, updated: Date.parse(r.updated_at) }); }
   return out.sort((a, b) => b.updated - a.updated);
 }
-function openWorld(w) { world = { ...w, items: w.items.map(i => ({ ...i })) }; undo.length = redo.length = 0; $('worldName').value = world.name; rebuildAll(); select(null); autosave(); }
+function openWorld(w) { for (const [id, spec] of Object.entries(w.designs || {})) registerDesign(id, spec); world = { ...w, items: w.items.map(i => ({ ...i })) }; undo.length = redo.length = 0; $('worldName').value = world.name; rebuildAll(); select(null); autosave(); }
 
 // ───────────────────────── panels ─────────────────────────
 function hint(t) { $('hint').textContent = t || 'Pick something from the catalogue, then click on the land to place it. Click a placed thing to move, turn, copy or remove it.'; }
@@ -316,16 +427,126 @@ function refreshInfo() {
   for (const [k, n] of Object.entries(tally).sort((a, b) => b[1] - a[1])) { const li = document.createElement('li'); li.textContent = `${n} × ${k}`; list.append(li); }
   if (!list.children.length) { const li = document.createElement('li'); li.textContent = 'Nothing yet'; list.append(li); }
 }
+let catTitle = TITLES[0];
 function buildCatalogue() {
-  const cats = [...new Set(CATALOGUE.map(p => p.cat))], tabs = $('tabs'), items = $('items');
-  const show = cat => { items.replaceChildren(); tabs.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.textContent === cat));
-    for (const p of CATALOGUE.filter(p => p.cat === cat)) { const b = document.createElement('button'); b.className = 'cat-item'; b.dataset.id = p.id; b.type = 'button';
-      const i = document.createElement('span'); i.className = 'ic'; i.textContent = p.icon; const n = document.createElement('span'); n.textContent = p.name; b.append(i, n);
-      if (p.botanical) { const bo = document.createElement('i'); bo.textContent = p.botanical; b.append(bo); }
-      b.title = `${p.name}: ${p.w}×${p.d} m · ${p.maker}`; b.onclick = () => (tool?.def === p ? cancelTool() : startPlacing(p)); items.append(b); } };
-  for (const c of cats) { const b = document.createElement('button'); b.type = 'button'; b.textContent = c; b.onclick = () => show(c); tabs.append(b); }
-  show(cats[0]);
+  const tabs = $('tabs'); tabs.replaceChildren();
+  for (const c of TITLES) { const b = document.createElement('button'); b.type = 'button'; b.textContent = c; b.onclick = () => { $('search').value = ''; showCatalogue(c); }; tabs.append(b); }
+  $('search').oninput = () => showCatalogue(catTitle);
+  showCatalogue(catTitle);
 }
+function itemButton(p) {
+  const b = document.createElement('button'); b.className = 'cat-item'; b.dataset.id = p.id; b.type = 'button';
+  const i = document.createElement('span'); i.className = 'ic'; i.textContent = p.icon; const n = document.createElement('span'); n.textContent = p.name; b.append(i, n);
+  if (p.botanical) { const bo = document.createElement('i'); bo.textContent = p.botanical; b.append(bo); }
+  b.title = `${p.name}: ${p.w}×${p.d} m · ${p.maker}`; b.onclick = () => (tool?.def === p ? cancelTool() : startPlacing(p));
+  b.classList.toggle('on', tool?.def === p); return b;
+}
+function showCatalogue(cat) {
+  catTitle = cat; const items = $('items'), q = $('search').value.trim().toLowerCase(); items.replaceChildren();
+  $('tabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', !q && b.textContent === cat));
+  const list = q ? CATALOGUE.filter(p => (p.name + ' ' + p.sub + ' ' + p.cat + ' ' + (p.botanical || '')).toLowerCase().includes(q)) : CATALOGUE.filter(p => p.cat === cat);
+  const subs = [...new Set(list.map(p => p.sub))];
+  if (!q && cat === 'Buildings' && !subs.includes('Your designs')) subs.push('Your designs');
+  for (const sub of subs) {
+    const h = document.createElement('h3'); h.textContent = q ? `${list.find(p => p.sub === sub)?.cat || ''} › ${sub}` : sub; items.append(h);
+    if (sub === 'Your designs' && !q) { const b = document.createElement('button'); b.type = 'button'; b.className = 'cat-item newDesign'; b.textContent = '➕ Design your own house'; b.onclick = () => openDesigner(); items.append(b); }
+    for (const p of list.filter(p => p.sub === sub)) items.append(itemButton(p));
+  }
+  if (!list.length && q) { const p = document.createElement('p'); p.textContent = 'Nothing matches that.'; items.append(p); }
+}
+
+// ---- designing your own house
+function openDesigner() {
+  const sel = $('dDoor'); if (!sel.options.length) for (const [k, d] of Object.entries(DOOR_STYLES)) { const o = document.createElement('option'); o.value = k; o.textContent = d.name; sel.append(o); }
+  $('design').hidden = false;
+}
+$('dClose').onclick = () => { $('design').hidden = true; };
+$('dSave').onclick = () => {
+  const n = id => +$(id).value, hexOf = id => parseInt($(id).value.slice(1), 16);
+  const w = THREE.MathUtils.clamp(Math.round(n('dW')), 6, 40), d = THREE.MathUtils.clamp(Math.round(n('dD')), 6, 40), floors = THREE.MathUtils.clamp(Math.round(n('dF')), 1, 30), doorsN = +$('dDoors').value;
+  const spec = { name: $('dName').value.trim().slice(0, 40) || 'My house', kind: $('dKind').value, w, d, floors, style: $('dStyle').value, wall: hexOf('dWall'), glass: hexOf('dGlass'), frame: hexOf('dFrame'), roof: $('dRoof').value, roofColour: hexOf('dRoofC'), door: $('dDoor').value,
+    doors: doorsN === 1 ? [0] : doorsN === 2 ? [-w / 4, w / 4] : [-w / 3, 0, w / 3], icon: { house: '🏡', shop: '🏪', cafe: '☕', office: '🏢', school: '🏫', hospital: '🏥', police: '🚓', warehouse: '🏭' }[$('dKind').value] };
+  const id = Date.now().toString(36);
+  world.designs = { ...(world.designs || {}), [id]: spec };
+  try { const lib = libraryDesigns(); lib[id] = spec; localStorage.setItem(DESIGNS_KEY, JSON.stringify(lib)); } catch { }
+  const def = registerDesign(id, spec); $('design').hidden = true; autosave(); showCatalogue('Buildings'); startPlacing(def);
+};
+
+// ---- code: a thing's script, or the world's
+let codeFor = null;   // a placed thing, or 'world'
+function openCode(target) {
+  codeFor = target; const isWorld = target === 'world', def = isWorld ? null : target.def;
+  $('codeTitle').textContent = isWorld ? '</> World code' : `</> Code for the ${def.name.toLowerCase()}${target.item.name ? ' “' + target.item.name + '”' : ''}`;
+  $('codeHelp').textContent = isWorld
+    ? 'Runs when you press Play. Use on(\'start\', …) and on(\'tick\', (dt, time) => …); build.box({ x, y, z, w, h, d, colour }) makes blocks, build.place(\'chair-office\', { x, z, storey }) places catalogue things, say(text) shows a message, player.x / player.z is where you are.'
+    : 'How this thing behaves when you play. me.x, me.y, me.z and me.turn move it (and carry whoever stands on it); on(\'use\', …) runs when you press E by it, on(\'tick\', (dt, time) => …) every frame, on(\'touch\', …) when you step on it. say(text) shows a message; find(\'name\') gets another thing by its name.';
+  const ex = $('codeEx'); ex.replaceChildren(new Option('—', ''));
+  EXAMPLES.lift.code = LIFT_SCRIPT; EXAMPLES.sideways.code = SIDEWAYS_LIFT_SCRIPT;
+  for (const [k, e] of Object.entries(EXAMPLES)) if (!!e.world === isWorld) ex.append(new Option(e.name, k));
+  $('codeText').value = isWorld ? (world.code || '') : (target.item.code ?? def.script ?? '// Code for this thing. Pick an example above to start from.\n');
+  $('codeLog').textContent = ''; $('code').hidden = false; $('codeText').focus();
+}
+$('codeEx').onchange = e => { const k = e.target.value; if (k && EXAMPLES[k]) $('codeText').value = EXAMPLES[k].code; };
+function saveCode() {
+  const text = $('codeText').value;
+  try { new Function('me', 'on', 'player', 'say', 'find', 'build', text); } catch (er) { $('codeLog').textContent = 'There\'s a mistake in the code: ' + er.message; return false; }
+  remember();
+  if (codeFor === 'world') world.code = text; else if (codeFor) { const def = codeFor.def; if (def.script && text.trim() === def.script.trim()) delete codeFor.item.code; else codeFor.item.code = text; }
+  autosave(); $('codeLog').textContent = 'Saved.'; return true;
+}
+$('codeSave').onclick = () => { if (saveCode()) $('code').hidden = true; };
+$('codePlay').onclick = () => { if (saveCode()) { $('code').hidden = true; startWalk(); } };
+$('codeReset').onclick = () => { $('codeText').value = codeFor === 'world' ? '' : (codeFor?.def.script || ''); };
+$('codeClose').onclick = () => { $('code').hidden = true; };
+$('codeText').addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); const t = e.target, a = t.selectionStart; t.setRangeText('  ', a, t.selectionEnd, 'end'); } e.stopPropagation(); });
+$('worldCode').onclick = () => openCode('world');
+$('codeBtn').onclick = () => { if (selected) openCode(selected); };
+function codeError(er) {
+  const who = er.id === 'world' ? 'World code' : er.id != null ? (placed.find(p => p.item.seed === er.id)?.def.name || 'A thing') + '\'s code' : 'Code';
+  hint(`⚠️ ${who}: ${er.message}`); $('codeLog').textContent = `${who}: ${er.message}`;
+}
+let sayTimer = 0;
+function say(t) { const e = $('say'); e.textContent = t; e.style.opacity = 1; clearTimeout(sayTimer); sayTimer = setTimeout(() => { e.style.opacity = 0; }, 3000); }
+
+// ---- filling a building: stairs up through every floor, and furniture that fits what it is
+const FURNISH = {
+  house: [['sofa', 'tv', 'table-coffee', 'rug', 'table-dining', 'chair-dining', 'chair-dining', 'counter', 'fridge', 'cooker', 'plant'], ['bed-double', 'wardrobe', 'drawers', 'bed-single', 'lamp-floor', 'bath', 'toilet', 'basin']],
+  flats: [['sofa', 'tv', 'table-dining', 'chair-dining', 'counter', 'fridge', 'plant'], ['bed-double', 'wardrobe', 'sofa', 'tv', 'counter', 'toilet', 'basin']],
+  mansion: [['sofa-leather', 'sofa-leather', 'tv-wall', 'rug', 'piano', 'table-dining', 'chair-dining', 'chair-dining', 'chandelier', 'counter', 'fridge', 'cooker', 'clock'], ['bed-double', 'wardrobe', 'drawers', 'bath', 'toilet', 'basin', 'bookshelf', 'painting']],
+  shop: [['shelf-shop', 'shelf-shop', 'shelf-shop', 'till', 'plant']],
+  super: [['shelf-shop', 'shelf-shop', 'shelf-shop', 'shelf-shop', 'shelf-shop', 'shelf-shop', 'shelf-shop', 'shelf-shop', 'till', 'till', 'fridge', 'fridge']],
+  cafe: [['counter', 'table-round', 'table-round', 'table-round', 'stool', 'stool', 'chair-white', 'chair-white', 'plant', 'neon']],
+  office: [['till', 'sofa', 'plant', 'desk-pc', 'chair-office'], ['desk-pc', 'chair-office', 'desk-pc', 'chair-office', 'desk-pc', 'chair-office', 'filing', 'plant', 'phone-desk', 'table-meeting']],
+  school: [['desk', 'chair-white', 'desk', 'chair-white', 'desk', 'chair-white', 'desk', 'chair-white', 'bookshelf', 'screen-big']],
+  hospital: [['till', 'chair-white', 'chair-white', 'plant'], ['bed-single', 'bed-single', 'bed-single', 'bed-single', 'drawers', 'basin']],
+  police: [['till', 'desk-pc', 'chair-office', 'desk-pc', 'chair-office', 'filing', 'phone-desk']],
+  fire: [['workbench', 'drawers', 'phone-wall', 'sofa', 'tv']],
+  warehouse: [['shelf-shop', 'shelf-shop', 'workbench', 'filing']],
+};
+function furnish(bp, { maxFloors = 99 } = {}) {
+  const parts = bp.obj.userData.parts, it = bp.item, I = parts.inner, floors = Math.min(parts.storeys, maxFloors), added = [];
+  const put = (id, lx, lz, s, r = it.r) => { const def = BY_ID[id]; if (!def) return false; const w = toWorld(it, lx, lz), [sw, sd] = sizeOf(def, r); const pos = { x: Math.round((w.x - sw / 2) / def.snap) * def.snap + sw / 2, z: Math.round((w.z - sd / 2) / def.snap) * def.snap + sd / 2 }; if (blocked(def, pos.x, pos.z, r, null, s)) return false; const item = { p: id, x: pos.x, z: pos.z, r, s, seed: world.next++ }; world.items.push(item); added.push(item); placed.push({ item, def, obj: new THREE.Group() }); return true; };
+  // stairs: a flight from every floor to the next, side by side so each starts where the last one comes out
+  if (parts.storeys > 1 && floors > 1 && I.x1 - I.x0 > 6 && I.z1 - I.z0 > 5.5) for (let k = 0; k < Math.min(floors, parts.storeys) - 1; k++) put('stairs', I.x0 + .8 + (k % 2) * 1.4, (I.z0 + I.z1) / 2 - .3, k);
+  // furniture: walk a grid over each floor (away from the stairs) and put each thing in the first place it fits
+  const kind = parts.kind === 'super' ? 'super' : parts.kind, lists = FURNISH[kind] || FURNISH.house;
+  for (let k = 0; k < floors; k++) {
+    const want = lists[Math.min(k, lists.length - 1)];
+    const spots = []; for (let lz = I.z0 + 1; lz < I.z1 - 1.5; lz += 1.5) for (let lx = I.x0 + (parts.storeys > 1 ? 3.6 : 1); lx < I.x1 - .8; lx += 1.5) spots.push([lx, lz]);
+    let si = 0;
+    for (const id of want) { while (si < spots.length && !put(id, spots[si][0], spots[si][1], k)) si++; si++; }
+  }
+  // (the placeholders let blocked() see what's been added; now build them for real)
+  for (let i = placed.length - 1; i >= 0; i--) if (added.includes(placed[i].item)) placed.splice(i, 1);
+  for (const item of added) build(item);
+  if (added.some(i => BY_ID[i.p].cut)) refreshBuildingsAt([it.x, it.z]);
+  return added.length;
+}
+$('furnish').onclick = () => { if (!selected?.def.building) return; remember(); const n = furnish(selected); const it = selected.item; select(placed.find(p => p.item === it)); autosave(); refreshInfo(); hint(n ? `Furnished: ${n} things put in. Use ▲ ▼ by the floor name to see inside each floor, and change anything you like.` : 'There\'s no room left to put anything in.'); };
+$('selNameIn').onchange = e => { if (!selected) return; remember(); const v = e.target.value.trim().slice(0, 40); if (v) selected.item.name = v; else delete selected.item.name; autosave(); };
+for (const [k, d] of Object.entries(DOOR_STYLES)) { const o = document.createElement('option'); o.value = k; o.textContent = d.name; $('doorSel').append(o); }
+$('doorSel').onchange = e => { if (!selected?.def.building) return; remember(); const it = selected.item; it.door = e.target.value; unbuild(selected); select(build(it)); autosave(); };
+$('stUp').onclick = () => setStorey(viewStorey + 1); $('stDown').onclick = () => setStorey(viewStorey - 1);
 
 // ───────────────────────── input ─────────────────────────
 const el = renderer.domElement; el.style.touchAction = 'none';
@@ -367,7 +588,7 @@ addEventListener('keydown', e => {
   keys[e.code] = true;
   if (walking && e.code !== 'Escape' && play.key(e.code)) { e.preventDefault(); return; }
   if (walking && e.code === 'Space') e.preventDefault();
-  if (e.code === 'Escape') { if (walking) stopWalk(); else if (tool || moving) { if (moving && selected) { selected.obj.position.set(selected.item.x, 0, selected.item.z); } cancelTool(); } else select(null); }
+  if (e.code === 'Escape') { if (walking) stopWalk(); else if (tool || moving) { if (moving && selected) { selected.obj.position.set(selected.item.x, selected.def.layer === 'inside' ? baseY(selected.item) : 0, selected.item.z); } cancelTool(); } else select(null); }
   if (e.code === 'KeyR' && !walking) turn();
   if ((e.code === 'Delete' || e.code === 'Backspace') && selected) removeSelected();
   if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); if (e.shiftKey) $('redo').click(); else $('undo').click(); }
@@ -398,6 +619,7 @@ $('autoGo').onclick = () => { $('auto').hidden = true; runAuto({ ...autoPick, pe
 function runAuto(opts) {
   autosave(); world = newWorld('My world'); rebuildAll(); undo.length = redo.length = 0;
   const { start, name } = autoCreate(opts, { BY_ID, blocked: (def, x, z, r) => blocked(def, x, z, r), add: it => { const item = { ...it, seed: world.next++ }; world.items.push(item); build(item); } });
+  for (const p of placed.filter(p => p.def.building)) furnish(p, { maxFloors: (p.obj.userData.parts?.storeys || 1) <= 3 ? 3 : 1 });
   world.name = name; world.start = start; $('worldName').value = name;
   view.tx = start.x; view.tz = start.z - 12; view.dist = 110; refreshInfo(); autosave();
   hint(`${name}: ${world.items.length} things placed. Change anything you like, or press ▶ Play.`);
@@ -431,4 +653,4 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 // for checks
-window.__create = { play, runAuto, CATALOGUE, get world() { return world; }, placed, startPlacing, clickAt, hover, select, turn, removeSelected, startWalk, stopWalk, view, camera, renderer, scene, blocked, BY_ID, me, keys, idOf };
+window.__create = { build, rebuildAll, play, runAuto, furnish, setStorey, openCode, saveCode, registerDesign, buildingAt, get viewStorey() { return viewStorey; }, CATALOGUE, get world() { return world; }, placed, startPlacing, clickAt, hover, select, turn, removeSelected, startWalk, stopWalk, view, camera, renderer, scene, blocked, BY_ID, me, keys, idOf };
