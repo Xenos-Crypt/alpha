@@ -2,6 +2,20 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-18 (late night) — "Could not finish loading" at 35%
+
+**The owner's report:** once in a while the game stops at about 35% with "Cannot read properties of undefined (reading 'id')".
+
+**Cause:** that is where the city is loaded and lives through the hours you were away (up to 720), with a lot of chance in it. One mistake in one hour stopped the whole game. One such mistake is proven: a save made when the town had fewer people leaves the new ones with no family, and the game stops at 35% every time (`reading 'partner'`). The exact `'id'` one was not caught in about 100 simulated and 24 real loads; it fails at the same place, so the same net should catch it.
+
+**Change:**
+- Saves are repaired on load: people the save doesn't know get an empty family, ties to people who are gone are let go. Being married to the player is kept.
+- An hour that goes wrong is written to the console and the city carries on, both while loading and while playing (where it would have frozen the game).
+- An election with nobody standing leaves the government as it is.
+- If loading ever fails again, the message ends with the spot in the code, so a screenshot is enough to find it.
+
+**Tested:** build, `npm test` 116/116 (2 new, both fail on the old code). Headless: the same old save stops at 35% on main and loads with this change.
+
 ## 2026-12-18 (late) — Create Mode: people you can code and cast, and an AI mode with your own key
 
 **The owner's decision:** code NPCs too, give each a name, a character and a part in a fight (a sniper, say), let them think with an AI key, and an AI mode that works like the Lawgiver but only when the creator asks.

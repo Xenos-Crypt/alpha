@@ -117,6 +117,9 @@ export function createSociety(ctx) {
     for (const k of saved.kids || []) { if (citizens[k.id]) continue; while (citizens.length < k.id) { const f = makeCitizen(citizens.length, 'Child'); seedLife(f); f.dead = true; f.jail = Infinity; citizens.push(f); } const c = makeCitizen(k.id, 'Child'); seedLife(c); Object.assign(c, k); citizens.push(c); }
     for (const [i, w, m, o, j, job, mem, met, crook] of saved.c || []) { const c = citizens[i]; if (!c) continue; Object.assign(c, { wealth: w, mood: m, opinion: o, jail: j, job: job || c.job, memory: mem || [], metPlayer: !!met, knowsCrook: !!crook }); }
     for (const [i, x] of Object.entries(saved.x || {})) { const c = citizens[i]; if (!c || !x) continue; if (x.fm) c.family = x.fm; if (x.wr) c.wear = x.wr; if (x.pr) c.pram = x.pr; if (x.ph !== undefined) c.phone = x.ph; if (x.em != null) c.employer = x.em; if (x.q) c.quals = x.q; if (x.gr != null) c.grade = x.gr; if (x.sd) c.study = x.sd; if (x.rk) c.rank = x.rk; if (x.sc) c.school = x.sc; if (x.ly) c.lawYears = x.ly; Object.assign(c, { savings: x.sv || 0, loans: x.ln, pensionPot: x.pp || 0, bank: x.bk, bankrupt: x.br, bought: x.bo, missedEver: x.me }); if (x.hm) c.home = x.hm; if (x.ll != null) c.landlord = x.ll; if (x.dd) { c.dead = true; c.jail = Infinity; } if (x.kd) c.killed = x.kd; if (x.si) c.sick = x.si; c.convictions = x.cv || 0; c.record = !!x.rc; if (x.fl) c.file = x.fl; Object.assign(c, { skills: x.sk || c.skills, tenure: x.t ?? c.tenure, ambition: x.a || c.ambition, ambitionDone: x.ad, failures: x.f || 0, health: x.h ?? c.health, illnesses: x.il || [], achievements: x.ach || c.achievements, bond: x.b || 0, story: x.st || c.story, visited: x.v || c.visited, title: x.ti || null, helped: x.hp || 0, age: x.ag || c.age }); if (x.n) { c.name = x.n; c.uniqueName = true; } }
+    // the number of people changes between versions of the game: anyone the save doesn't know starts with an empty
+    // family, and a tie to someone who isn't here any more is let go (either used to stop the game loading)
+    for (const c of citizens) { c.family ||= { children: [] }; if (c.family.partner !== 'player' && !citizens[c.family.partner]) c.family.partner = null; c.family.children = (c.family.children || []).filter(i => citizens[i]); if (c.landlord != null && !citizens[c.landlord]) c.landlord = null; }
   }
   const unemployedPct = () => 100 * citizens.filter(c => c.job === 'Unemployed').length / citizens.length;
   const stats = () => ({ ...S, unemployed: unemployedPct() });
@@ -335,12 +338,16 @@ export function createSociety(ctx) {
   if (S.gov.president == null) gov.found();
   const presName = () => S.gov.president === 'player' ? 'you' : nameOf(S.gov.president);
   const presSurname = () => S.gov.president === 'player' ? 'the newcomer' : nameOf(S.gov.president).split(' ')[1];
+  // One bad hour in somebody's life must never stop the game loading, or freeze it while you play: it is written to the
+  // console (once for each different mistake) and the city carries on with the next hour.
+  const mishaps = new Set();
+  function cityHour() { try { tick(); } catch (e) { if (!mishaps.has(e.message)) { mishaps.add(e.message); console.error('[society] hour ' + S.tick + ' went wrong', e); } } }
   // ---- catch up on the time you were away ---------------------------------------------------------------
   {
     const missed = Math.min(720, Math.floor((Date.now() - S.last) / TICK));
     if (missed > 0) {
       const before = { tick: S.tick };
-      for (let i = 0; i < missed; i++) tick();
+      for (let i = 0; i < missed; i++) cityHour();
       S.last += missed * TICK;
       const fresh = S.news.filter(n => n.t > before.tick).slice(0, 3).map(n => n.text);
       if (missed >= 5) setTimeout(() => ctx.toast(`While you were away (${missed >= 60 ? Math.round(missed / 60) + ' city days' : missed + ' city hours'}): ` + (fresh.length ? fresh.join(' · ') : 'a quiet time in town.')), 5000);
@@ -409,7 +416,7 @@ export function createSociety(ctx) {
   function release(e) { if (e.h?.rig) e.h.rig.rotation.x = 0; if (e.soc?.kind === 'lamp') lampClaims.delete(e.soc.b.i); if (e.soc?.kind === 'leak' && e.soc.L) e.soc.L.claimed = null; e.soc = null; if (e.placard) placard(e, false); ctx.resumeWander(e); }
 
   function update(dt) {
-    if (Date.now() - S.last >= TICK) { S.last += TICK; tick(); if (S.tick % 5 === 0) save(); }
+    if (Date.now() - S.last >= TICK) { S.last += TICK; cityHour(); if (S.tick % 5 === 0) save(); }
     const pp = P();
     for (const b of [...bubbles]) { b.t -= dt; if (b.t <= 0 || !b.e.alive) { kill(b); continue; } b.sp.position.copy(b.e.root.position); b.sp.position.y += 2.35; }
     // people go home at night (fewer of them out, and fewer still under a curfew) and come back out in the morning
