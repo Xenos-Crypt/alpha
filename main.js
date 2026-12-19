@@ -112,6 +112,7 @@ import {marketItems, applyStats, CAR_CATS, BIKE_CATS, AIR_CATS} from './vehicle-
 import {styleCar, randomCarStyle} from './car-styles.js';
 import {createCarControls} from './car-controls.js';
 import { createRadio } from './radio.js';
+import { createPlayersFm } from './players-fm.js';
 import {createSnackShop} from './snack-shop.js';
 import {createArcade} from './arcade-games.js';
 import {createCasino} from './casino-games.js';
@@ -3178,7 +3179,7 @@ function updateFlashlight() {
   flashlight.target.position.set(player.position.x + _fwd.x * 12, player.position.y + 1.2 + _fwd.y * 12, player.position.z + _fwd.z * 12);
 }
 const chargers = buildChargers({ scene, colliders, interactables, groundY, toast, makeTex });
-let radio = null;   // the car radio, the phone's Music app and the pub's jukebox (radio.js)
+let playersFm = null, radio = null;   // the car radio, the phone's Music app and the pub's jukebox (radio.js)
 const carControls = createCarControls({ headlight, headMat, tailMat, toast: m => toast(m), isAuto: () => transmissionAuto, radio: () => radio?.open('car'), nightGlow: () => lastNightGlow });
 
 // Planes circling over the city
@@ -9342,7 +9343,9 @@ function phoneLensShot({ selfie = false, turn = 0, tilt = 0, zoom = 1 } = {}, ou
   } catch { return false; }
   finally { player.visible = vis; r.setScissorTest(false); r.getSize(_lensSize); r.setViewport(0, 0, _lensSize.x, _lensSize.y); if (restore) try { r.render(scene, camera); } catch { } }
 }
-radio=window.cedalRadio=createRadio({toast:m=>toast(m),inCar:()=>inCar&&!!driving&&isRoadVehicle(driving),volume:()=>Math.max(0,Math.min(1,Number(localStorage.getItem('masterVolume')??80)/100)),player:()=>player.position,
+playersFm=createPlayersFm({client:supabase,signedIn:()=>!!registryUserId,admin:()=>isAdmin,toast:m=>toast(m),pause:()=>pauseForPanel(),resume:()=>{if(!boardOpen&&!settingsOpen)requestGameControl();}});
+interactables.push({pos:new THREE.Vector3(100,.2,1119),r:4,label:'Players FM: put your own song on the radio',action:()=>playersFm.desk()});
+radio=window.cedalRadio=createRadio({players:playersFm,toast:m=>toast(m),inCar:()=>inCar&&!!driving&&isRoadVehicle(driving),volume:()=>Math.max(0,Math.min(1,Number(localStorage.getItem('masterVolume')??80)/100)),player:()=>player.position,
   pause:()=>pauseForPanel(),resume:()=>{if(!boardOpen&&!settingsOpen)requestGameControl();}});
 phone=createPhone({openMusic:()=>radio.open('phone'),reportToLawgiver:(words,kind,photos)=>worldWatch?.note(words,kind,photos),myReports:()=>(worldWatch?.list||[]).filter(r=>r.cat==='note'),contacts:()=>phoneContacts(),sendMessage:(c,text)=>phoneSend(c,text),where:()=>player.position,userId:()=>soloUserId||registryUserId||'guest',stats,toast,pause:()=>pauseForPanel(),resume:()=>requestGameControl(),premium:()=>isAdmin,
   torch:{on:()=>flashlightOn,toggle:()=>toggleFlashlight()},

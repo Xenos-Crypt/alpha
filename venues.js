@@ -219,7 +219,7 @@ export function buildVenues(ctx) {
   ];
   const south = [
     { name: 'Pixel Palace Arcade', type: 'arcade', floors: 2, base: '#22163a', win: '#ff2bd6', sign: '#22163a', fg: '#ffd23f', sub: 'GAMES · PRIZES', neon: 0xff2bd6 },
-    { name: 'Orbit Media', type: 'office', floors: 6, base: '#5a3a5a', win: '#f2d6f2', sign: '#3a1d3a' },
+    { name: 'Orbit Media', type: 'office', floors: 6, base: '#5a3a5a', win: '#f2d6f2', sign: '#3a1d3a', sub: 'HOME OF PLAYERS FM' },
     { name: 'The Ashford Times', type: 'office', floors: 5, base: '#3a3a3a', win: '#e6e6e6', sign: '#111111', sub: 'NEWSROOM' },
     { name: 'Greenleaf Insurance', type: 'office', floors: 8, base: '#2f5a3a', win: '#d6f2dc', sign: '#1d3a24' },
     { name: 'Sterling & Co Solicitors', type: 'office', floors: 4, base: '#5a4a3a', win: '#f2e6d6', sign: '#3a2a1a' },
