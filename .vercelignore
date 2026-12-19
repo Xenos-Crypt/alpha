@@ -25,3 +25,11 @@ unreal/
 # Offline design tooling and its source model; the web game never loads these.
 native-design/
 CITY+BUILDINGS.glb
+
+# Vercel's free plan allows 12 server functions, and the password page (middleware.js) counts as one. These four are
+# only called by game.js, an old version of the game that no page loads any more.
+game.js
+api/judge-death.js
+api/npc-intents.js
+api/npc-lives.js
+api/npc-reply.js
