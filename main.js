@@ -4448,8 +4448,11 @@ function enemyPhysics(e, dt) {
   e.vel.x *= Math.max(0, 1 - fr * dt);
   e.vel.z *= Math.max(0, 1 - fr * dt);
 }
-function blockedAt(x, z, r) {
+// y (optional): how high you are. Something solid that ends below your feet or starts above your head isn't in the way
+// (the same rule as collide()): the harbour bridge's concrete ramps fill the space UNDER its deck, not the road on top
+function blockedAt(x, z, r, y = null) {
   for (const c of collidersNear(x, z)) {
+    if (y != null && c.baseYAt) { const base = c.baseYAt(x, z); if (y < base - 0.8 || y > base + 2) continue; }
     if (c.circleRadius != null) { if (Math.hypot(x - c.circleX, z - c.circleZ) < c.circleRadius + r) return true; continue; }
     const cx = clamp(x, c.minX, c.maxX), cz = clamp(z, c.minZ, c.maxZ);
     if ((x - cx) ** 2 + (z - cz) ** 2 < r * r) return true;
@@ -8242,7 +8245,7 @@ function followRoute(v, R, dt, top, obeyLights) {
   // straight for the next point instead
   // (if that keeps happening for 3 s, the way really is that tight: it squeezes through)
   if (R.ghost > 0) R.ghost -= dt;
-  else if (!blockedAt(ox, oz, 1) && blockedAt(p.x, p.z, 1)) { p.x = ox; p.z = oz; v.group.rotation.y = want; v.speed *= 0.3; R.scrape = (R.scrape || 0) + dt; if (R.scrape > 3) { R.scrape = 0; R.ghost = 2; } }
+  else if (!blockedAt(ox, oz, 1, p.y) && blockedAt(p.x, p.z, 1, p.y)) { p.x = ox; p.z = oz; v.group.rotation.y = want; v.speed *= 0.3; R.scrape = (R.scrape || 0) + dt; if (R.scrape > 3) { R.scrape = 0; R.ghost = 2; } }
   p.y = groundY(p.x, p.z, p.y);
   for (const w of v.wheels || []) w.rotation.x += v.speed * dt / 0.4;
   return false;
@@ -9755,26 +9758,44 @@ const roamTraffic = createRoamingTraffic({ rects: roadRectList, makeVehicle, veh
 // you're going. Null if there's no road way at all (the caller falls back to driving straight).
 const roadRouter = (() => {
   const C = 5, LANE = 2.2;
+  // THE HARBOUR BRIDGE has two levels. Its road is the deck: what's under it isn't a wall in the way (walled), you get on
+  // and off at its two ends only, not through the railings (offDeck), and the Capital's z 680 street passes beneath it (under)
+  const HB = harbourBridge, deckY = (x, z) => HB && Math.abs(x - HB.centerX) <= 10 && z >= HB.startZ && z <= HB.endZ ? HB.heightAt(z) : null;
+  const walled = (x, z, r) => blockedAt(x, z, r, deckY(x, z));
+  const onDeck = (x, z) => deckY(x, z) != null && Math.abs(x - HB.centerX) < 10;
+  const offDeck = (ax, az, bx, bz) => (onDeck(ax, az) || onDeck(bx, bz)) && (Math.abs(ax - HB.centerX) < 10) !== (Math.abs(bx - HB.centerX) < 10);
+  const under = (x, z) => deckY(x, z) > 3.65 && !!regionalEnvironment?.isRoad?.(x, z);   // (3.65 m: high enough to pass beneath, as in bridge.js)
   const roadPt = (x, z) => isRoadAt(x, z) || isRoadAt(x + 1.5, z) || isRoadAt(x - 1.5, z) || isRoadAt(x, z + 1.5) || isRoadAt(x, z - 1.5);
   function snap(p) {   // the nearest road cell, searching outwards up to 150 m
-    const ci = Math.round(p.x / C), ck = Math.round(p.z / C);
+    const ci = Math.round(p.x / C), ck = Math.round(p.z / C), below = under(p.x, p.z) && p.y < deckY(p.x, p.z) - 2;   // (in the street under the bridge, not up on it)
     for (let r = 0; r <= 30; r++) { let best = null, bd = 1e9;
-      for (let i = -r; i <= r; i++) for (let k = -r; k <= r; k++) { if (Math.max(Math.abs(i), Math.abs(k)) !== r) continue; const x = (ci + i) * C, z = (ck + k) * C; if (roadPt(x, z)) { const d = Math.hypot(x - p.x, z - p.z); if (d < bd) { bd = d; best = [ci + i, ck + k]; } } }
+      for (let i = -r; i <= r; i++) for (let k = -r; k <= r; k++) { if (Math.max(Math.abs(i), Math.abs(k)) !== r) continue; const x = (ci + i) * C, z = (ck + k) * C; if (below && onDeck(x, z)) continue; if (roadPt(x, z)) { const d = Math.hypot(x - p.x, z - p.z); if (d < bd) { bd = d; best = [ci + i, ck + k]; } } }
       if (best) return best; }
     return null;
   }
   // a straight line that stays on the road the whole way (checked every 2 m, strictly: no cutting across a corner)
   // the lane is only used if a vehicle in it would clear the walls and fences either side (a narrow road between walls: the middle)
-  const laneOpen = (a, b) => { const L = a.distanceTo(b); for (let t = 0; t <= L; t += 3) if (blockedAt(a.x + (b.x - a.x) * t / L, a.z + (b.z - a.z) * t / L, 1.6)) return false; return true; };
-  const wallBetween = (ax, az, bx, bz) => { for (let t = 0.5; t < 1; t += 0.2) if (blockedAt(ax + (bx - ax) * t, az + (bz - az) * t, 0.25)) return true; return blockedAt(ax + (bx - ax) * 0.25, az + (bz - az) * 0.25, 0.25); };
+  const laneOpen = (a, b) => { const L = a.distanceTo(b); for (let t = 0; t <= L; t += 3) if (walled(a.x + (b.x - a.x) * t / L, a.z + (b.z - a.z) * t / L, 1.6)) return false; return true; };
+  const wallBetween = (ax, az, bx, bz) => { for (let t = 0.5; t < 1; t += 0.2) if (walled(ax + (bx - ax) * t, az + (bz - az) * t, 0.25)) return true; return walled(ax + (bx - ax) * 0.25, az + (bz - az) * 0.25, 0.25); };
   const clear = (a, b) => { const L = a.distanceTo(b); if (L < 0.01) return true; for (let t = 0; t <= L; t += 2) if (!isRoadAt(a.x + (b.x - a.x) * t / L, a.z + (b.z - a.z) * t / L)) return false; return isRoadAt(b.x, b.z); };
+  // it looks within 350 m around the trip first; only if there's no way there, as far as 850 m, for a long way round
+  // (from Riverside to the Capital you go back through the town to the harbour bridge, 600 m to the north)
+  const noWay = new Map();
   function route(start, target) {
+    const near = search(start, target, 70); if (near && !near.unreached) return near;
+    // (no way there either: a chasing police car asks again every few seconds, so for half a minute don't look that far again)
+    const key = [start.x, start.z, target.x, target.z].map(v => Math.round(v / 100)).join(), now = performance.now();
+    if (now < noWay.get(key)) return near;
+    const far = search(start, target, 170); if (far && !far.unreached) return far;
+    if (noWay.size > 200) noWay.clear(); noWay.set(key, now + 30000); return near;
+  }
+  function search(start, target, M) {
     try {
       const a = snap(start), b = snap(target); if (!a || !b) return null;
-      const M = 70, i0 = Math.min(a[0], b[0]) - M, k0 = Math.min(a[1], b[1]) - M, W = Math.max(a[0], b[0]) + M - i0 + 1, H = Math.max(a[1], b[1]) + M - k0 + 1;
+      const i0 = Math.min(a[0], b[0]) - M, k0 = Math.min(a[1], b[1]) - M, W = Math.max(a[0], b[0]) + M - i0 + 1, H = Math.max(a[1], b[1]) + M - k0 + 1;
       if (W * H > 1.2e6) return null;
       const N = W * H, g = new Float32Array(N).fill(Infinity), from = new Int32Array(N).fill(-1), st = new Uint8Array(N);   // st: 0 unknown, 1 road, 2 not road, 3 done
-      const id = (i, k) => (k - k0) * W + (i - i0), edge = new Uint8Array(N), nearWall = new Uint8Array(N), road = n => { if (!st[n]) { const x = (n % W + i0) * C, z = (Math.floor(n / W) + k0) * C; if (isRoadAt(x, z)) st[n] = 1; else if (roadPt(x, z)) { st[n] = 1; edge[n] = 1; } else st[n] = 2; if (st[n] === 1 && blockedAt(x, z, 1.6)) edge[n] = 1; if (st[n] === 1 && blockedAt(x, z, 2.6)) nearWall[n] = 1; } return st[n] !== 2; };   // (edge: only just on the road; avoided where there's a better way)
+      const id = (i, k) => (k - k0) * W + (i - i0), edge = new Uint8Array(N), nearWall = new Uint8Array(N), road = n => { if (!st[n]) { const x = (n % W + i0) * C, z = (Math.floor(n / W) + k0) * C; if (isRoadAt(x, z)) st[n] = 1; else if (roadPt(x, z)) { st[n] = 1; edge[n] = 1; } else st[n] = 2; if (st[n] === 1 && walled(x, z, 1.6)) edge[n] = 1; if (st[n] === 1 && walled(x, z, 2.6)) nearWall[n] = 1; } return st[n] !== 2; };   // (edge: only just on the road; avoided where there's a better way)
       const s0 = id(a[0], a[1]), goal = id(b[0], b[1]), bi = b[0], bk = b[1];
       const hq = [], f = new Float32Array(N), push = n => { hq.push(n); let c = hq.length - 1; while (c) { const p = (c - 1) >> 1; if (f[hq[p]] <= f[n]) break; hq[c] = hq[p]; c = p; } hq[c] = n; },
         pop = () => { const top = hq[0], last = hq.pop(); if (hq.length) { let c = 0; for (;;) { let m = c * 2 + 1; if (m >= hq.length) break; if (m + 1 < hq.length && f[hq[m + 1]] < f[hq[m]]) m++; if (f[hq[m]] >= f[last]) break; hq[c] = hq[m]; c = m; } hq[c] = last; } return top; };
@@ -9786,6 +9807,9 @@ const roadRouter = (() => {
         const ci = n % W + i0, ck = Math.floor(n / W) + k0; { const hh = hf(ci, ck); if (hh < ch) { ch = hh; closest = n; } }
         for (let di = -1; di <= 1; di++) for (let dk = -1; dk <= 1; dk++) { if (!di && !dk) continue; const ni = ci + di, nk = ck + dk; if (ni < i0 || nk < k0 || ni >= i0 + W || nk >= k0 + H) continue;
           const m = id(ni, nk); if (st[m] === 3 || !road(m)) continue; if (di && dk && (!road(id(ci + di, ck)) || !road(id(ci, ck + dk)))) continue;   // (no cutting corners off the road)
+          if (offDeck(ci * C, ck * C, ni * C, nk * C)) {   // (under the bridge: straight across to the other side)
+            const oi = ci + 4 * di, o = id(oi, nk); if (dk || onDeck(ci * C, ck * C) || !under(ni * C, nk * C) || oi < i0 || oi >= i0 + W || st[o] === 3 || !road(o)) continue;
+            const ng = g[n] + 4; if (ng < g[o]) { g[o] = ng; from[o] = n; f[o] = ng + hf(oi, nk); push(o); } continue; }
           if ((nearWall[n] || nearWall[m]) && wallBetween(ci * C, ck * C, ni * C, nk * C)) continue;   // (a wall or a fence between the two: not that way)
           const ng = g[n] + (di && dk ? 1.414 : 1) * (edge[m] ? 4 : 1); if (ng < g[m]) { g[m] = ng; from[m] = n; f[m] = ng + hf(ni, nk); push(m); } }
       }
