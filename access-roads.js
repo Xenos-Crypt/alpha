@@ -13,9 +13,12 @@ import * as THREE from 'three';
 
 // [x0, x1, z0, z1] axis-aligned stretches, 7 m wide
 export const ACCESS_ROADS = [
-  // the space centre: out of its west gate (13 m wide, a heavy-haul road), south round the walled grounds next door and
-  // west to the Capital's east street
-  [536.5, 660.5, 836.5, 849.5], [536.5, 543.5, 836.5, 919.5], [446.5, 543.5, 912.5, 919.5],
+  // the Presidential Residence's drive (x 600) to the Capital's east street. (This road went on east to the space
+  // centre's gate until the centre moved south.)
+  [536.5, 607.5, 836.5, 849.5], [536.5, 543.5, 836.5, 919.5], [446.5, 543.5, 912.5, 919.5],
+  // the space centre's own road (13 m wide, a heavy-haul road): out of its west gate and north to the z -808 road, crossing
+  // the z -952 stretch on the way (which had been a piece of road joined to nothing)
+  [-241.5, -212.5, -1074.5, -1061.5], [-241.5, -228.5, -1074.5, -803.5],
   // the Ashford Harbour Bridge's south approach: the deck (14 m of carriageway, x 213-227) begins at z 90, but the
   // road along z 74.5-81.5 passed 8.5 m short of it, so the bridge landed on grass. Like any real bridge approach,
   // the carriageway now runs on at full width from the deck's end to a T-junction with that road.
