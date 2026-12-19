@@ -2,6 +2,12 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-19 (deploy) — The site could not be updated after #218
+
+**Cause:** Vercel's free plan allows 12 server functions. The game had exactly 12, and the password page from #218 made 13, so the deploy was refused. Players kept the version before it.
+
+**Change:** four functions used only by `game.js` (an old version no page loads) are no longer sent to Vercel. A test now counts them.
+
 ## 2026-12-19 (address) — A private prototype at its own address
 
 **The owner's decision:** this web game is a prototype for a few invited people, not for the public. It moves to quizmathquestion.online, which he bought and connected to Vercel himself; the name doesn't matter.
