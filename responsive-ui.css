@@ -67,3 +67,4 @@
 #micCount{position:absolute;top:-6px;right:-6px;min-width:16px;height:16px;border-radius:8px;background:#3fd17a;color:#062;font:700 11px/16px system-ui;text-align:center}
 #micCount:empty{display:none}
 #roomChat:has(#chatBody:not([hidden]))>#micQuick{display:none}
+#moveGame{margin:0 0 10px;padding:12px 16px;border:1px solid #8fe3cf66;border-radius:12px;background:#0d2a2c;max-width:100%;box-sizing:border-box}#moveGame[hidden]{display:none}#moveGame b,#moveGame span{display:block}#moveGame span{font-size:13px;opacity:.85;margin:4px 0 8px}#menu #moveGame button{min-height:40px;padding:8px 14px;margin:0;width:auto;background:#8fe3cf;color:#07111b;font-weight:700}

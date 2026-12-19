@@ -11,6 +11,8 @@ One entry per run: what was decided, why, and what was declined. The owner revie
 - Search engines are told not to list the game, and the sitemap is gone.
 - The help email is now helpcenter@quizmathquestion.online (the owner has to set up the mailbox).
 
+- Moving Story Mode: browsers keep saves per address, so on the old address the menu offers "Move my game". It opens `move.html` at the new one and the two windows hand the saves over inside the player's own browser. Sign-ins and AI keys are never sent. A game already at the new address is only replaced if the player says so, and the old copy is never deleted. Videos filmed with the in-game phone don't move.
+
 **Limits, on purpose written down:** one password is shared by everybody, so it can be passed on. The code repository is public, so the code can still be read there. Someone who already has the game's offline copy keeps that copy.
 
 **Tested:** build, `npm test` (2 new). The door itself only runs on Vercel, so it has to be checked there after the password is set.
