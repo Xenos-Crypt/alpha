@@ -17,6 +17,7 @@ export const APPS = {
   recorder: { name: 'Screen Recorder', icon: '⏺️', pre: true },
   maps:     { name: 'Maps', icon: '🗺️', pre: true },
   messages: { name: 'Messages', icon: '💬', pre: true },
+  music:    { name: 'Music', icon: '🎧', pre: true },
   taxi:     { name: 'Taxi', icon: '🚕', pre: true },
   infohub:  { name: 'Info Hub', icon: 'ℹ️', pre: true },
   career:   { name: 'Career Hub', icon: '💼', pre: true },
@@ -276,6 +277,7 @@ body.cinema #phoneBtn{visibility:hidden}`;
 
     career() { close(); ctx.openCareer(); },
     cityhall() { close(); ctx.openCityHall(); },
+    music() { close(); ctx.openMusic?.(); },
     suit() { close(); ctx.toggleSuit?.(); },          // J on a keyboard
     system() { close(); ctx.openSystem?.(); },        // O
     admin() { close(); ctx.openAdminTools?.(); },     // ` (the admin's tools)

@@ -23,6 +23,17 @@ One entry per run: what was decided, why, and what was declined. The owner revie
 
 **Tested:** build, `npm test` (2 new). The door itself only runs on Vercel, so it has to be checked there after the password is set.
 
+## 2026-12-19 (radio) — Music in cars, on the phone and on the jukebox
+
+**The owner's request:** listen to songs in cars and other things; he has songs, and asked for their notes (solfa) to be worked out and put in the game.
+
+**Decided:** not the notes of existing songs. Writing a real song's tune into the game is copying it, even played by our own instruments, and it would be in a public repository. Instead:
+- `music-maker.js` (new): four stations whose songs the game writes itself (Lane FM, Night Drive, Slow Rain, Dawn), a new one each time, plus the theme. Only numbers, no sound, so it can move to Unity.
+- `radio.js` (new): plays them, and **My music**: songs the player picks from their own device. Those stay in that browser, are never uploaded, and nobody else hears them.
+- In a car: Y changes station, 📻 on the dashboard opens the list; it stops when you get out and comes back on when you get in. The phone has a Music app. The pub's jukebox really plays now, and fades as you walk away.
+
+**Tested:** build, `npm test` (2 new: every note in its scale, tunes land on their chords). Headless: every station's loudness, adding, playing, keeping and removing a song file, getting in and out of a car in the real game, distance from the jukebox. Checked by measurements, not by ear.
+
 ## 2026-12-19 — The hunter who knows, and no more buttons at the gate
 
 **The owner's decision:** the hunter is the one who finds out about the power. What he wants was left to me: you work for him. Players talk in their own words. Also: this web game is the prototype; the main game is being made in Unity (not here).
