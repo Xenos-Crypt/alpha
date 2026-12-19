@@ -1,4 +1,3 @@
 User-agent: *
 Allow: /
-
-Sitemap: https://anotherworld.world/sitemap.xml
+# (every page says noindex: a search engine has to be able to read that to obey it)

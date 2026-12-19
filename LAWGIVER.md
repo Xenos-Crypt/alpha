@@ -2,6 +2,21 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-19 (address) — A private prototype at its own address
+
+**The owner's decision:** this web game is a prototype for a few invited people, not for the public. It moves to quizmathquestion.online, which he bought and connected to Vercel himself; the name doesn't matter.
+
+**Change:**
+- `middleware.js` (new): Vercel asks for a password before it sends anything (pages, code, AI answers), on every address the project has. The password is the `SITE_PASSWORD` setting in Vercel, never in the code. Until that is set the door is open, so merging this locks nobody out. Changing it signs everybody out.
+- Search engines are told not to list the game, and the sitemap is gone.
+- The help email is now helpcenter@quizmathquestion.online (the owner has to set up the mailbox).
+
+- Moving Story Mode: browsers keep saves per address, so on the old address the menu offers "Move my game". It opens `move.html` at the new one and the two windows hand the saves over inside the player's own browser. Sign-ins and AI keys are never sent. A game already at the new address is only replaced if the player says so, and the old copy is never deleted. Videos filmed with the in-game phone don't move.
+
+**Limits, on purpose written down:** one password is shared by everybody, so it can be passed on. The code repository is public, so the code can still be read there. Someone who already has the game's offline copy keeps that copy.
+
+**Tested:** build, `npm test` (2 new). The door itself only runs on Vercel, so it has to be checked there after the password is set.
+
 ## 2026-12-19 — The hunter who knows, and no more buttons at the gate
 
 **The owner's decision:** the hunter is the one who finds out about the power. What he wants was left to me: you work for him. Players talk in their own words. Also: this web game is the prototype; the main game is being made in Unity (not here).

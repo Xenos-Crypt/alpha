@@ -2,7 +2,7 @@
 
 House adverts work now on city balloons, electronic boards and TV breaks. Edit `advertising-config.js` to add campaign copy and colours. Only use advertising content and programme videos you have permission to publish. Online programmes are configured in the same file; the default is clearly labelled as a Google IMA sample programme.
 
-The TV remote's Customer service button opens an advertising enquiry to `helpcenter@anotherworld.world`. Change `contactEmail` if needed. Clicking the mail link opens the visitor's email app; it does not send an enquiry automatically.
+The TV remote's Customer service button opens an advertising enquiry to `helpcenter@quizmathquestion.online`. Change `contactEmail` if needed. Clicking the mail link opens the visitor's email app; it does not send an enquiry automatically.
 
 Google video ads are prepared with the HTML5 IMA SDK, but disabled by default. To activate them:
 

@@ -1,6 +1,6 @@
 // Owner-managed house adverts. Google inventory stays disabled until configured.
 export const ADVERTISING_CONFIG={
- contactEmail:'helpcenter@anotherworld.world',
+ contactEmail:'helpcenter@quizmathquestion.online',
  google:{enabled:false,videoAdTagUrl:null},
  programmes:[{id:'online-demo',title:'Online sample programme',url:'https://storage.googleapis.com/gvabox/media/samples/stock.mp4',credit:'Google IMA HTML5 sample video',creditUrl:'https://developers.google.com/interactive-media-ads/docs/sdks/html5/client-side/get-started'}],
  campaigns:[
