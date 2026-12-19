@@ -153,6 +153,7 @@ import { makeRundown, buildAdminEstate } from './home-styles.js';
 import { createSlum, createRent, SLUM_HOME, SLUM_HOME_Y, SLUM_HOME_YARD, slumGroundAt, RENT } from './slum.js';
 import { createBully } from './bully.js';
 import { createHunterKnows } from './hunter-knows.js';
+import { createLiveCatch } from './live-catch.js';
 import { createShieldJob } from './shield-job.js';
 import { upgradeHospital, upgradePort, upgradeNavy } from './civic-upgrades.js';
 import { buildVenueFences } from './venue-fences.js';
@@ -180,7 +181,7 @@ const controlPrefs=loadControlPreferences();
 let specialUnlocked=localStorage.getItem('specialUnlocked')==='true';
 let villainKills = Number(localStorage.getItem('villainKills')) || 0;
 let isVillain = villainKills > 0;
-let adventureServices=null,bridgeTraffic=null,worldExpansion=null,npcConversations=null,society=null,worldWatch=null,atlasWorld=null,worldIds=null,registryUserId=null,infoMarkets=null,story=null,bankPanel=null,system=null,bully=null,shieldJob=null,hunterKnows=null;const innovationsBuilt=[];
+let adventureServices=null,bridgeTraffic=null,worldExpansion=null,npcConversations=null,society=null,worldWatch=null,atlasWorld=null,worldIds=null,registryUserId=null,infoMarkets=null,story=null,bankPanel=null,system=null,bully=null,shieldJob=null,hunterKnows=null,liveCatch=null;const innovationsBuilt=[];
 let navy=null,intercityRail=null,regionalFacilities=null;
 let worldMap=null,movieTv=null,worldAdvertising=null,capitalServiceBuildings=null;
 let onlineAccount=null;
@@ -4251,6 +4252,7 @@ function applyHit(e, h) {
   if(byPlayer && e.kind==='npc' && !fair) reputation.record('assault',e);
   if(byPlayer && e.bully) brawlerOf(e)?.provoked();   // you hit the bully: he hits back
   let dmg = h.dmg * dmgMul()*(byPlayer?(supportSkills?.damageMultiplier||1):1);
+  if (liveCatch) dmg = liveCatch.soften(e, dmg);   // (the one that has to be brought back alive)
   e.lastHit = 0;
   // Would this blow kill a resident, not just knock them out? Fists knock people out. A weapon (sword, gun), a car
   // at speed, or a single blow strong enough to fell a healthy person outright (a power) kills them.
@@ -5256,7 +5258,7 @@ function hurtPlayer(dmg, from, kb, reason = 'Attacked') {
     setTimeout(() => $('hurt').style.opacity = 0, 150);
     popText(at(player.position, 2.2), Math.round(dmg), 'taken');
   }
-  if (shieldJob?.spare(dmg)) return;   // (the escort job's wolves leave you for dead: it never costs a whole life)
+  if (shieldJob?.spare(dmg) || liveCatch?.spare(dmg)) return;   // (the escort job's wolves leave you for dead: it never costs a whole life)
   stats.hp -= dmg; noteHpLoss(reason);
   pvel.addScaledVector(dir, kb);
   shake = Math.max(shake, 0.2);
@@ -6605,7 +6607,8 @@ function eat() {
 }
 // The closest thing in reach wins (not whichever was added to the world first), so two
 // counters, an NPC and a door side by side each get picked when you stand at them.
-const nearestInteractable = () => { let best = null, bd = Infinity; for (const it of interactables) { const d = distXZ(player.position, it.pos); if (d < it.r && d < bd && Math.abs(player.position.y - it.pos.y) < 2 && usableFromHere(it)) { bd = d; best = it; } } return best; };
+// (it.last: something you can do anywhere, like making camp, so it is only offered when nothing else is in reach)
+const nearestInteractable = () => { let best = null, bd = Infinity; for (const it of interactables) { const real = distXZ(player.position, it.pos), d = real + (it.last ? 1000 : 0); if (real < it.r && d < bd && Math.abs(player.position.y - it.pos.y) < 2 && usableFromHere(it)) { bd = d; best = it; } } return best; };
 function nearestVehicle() {
   let best = null, bd = 3.6;
   for (const v of vehicles) {
@@ -9564,7 +9567,11 @@ circus=buildCircus({scene,colliders,interactables,sitSpots,planeBlocks,makeTex,t
     converse:(name,heard,open)=>npcConversations.converse(name,heard,open)});
   // the day after: the hunter who worked out what you are (hunter-knows.js)
   hunterKnows=createHunterKnows({DOME,system:()=>system,story:()=>story,makePerson:makeHumanoid,makeEnemy,scene,groundY:(x,z)=>groundY(x,z,0),player:()=>player.position,gold:n=>{stats.gold+=n;},days:()=>reconstructionDays,
-    toast,message:t=>phone?.receive({id:'job:escort',name:'Unknown number',icon:'❔'},t),setWaypoint,interactables,converse:(name,heard,open)=>npcConversations.converse(name,heard,open)});
+    toast,message:t=>phone?.receive({id:'job:escort',name:'Unknown number',icon:'❔'},t),setWaypoint,interactables,converse:(name,heard,open)=>npcConversations.converse(name,heard,open),next:()=>liveCatch});
+  // the bigger job: something caught alive (live-catch.js)
+  liveCatch=createLiveCatch({DOME,system:()=>system,story:()=>story,hunter:()=>system?.event('hunter'),makePerson:makeHumanoid,animate:(h,moving,run,dt)=>animateHumanoid(h,null,moving,run,true,dt),makeMonster,removeEnemy,drop:disposeObj,
+    monsterModel:type=>{const e=makeMonster(type,1,new THREE.Vector3());enemies.splice(enemies.indexOf(e),1);e.label?.el.remove();return e.h;},scene,groundY:(x,z)=>groundY(x,z,0),player:()=>player.position,hp:()=>stats.hp,setHp:n=>{stats.hp=n;},gold:n=>{stats.gold+=n;},days:()=>reconstructionDays,
+    night:()=>{if(dayTime>.6&&dayTime<.9)return;reconstructionDays+=(dayTime<.61?.62:1.62)-dayTime;dayTime=.62;},toast,message:t=>phone?.receive({id:'job:escort',name:'Unknown number',icon:'❔'},t),setWaypoint,interactables,makeTex,colliders,converse:(name,heard,open)=>npcConversations.converse(name,heard,open)});
   // every flat door has an owner with a routine of their own (neighbours.js)
   neighbours = createNeighbours({ doors: slum.flatDoors, scene, colliders, interactables, toast, raiseWanted, hasTool, lockTool,
     hours: () => (dayTime * 24 + 6) % 24, day: () => Math.floor(reconstructionDays) % 7,
@@ -10053,7 +10060,7 @@ function frame() {
     transport.update(dt);
     activeRoadUsers.update(dt);
     for(const v of vehicles)resolveRailCollision(v,v.group.position.clone());
-    metro.update(dt,reconstructionDays*DAY_LEN);bg('regionalEnv',dt,()=>regionalEnvironment.update(reconstructionDays*DAY_LEN));bg('ghostIsland',dt,d=>ghostIsland?.update(reconstructionDays*DAY_LEN,d));poisonLand?.update(dt);bg('cityLife',dt,d=>cityLife?.update(d));bg('supportSkills',dt,d=>supportSkills?.update(d));bg('cityServices',dt,d=>cityServices?.update(d));bridgeTraffic?.update(dt);bg('adventure',dt,d=>adventureServices?.update(d));navy?.update(dt);intercityRail?.update(dt);bg('regionalFac',dt,d=>regionalFacilities?.update(d));presidentialResidence?.update(dt,inCar&&driving?driving.group.position:player.position);motorcade?.update(dt,inCar&&driving?driving.group.position:player.position);guardedSites?.update(dt,inCar&&driving?driving.group.position:player.position,motorcade?.positions());bg('worldExp',dt,d=>worldExpansion?.update(d));npcConversations?.update(dt);bg('society',dt,d=>society?.update(d));story?.update(dt);system?.update(dt);bully?.update();shieldJob?.update(dt);hunterKnows?.update(dt);radio?.update();seasons?.update(rawDt,dayTime>.55&&dayTime<.95);updateAdminGod();phone?.update(player.position,!inCar&&!swimming);systemOrb?.update(rawDt);bg('worldIds',dt,d=>worldIds?.update(d));bg('worldRegistry',dt,d=>worldRegistry?.update(d));bg('atlas',dt,d=>atlasWorld?.update(d,player.position));bg('worldWatch',dt,d=>worldWatch?.update(d));for(const b of innovationsBuilt)b.update(dt);
+    metro.update(dt,reconstructionDays*DAY_LEN);bg('regionalEnv',dt,()=>regionalEnvironment.update(reconstructionDays*DAY_LEN));bg('ghostIsland',dt,d=>ghostIsland?.update(reconstructionDays*DAY_LEN,d));poisonLand?.update(dt);bg('cityLife',dt,d=>cityLife?.update(d));bg('supportSkills',dt,d=>supportSkills?.update(d));bg('cityServices',dt,d=>cityServices?.update(d));bridgeTraffic?.update(dt);bg('adventure',dt,d=>adventureServices?.update(d));navy?.update(dt);intercityRail?.update(dt);bg('regionalFac',dt,d=>regionalFacilities?.update(d));presidentialResidence?.update(dt,inCar&&driving?driving.group.position:player.position);motorcade?.update(dt,inCar&&driving?driving.group.position:player.position);guardedSites?.update(dt,inCar&&driving?driving.group.position:player.position,motorcade?.positions());bg('worldExp',dt,d=>worldExpansion?.update(d));npcConversations?.update(dt);bg('society',dt,d=>society?.update(d));story?.update(dt);system?.update(dt);bully?.update();shieldJob?.update(dt);hunterKnows?.update(dt);liveCatch?.update(dt);radio?.update();seasons?.update(rawDt,dayTime>.55&&dayTime<.95);updateAdminGod();phone?.update(player.position,!inCar&&!swimming);systemOrb?.update(rawDt);bg('worldIds',dt,d=>worldIds?.update(d));bg('worldRegistry',dt,d=>worldRegistry?.update(d));bg('atlas',dt,d=>atlasWorld?.update(d,player.position));bg('worldWatch',dt,d=>worldWatch?.update(d));for(const b of innovationsBuilt)b.update(dt);
     urban.update(dayTime,dt);
     updateGates(dt);
     updateDungeon(dt);

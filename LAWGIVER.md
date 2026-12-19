@@ -33,6 +33,22 @@ One entry per run: what was decided, why, and what was declined. The owner revie
 
 **Change:** four functions used only by `game.js` (an old version no page loads) are no longer sent to Vercel. A test now counts them.
 
+## 2026-12-19 (caught alive) — The hunter's bigger job
+
+**The owner's decision:** somebody pays for a monster brought back alive; you see the other cages, then choose: deliver it, let it go, or tell somebody. Who is buying stays a mystery until he decides.
+
+**Change:**
+- `live-catch.js` (new): a day after the hunter's second job he offers the bigger one, in free talk. You go out of the South Gate at night, beat a snow stalker down, tie it on a sled and drag it to his cart. No blow can kill it. If it beats you, you wake in the snow and it goes back to its spot: this job never costs a life.
+- No menu asks you to choose. Hand it over and you are paid (125 to 200 gold, by the share you talked him into). Untie it or open the cages and they run, with no pay. Tell the soldier on the gate and it turns out he is paid too. After the last two the hunter is finished with you. All of it is saved for later events.
+- One cage is empty, with a coat chalked "2": the number of the one who vanished in the escort job. Nobody explains it. What happened to number two is for the owner to decide.
+- Reloading or going back inside in the middle keeps your place, and the monster if you had it.
+
+**Also fixed:** outside the dome, "Make camp" always took the E key, even at the gate, so you could not go back in until you had lit a fire. It is now only offered when nothing else is in reach.
+
+**Also, at the owner's wish:** the site password from #218 is switched off. `SITE_PASSWORD` in Vercel is blank, so the door is open. Search engines are still told not to list the game.
+
+**Tested:** build, `npm test` (7 new), and the whole night in a real browser: delivered, freed, told, refused, beaten by it, and back inside halfway.
+
 ## 2026-12-19 (address) — A private prototype at its own address
 
 **The owner's decision:** this web game is a prototype for a few invited people, not for the public. It moves to quizmathquestion.online, which he bought and connected to Vercel himself; the name doesn't matter.

@@ -19,7 +19,7 @@ const PLAIN = {
 };
 
 export function createHunterKnows(ctx) {
-  // ctx: { DOME, system, story, makePerson, makeEnemy, scene, groundY, player, gold, days, toast, message, setWaypoint, interactables, converse }
+  // ctx: { DOME, system, story, makePerson, makeEnemy, scene, groundY, player, gold, days, toast, message, setWaypoint, interactables, converse, next (the job after these: live-catch.js) }
   const D = ctx.DOME, ev = () => ctx.system()?.event('hunter') || null, job = () => ctx.system()?.event('job') || {}, save = () => ctx.system()?.saveEvents();
   const h = ctx.makePerson({ outfit: 0x3d4a3a, hair: 0x2a2520, pants: 0x2c332b }), spot = new THREE.Vector3(HUNTER_SPOT.x, ctx.groundY(HUNTER_SPOT.x, HUNTER_SPOT.z), HUNTER_SPOT.z);
   h.root.position.copy(spot); if (!h.root.parent) ctx.scene.add(h.root);
@@ -68,7 +68,7 @@ export function createHunterKnows(ctx) {
   });
 
   ctx.interactables.push({ pos: h.root.position, get r() { return !busy && !e.hidden && e.alive && e.calm && ['call', 'again', 'works', 'done'].includes(ev()?.stage) ? 3 : 0; }, label: 'Talk to the hunter',
-    action: () => { const s = ev()?.stage; if (s === 'call' || s === 'again') meet(s === 'again'); else if (s === 'works' || s === 'done') report(); } });
+    action: () => { const s = ev()?.stage; if (s === 'done' && ctx.next?.()?.meet()) return; if (s === 'call' || s === 'again') meet(s === 'again'); else if (s === 'works' || s === 'done') report(); } });
   // he has paid the soldiers on the South Gate: while you have work to do, they let you out
   const gateOut = new THREE.Vector3(D.x, 0.2, D.z + D.r + 70), GATE = { pos: new THREE.Vector3(D.x - 8, 0.2, D.z + D.r - 24), get r() { const s = ev(); return s?.stage === 'works' && s.got < TASKS[s.task].n ? 4 : 0; }, label: 'Go out (the guard looks the other way)',
     action: () => { if (GATE.r) ctx.story().goOut(gateOut, 'The guard finds something interesting to look at on the wall. The gate opens just wide enough.'); } };
@@ -83,7 +83,7 @@ export function createHunterKnows(ctx) {
       if (s.got >= TASKS[s.task].n) { ctx.toast('That is all of them. Go back to the hunter.'); ctx.setWaypoint({ name: 'The hunter, Cinder Row', x: spot.x, z: spot.z }); } else ctx.toast(`${s.got} of ${TASKS[s.task].n}.`);
     },
     update(dt) {
-      const sys = ctx.system(), ready = !!sys?.ready?.(), s = ready ? ev() : null, here = !!s?.stage && !['thinking', 'enemy'].includes(s.stage);
+      const sys = ctx.system(), ready = !!sys?.ready?.(), s = ready ? ev() : null, here = !!s?.stage && !['thinking', 'enemy'].includes(s.stage) && !(s.stage === 'done' && ctx.next?.()?.away);
       if (e.hidden === here) { e.hidden = !here; h.root.visible = here; if (here) { h.root.position.copy(spot); h.root.rotation.y = Math.PI; } }
       if (!ready || busy || job().stage !== 'done') return;
       if (s.stage === 'works' && s.given !== s.task && (hold -= dt) <= 0) { newTask(); save(); }
