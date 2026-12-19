@@ -23,6 +23,16 @@ One entry per run: what was decided, why, and what was declined. The owner revie
 
 **Tested:** build, `npm test` (2 new). The door itself only runs on Vercel, so it has to be checked there after the password is set.
 
+## 2026-12-19 (door) — The song was silent again behind the password
+
+**The owner's report:** the song doesn't play again.
+
+**Cause:** the browser of anyone who played before the password opens the game from its offline copy, so the password page never shows; the song, the AI and updates come from the site, which refuses them. Shown in a real browser: the page opens, the song file gets 401.
+
+**Change:** `middleware.js`. When such a copy looks for its update without the password, it is told to clear itself, so the next visit shows the door. Saves are not touched. This also makes changing the password really shut people out.
+
+**Tested:** the real middleware in front of the real files, in Chromium with the offline copy installed: before the password, after it, and after typing it.
+
 ## 2026-12-19 (Players FM) — Players put their own song on the radio
 
 **The owner's decision:** players can go to a radio station and put their own song on, with their name shown; one song each, more with a Premium account one day. Keep it simple, it's a prototype.
