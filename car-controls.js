@@ -18,7 +18,7 @@ const RATIO = [0, 0.18, 0.32, 0.48, 0.64, 0.82, 1.0];        // top speed share 
 const PULL = [0, 1.3, 1.12, 0.95, 0.8, 0.66, 0.55];          // acceleration per manual gear
 const LIGHT_MODES = ['auto', 'off', 'dipped', 'full'];
 
-export function createCarControls({ headlight, headMat, tailMat, toast, isAuto, nightGlow }) {
+export function createCarControls({ headlight, headMat, tailMat, toast, isAuto, nightGlow, radio }) {
   const st = { sel: 'D', gear: 1, lights: 'auto', ind: null, stalled: false, braking: false, reversing: false, horn: 0, rev: 0 };
   let car = null, lamps = null, blinkT = 0;
   const amber = () => new THREE.MeshStandardMaterial({ color: 0x6a3a00, emissive: 0xffa21f, emissiveIntensity: 0 });
@@ -43,7 +43,7 @@ export function createCarControls({ headlight, headMat, tailMat, toast, isAuto, 
   <span class="ic blue" data-i="lights">◉</span>
   <span class="bat" title="Battery">🔋<b>100</b>%</span>
   <span class="cond bat" title="Condition">🔧<b>100</b>%</span>
-  <div class="btns"><button data-b="down" title="Gear down (X)">−</button><button data-b="up" title="Gear up (Z)">+</button><button data-b="lights" title="Lights (H)">💡</button><button data-b="left" title="Left indicator (,)">◀</button><button data-b="haz" title="Hazards (/)">⚠</button><button data-b="right" title="Right indicator (.)">▶</button><button data-b="horn" title="Horn (B)">📯</button></div>`;
+  <div class="btns"><button data-b="down" title="Gear down (X)">−</button><button data-b="up" title="Gear up (Z)">+</button><button data-b="lights" title="Lights (H)">💡</button><button data-b="radio" title="Radio (Y: next station)">📻</button><button data-b="left" title="Left indicator (,)">◀</button><button data-b="haz" title="Hazards (/)">⚠</button><button data-b="right" title="Right indicator (.)">▶</button><button data-b="horn" title="Horn (B)">📯</button></div>`;
   document.body.append(dash);
   const $ = s => dash.querySelector(s);
   dash.addEventListener('pointerdown', e => { const b = e.target.closest('button')?.dataset.b; if (!b) return; e.preventDefault(); e.stopPropagation(); press(b); });
@@ -93,6 +93,7 @@ export function createCarControls({ headlight, headMat, tailMat, toast, isAuto, 
     if (b === 'up') shift(1); else if (b === 'down') shift(-1);
     else if (b === 'lights') { st.lights = LIGHT_MODES[(LIGHT_MODES.indexOf(st.lights) + 1) % LIGHT_MODES.length]; toast(`Lights: ${{ auto: 'Auto', off: 'Off', dipped: 'Dipped beam', full: 'Full beam' }[st.lights]}`); }
     else if (b === 'left' || b === 'right' || b === 'haz') st.ind = st.ind === b ? null : b;
+    else if (b === 'radio') radio?.();
     else if (b === 'horn') { beep(380, 380, 'sawtooth', 0.08); beep(470, 380, 'sawtooth', 0.06); }
   }
   function keydown(code) {

@@ -698,7 +698,7 @@ export function buildInteriors({ scene, colliders, camBlockers = [], sitSpots, m
     Cyl(0.45, 0.45, 0.05, 11.85, 1.75, -2, 0x2a2a2a).rotation.z = Math.PI / 2; Cyl(0.32, 0.32, 0.06, 11.84, 1.75, -2, 0xe8d9b0).rotation.z = Math.PI / 2;
     spot(10.6, -2, 1.8, 'Throw some darts', () => { const t = 20 + Math.floor(Math.random() * 161); hooks.toast(t === 180 ? 'ONE HUNDRED AND EIGHTY!' : `You score ${t}.`); });
     B(0.9, 1.6, 0.6, -11.4, 0.8, -2.5, mat(0x8a3b1f, { emissive: 0xff7a2a, ei: 0.35 }));
-    spot(-10.3, -2.5, 1.6, 'Put a song on the jukebox', () => hooks.toast(['🎵 An old sea shanty starts up. Everyone sings badly.', '🎵 A rock classic. The barman air-guitars.', '🎵 Something slow. Two old regulars start dancing.'][Math.floor(Math.random() * 3)]));
+    spot(-10.3, -2.5, 1.6, 'Put a song on the jukebox', () => hooks.jukebox?.());
     B(2.2, 1.2, 0.5, -11.6, 0.6, 5, 0x4a4a4a); B(1.4, 0.6, 0.1, -11.4, 0.5, 5, mat(0xff6a1f, { emissive: 0xff6a1f, ei: 1.6 }));   // fireplace
     B(3.2, 0.6, 0.05, 0, 3.0, 8.82, 0x2a1810);   // name board over the door
     L.light(-6, 2, 0.8, 12, 0xffb36b); L.light(6, 2, 0.8, 12, 0xffb36b); L.light(0, -5, 0.9, 12, 0xffc98a); L.light(-10, 5, 0.6, 7, 0xff7a2a);

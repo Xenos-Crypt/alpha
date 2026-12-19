@@ -14,7 +14,7 @@ const playing=()=>!!audio&&!audio.paused;
 function label(){const text=!on?'🎵 Music off':blocked?'🎵 Play music':'🎵 Music on';if(button.textContent!==text)button.textContent=text;button.setAttribute('aria-pressed',String(on&&!blocked));}
 // how loud it should be now: full on the menus; in the world softer, softer still under a voice, and then gone
 function wanted(){
- if(!on||!ready||document.hidden)return 0;
+ if(!on||!ready||document.hidden||window.cedalRadio?.playing)return 0;   // (you put your own music on)
  if(hosts.some(visible)){worldAt=0;return volume();}
  worldAt||=performance.now();if(performance.now()-worldAt>(audio&&level<.9&&audio.volume===1?20:CARRY)*1000)return 0;   // (an iPhone can't play it softer, so there it carries on only briefly)
  return volume()*(window.speechSynthesis?.speaking?.2:.5);
