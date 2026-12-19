@@ -2,6 +2,31 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-19 (bridge route) — Taxis, tow trucks and police find the way over the harbour bridge
+
+**Player reports (world_bugs):** one unfixed, `petition:note:0,26:1796427618476` at (3, 655) ("this dude ... just staying there"; its picture: a resident standing on the corner by the Riverside gate). Watched again, 5 minutes of game time with the player at the spot: 30 residents passed the corner and none stood there longer than 5 s. Not reproduced since #183 and #190; it can be marked fixed. No new player reports. (Read through the Supabase connector; the shell cannot reach Supabase.)
+
+**Found (streets audit, from the list of 12-18):** no route led from the town to the Capital. A taxi booked from (4, 30) to the Government Offices (300, 888) drove to Riverside, stopped at its wall at (85, 774), 244 m short with the river in between, and said "You've arrived". Two causes in `main.js`:
+- `blockedAt` has no heights. The harbour bridge's concrete ramps are solid *under* the deck, and the router took them for a wall across the road.
+- The router only looked 350 m around the trip. From Riverside or Cinder Row the way goes further round than that.
+
+**Decision:**
+- `blockedAt` can be told how high you are, and then uses the same rule as `collide()`. Used by the router (on the bridge) and by `followRoute`; everybody else calls it as before.
+- The router knows the bridge has two levels: on and off at its two ends only, never through the railings, and the Capital's z 680 street passes beneath. (Before, cars on that street scraped through the railings' line for 4 s; now they don't.)
+- If there is no way within 350 m it looks as far as 850 m. If that fails too, it doesn't look that far again for that trip for 30 s.
+
+**Tested:** build, `npm test` (4 new tests in `bridge-route.test.mjs`; 3 fail on the old code), no page errors. Headless, before → after:
+- The taxi above: 244 m short → 6 m from the address, over the deck (22 m up), no jump in height.
+- Town, Cinder Row and Riverside to the Capital, and back: no route → driven to the end.
+- 11 places across the country: every pair now has a route, and no route that existed was lost.
+
+**Rejected / deferred:** no open issues. Open PRs #163 and #196 left alone.
+
+**Problems noted for later:**
+- No road route reaches The Reserve (ends at (1035, 425), 60 m short of (1090, 400)), Anthos Bay (ends at (160, 180), 59 m short of (180, 235)) or Anthos State Prison (ends at (-685, 465), 196 m short of (-880, 480)). Same before this change. Not looked at on the spot yet: is the road missing, or is something standing in it?
+- On the way from the town to Cinder Row a car is off the road for about 3 s. Same before this change.
+- Still open from before: the Capitol (280, 800) on the Capital's main crossroads; `grass-on-road` `9,4`…`9,8` under the bridge deck; the kink at x 178–180 on z 74.5–81.5; `surface-overlap` (-32, 1194), (-74, 1194); `grass-in-building` (12, 171), (17, 171); the learner cars inside each other at (0, 0, 0) until the first tick; the prison's open sally port; the hospital car park's column (-302, -196) and no ramps; the restored blocks by Cinder Row have no pavements.
+
 ## 2026-12-19 (deploy) — The site could not be updated after #218
 
 **Cause:** Vercel's free plan allows 12 server functions. The game had exactly 12, and the password page from #218 made 13, so the deploy was refused. Players kept the version before it.
