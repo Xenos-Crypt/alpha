@@ -1,10 +1,15 @@
 // THE FRONT DOOR: this game is a prototype for a few invited people, so Vercel asks for a password before it sends
 // anything at all (pages, code, pictures, AI answers). The password is never in the code: it is the SITE_PASSWORD setting
 // of the Vercel project. With no SITE_PASSWORD set the door is open. Changing the password signs everybody out.
-// A browser that got in once remembers it for a year. The game's offline copy keeps working without asking.
+// A browser that got in once remembers it for a year.
+// Someone who played before has an offline copy that opens without asking, but then everything that comes from the site (the
+// song, the AI, updates) is refused. So when that copy looks for its update, it is told to clear itself: the next time they
+// open the game they get the door. Saves are not part of that copy and are not touched.
 const COOKIE = 'cw_door', DAYS = 365;
 const OPEN = new Set(['/confirm.html', '/reset-password.html', '/robots.txt']);   // (links in sign-up and password emails open in any browser)
 export const config = { matcher: '/:path*' };
+
+const LEAVE = `self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('another-world-offline-'))await caches.delete(k);await self.registration.unregister();})()));`;
 
 const hex = async text => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))].map(b => b.toString(16).padStart(2, '0')).join('');
 const same = (a, b) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
@@ -17,6 +22,7 @@ export default async function door(request) {
   const url = new URL(request.url); if (OPEN.has(url.pathname)) return;
   const key = await hex('cedal-world-door:' + password), sent = /(?:^|;\s*)cw_door=([0-9a-f]+)/.exec(request.headers.get('cookie') || '')?.[1] || '';
   if (same(sent, key)) return;
+  if (url.pathname === '/service-worker.js') return new Response(LEAVE, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' } });
   const html = (status, wrong) => new Response(page(wrong), { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow' } });
   if (request.method === 'POST' && !url.pathname.startsWith('/api/') && /x-www-form-urlencoded/.test(request.headers.get('content-type') || '')) {
     const given = String((await request.formData()).get('password') || '').trim();
