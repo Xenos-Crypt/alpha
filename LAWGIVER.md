@@ -2,6 +2,14 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-19 (address) — The game's links point to its new address
+
+**The owner's decision:** the game moves to quizmathquestion.online, a domain he bought for it. He connected it to Vercel himself.
+
+**Change:** the main address given to search engines and link previews (`index.html`, `robots.txt`, `sitemap.xml`) is now https://www.quizmathquestion.online/. The old address still works.
+
+**Not changed:** the help email (still on the old domain, until the owner picks a new one). Story Mode saves are kept by the browser for each address, so a player starts fresh at the new one; don't redirect the old address until that is decided.
+
 ## 2026-12-19 — The hunter who knows, and no more buttons at the gate
 
 **The owner's decision:** the hunter is the one who finds out about the power. What he wants was left to me: you work for him. Players talk in their own words. Also: this web game is the prototype; the main game is being made in Unity (not here).
