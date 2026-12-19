@@ -94,6 +94,7 @@ import {createConditions,conditionOf} from './condition.js';
 import {createLicences} from './licences.js';
 import {createFootball} from './football.js';
 import {createRace} from './race.js';
+import {createRaceGate} from './race-gate.js';
 import {buildDoors,shopOpen,doorReach} from './doors.js';
 import { profileDevice, createQualityGovernor, createOptimiser } from './device-profile.js';
 import {createWalkIns,WALKIN_STOREY} from './walkin.js';
@@ -181,7 +182,7 @@ const controlPrefs=loadControlPreferences();
 let specialUnlocked=localStorage.getItem('specialUnlocked')==='true';
 let villainKills = Number(localStorage.getItem('villainKills')) || 0;
 let isVillain = villainKills > 0;
-let adventureServices=null,bridgeTraffic=null,worldExpansion=null,npcConversations=null,society=null,worldWatch=null,atlasWorld=null,worldIds=null,registryUserId=null,infoMarkets=null,story=null,bankPanel=null,system=null,bully=null,shieldJob=null,hunterKnows=null,liveCatch=null;const innovationsBuilt=[];
+let adventureServices=null,bridgeTraffic=null,worldExpansion=null,npcConversations=null,society=null,worldWatch=null,atlasWorld=null,worldIds=null,registryUserId=null,infoMarkets=null,story=null,bankPanel=null,system=null,bully=null,shieldJob=null,hunterKnows=null,liveCatch=null,raceGate=null;const innovationsBuilt=[];
 let navy=null,intercityRail=null,regionalFacilities=null;
 let worldMap=null,movieTv=null,worldAdvertising=null,capitalServiceBuildings=null;
 let onlineAccount=null;
@@ -9631,7 +9632,11 @@ careers=createCareers({toast,pause:()=>pauseForPanel(),resume:()=>{if(!boardOpen
     fade: fn => { $('fade').style.opacity = 1; setTimeout(() => { fn(); setTimeout(() => { $('fade').style.opacity = 0; }, 120); }, 450); },
     shake: s => { shake = Math.max(shake, s); },
     entry: new THREE.Vector3(venues.raceway.x - 40, 0, venues.raceway.z + venues.raceway.r + venues.raceway.w / 2 + 4),
-    returnToRaceway: () => { if (inCar) exitVehicle(true); player.position.set(venues.raceway.x - 40, groundY(venues.raceway.x - 40, venues.raceway.z + venues.raceway.r + venues.raceway.w / 2 + 6) + 0.1, venues.raceway.z + venues.raceway.r + venues.raceway.w / 2 + 6); vy = 0; pvel.set(0, 0, 0); toast('Back at the Ashford Raceway.'); } }); }
+    returnToRaceway: () => { if (inCar) exitVehicle(true); player.position.set(venues.raceway.x - 40, groundY(venues.raceway.x - 40, venues.raceway.z + venues.raceway.r + venues.raceway.w / 2 + 6) + 0.1, venues.raceway.z + venues.raceway.r + venues.raceway.w / 2 + 6); vy = 0; pvel.set(0, 0, 0); toast('Back at the Ashford Raceway.'); } });
+  // the fence, the gate and what you came for: watch, race, or race your friends with a code (race-gate.js)
+  raceGate = createRaceGate({ scene, venues, race, client: supabase, name: () => playerUsername || 'Player', fence: fenceRect, colliders, makeVehicle, interactables, seats: sitSpots, makeTex, toast, destinations: townPlaces.destinations,
+    removeVehicle: v => { const i = vehicles.indexOf(v); if (i >= 0) vehicles.splice(i, 1); v.group.removeFromParent(); }, player: () => inCar && driving ? driving.group.position : player.position, groundY: (x, z) => groundY(x, z, 0),
+    sit: s => toggleSit(s), stand: () => { if (sitting) toggleSit(); }, sitting: () => sitting ? activeSitSpot : null, inCar: () => inCar, leaveCar: () => exitVehicle(true), pause: () => pauseForPanel(), resume: () => { if (!boardOpen && !settingsOpen) requestGameControl(); } }); }
 // Fade-out, move the player, fade-in (helicopters, the mountain climb).
 function teleportPlayer(pos, msg, ms = 650) {
   $('fade').style.opacity = 1;
@@ -10028,7 +10033,7 @@ function frame() {
     updateWaypoint();
     updateTrafficLights(dt);
     updateVehicles(dt);
-    race?.update(dt);
+    race?.update(dt);raceGate?.update(dt);
     bg('parkLife', dt, updateParkLife);
     updateBridgeLift(dt); updateLevelCrossing(dt);
     if(inCar&&driving&&isRoadVehicle(driving))roadLaw.monitorDriving(driving,dt);

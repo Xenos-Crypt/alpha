@@ -104,7 +104,7 @@ export function createRace(ctx) {
     const f = flow(), at = f.indexOf(screen);
     $('.steps').replaceChildren(...(screen === 'results' ? [] : f.map((s, i) => el('button', { type: 'button', class: s === screen ? 'on' : '', onclick: () => go(s) }, `${i + 1}. ${STEP_NAMES[s]}`))));
     [...$('.steps').children].forEach((b, i) => { b.disabled = i > at; });
-    const back = $('.back'), next = $('.next'); back.hidden = next.hidden = false; back.onclick = () => go(f[Math.max(0, at - 1)]); back.disabled = at <= 0;
+    const back = $('.back'), next = $('.next'); back.hidden = next.hidden = false; back.textContent = '‹ Back'; back.onclick = () => go(f[Math.max(0, at - 1)]); back.disabled = at <= 0;
     $('.info').textContent = '';
     main.replaceChildren(); main.scrollTop = 0;
     ({ home: homeScreen, track: trackScreen, cup: cupScreen, level: levelScreen, car: carScreen, setup: setupScreen, results: () => {} })[screen]?.();
@@ -300,16 +300,17 @@ export function createRace(ctx) {
     world = getWorld(ev.track); inWorld = true; document.body.classList.add('racing');
     const p = world.path, d = diffById(ev.diff), car = carById(sel.car);
     const totalDist = ev.mode === 'sprint' ? SPRINTS.find(s => s.id === ev.route).frac * p.L : ev.mode === 'trial' ? Infinity : ev.mode === 'elim' ? Infinity : ev.laps * p.L;
-    const roster = ev.mode === 'cup' ? cup.roster : AI_NAMES.slice().sort(() => Math.random() - 0.5).slice(0, ev.opp).map((name, i) => ({ name, car: aiCar(ev.diff, i), colour: COLOURS[(i + 2) % COLOURS.length] }));
+    const roster = ev.room ? ev.room.filter(x => !x.me) : ev.mode === 'cup' ? cup.roster : AI_NAMES.slice().sort(() => Math.random() - 0.5).slice(0, ev.opp).map((name, i) => ({ name, car: aiCar(ev.diff, i), colour: COLOURS[(i + 2) % COLOURS.length] }));
     const cars = [];
     roster.forEach((r, i) => {
-      const v = ctx.makeVehicle('car', r.colour, carById(r.car).style); applyCar(v, carById(r.car)); v.taskDriven = true; v.ai = null; v.noSteal = true;
+      const v = ctx.makeVehicle('car', ev.room ? COLOURS[r.colour] ?? COLOURS[0] : r.colour, carById(r.car).style); applyCar(v, carById(r.car)); v.taskDriven = true; v.ai = null; v.noSteal = true;
       const sk = d.skill * (0.97 + Math.random() * 0.05);
+      if (ev.room) { cars.push({ name: r.name, id: r.id, car: carById(r.car).id, v, remote: true, prog: 0, off: 0, lane: 0, speed: 0, laps: 0, lapStart: 0, best: null, finished: false, time: null, out: false }); return; }   // (a friend: race-room.js tells us where they are)
       cars.push({ name: r.name, car: r.car, v, ai: true, sk, prof: aiProfile(ev.track, r.car, Math.round(sk * 50) / 50), prog: 0, off: 0, lane: 0, speed: 0, laps: 0, lapStart: 0, best: null, finished: false, time: null, out: false });
     });
     const mine = ctx.makeVehicle('car', COLOURS[sel.colour], car.style); applyCar(mine, car); mine.ai = null;
     const me = { name: 'You', me: true, car: car.id, v: mine, prog: 0, off: 0, speed: 0, laps: 0, lapStart: 0, best: null, finished: false, time: null, out: false, hint: -1 };
-    cars.push(me);
+    if (ev.room) cars.splice(ev.room.findIndex(x => x.me), 0, me); else cars.push(me);   // (friends: the same grid in everybody's game)
     // grid: rivals in front, you at the back (time trial and rush: a rolling start)
     cars.forEach((c, k) => {
       const sl = ev.mode === 'trial' || ev.mode === 'rush' ? { s: p.L - 45, off: 0 } : world.slot(k);
@@ -318,7 +319,7 @@ export function createRace(ctx) {
     });
     ctx.enterVehicle(mine);
     const gates = [];
-    const R0 = R = { ev, world, p, cars, me, mine, t: ev.mode === 'trial' || ev.mode === 'rush' ? -3.5 : -5.5, phase: 'countdown', totalDist, gates, leaderLaps: 0, outOrder: [], resultsAt: null, timeLeft: 0, cp: 0, cpDist: [], rec: [], recT: 0, ghostData: ev.mode === 'trial' ? loadGhost(ev.track) : null, ghost: null, wrongT: 0, resetCd: 0 };
+    const R0 = R = { ev, world, p, cars, me, mine, t: ev.mode === 'trial' || ev.mode === 'rush' ? -3.5 : -5.5, phase: ev.room ? 'waiting' : 'countdown', totalDist, gates, leaderLaps: 0, outOrder: [], resultsAt: null, timeLeft: 0, cp: 0, cpDist: [], rec: [], recT: 0, ghostData: ev.mode === 'trial' ? loadGhost(ev.track) : null, ghost: null, wrongT: 0, resetCd: 0 };
     if (ev.mode === 'rush') {
       const seg = p.L / 5;
       for (let i = 1; i <= ev.laps * 5; i++) R0.cpDist.push(i * seg);
@@ -330,11 +331,11 @@ export function createRace(ctx) {
     if (ev.mode === 'sprint') gates.push(makeGate(totalDist % p.L, 0xffd23f, true));
     if (R0.ghostData) R0.ghost = makeGhost();
     world.lights.forEach(l => { l.emissiveIntensity = 0; });
-    hud.hidden = false; H('.wrong').style.display = 'none';
+    hud.hidden = false; H('.wrong').style.display = 'none'; H('.restart').style.display = ev.room ? 'none' : '';
     H('.lap span').textContent = ev.mode === 'rush' ? 'Time left' : ev.mode === 'sprint' ? 'To go' : 'Lap';
     H('.pos').style.display = ev.mode === 'trial' || ev.mode === 'rush' || (ev.mode === 'sprint' && !ev.opp) ? 'none' : '';
     H('.board').style.display = cars.length > 1 ? '' : 'none';
-    splash(ev.mode === 'career' ? `Level ${ev.level + 1}: ${ev.title}` : trackById(ev.track).name, '#ffd23f', 3);
+    splash(ev.room ? 'Waiting for everybody' : ev.mode === 'career' ? `Level ${ev.level + 1}: ${ev.title}` : trackById(ev.track).name, '#ffd23f', 3);
   }
   function makeGate(sv, colour, finishFlag = false) {   // a glowing arch across the road
     const a = world.path.at(sv), g = new THREE.Group(), hw = world.hw + 1.5;
@@ -360,13 +361,13 @@ export function createRace(ctx) {
     ctx.removeVehicle(mine);
   }
   function leaveWorld() {
-    cleanupRace(); cup = null;
+    const wasRoom = !!friends; friends = null; cleanupRace(); cup = null;
     closeMenu(false); hud.hidden = true; document.body.classList.remove('racing');
     inWorld = false;
-    ctx.fade(() => { if (world) world.group.visible = false; world = null; ctx.returnToRaceway(); ctx.resume(); });
+    ctx.fade(() => { if (world) world.group.visible = false; world = null; ctx.returnToRaceway(); ctx.resume(); if (wasRoom) api.onRoomOver?.(); });
   }
   function resetCar() {
-    if (!R || R.resetCd > 0 || R.phase === 'countdown') return;
+    if (!R || R.resetCd > 0 || R.phase === 'countdown' || R.phase === 'waiting') return;
     const q = R.p.nearest(R.mine.group.position.x - world.ox, R.mine.group.position.z - world.oz, R.me.hint, 3); if (!q) return;
     const a = R.p.at(q.s, 0); R.mine.group.position.set(a.x + world.ox, a.y + 0.06, a.z + world.oz); R.mine.group.rotation.set(0, a.yaw, 0); R.mine.speed = 0; R.resetCd = 2;
   }
@@ -376,6 +377,7 @@ export function createRace(ctx) {
     if (!R || dt <= 0 || R.phase === 'results') return;
     const { p, me, mine, ev } = R, L = p.L, ox = world.ox, oz = world.oz, hw = world.hw;
     if (!ctx.isDriving(mine)) { finish(true, 'You got out of the car.'); return; }
+    if (R.phase === 'waiting') { mine.speed = 0; return drawHud(); }   // (the lights start when every friend's track is ready)
     R.t += dt; R.resetCd = Math.max(0, R.resetCd - dt);
     if (splashT > 0) { splashT -= dt; if (splashT <= 0) H('.splash').style.opacity = 0; }
     // ---- start lights: five reds come on one per second, then all go out
@@ -413,8 +415,9 @@ export function createRace(ctx) {
     // ---- AI drivers
     const playerSkill = R.cars.length > 1 ? me.prog : 0;
     for (const c of R.cars) {
-      if (!c.ai) continue;
-      if (c.out) { c.speed = Math.max(0, c.speed - 20 * dt); }
+      if (!c.ai && !c.remote) continue;
+      if (c.remote) { if (c.out) continue; if (c.net) { c.net.p += c.net.s * dt; const gap = c.net.p - c.prog; if (Math.abs(gap) > 40) c.prog = c.net.p; c.speed = Math.max(0, c.net.s + Math.max(-12, Math.min(12, gap * 2))); c.lane = c.net.o; if ((c.net.age += dt) > 2) c.net.s *= Math.max(0, 1 - 3 * dt); } }
+      else if (c.out) { c.speed = Math.max(0, c.speed - 20 * dt); }
       else {
         const s = ((c.prog % L) + L) % L, i = Math.floor(s / p.ds) % p.n;
         let target = c.prof[i];
@@ -456,9 +459,9 @@ export function createRace(ctx) {
         c.lapsDone = lapNow; const lt = t - c.lapStart; c.lapStart = t; if (!c.best || lt < c.best) c.best = lt;
         if (c.me) onMyLap(lt);
       }
-      if (!c.finished && c.prog >= R.totalDist) {
+      if (!c.finished && !c.remote && c.prog >= R.totalDist) {
         c.finished = true; c.time = t;
-        if (c.me) { R.phase = 'done'; R.doneAt = R.t; const pos = standings().indexOf(c) + 1; splash(ev.mode === 'sprint' && R.cars.length === 1 ? `Finish! ${fmt(t)}` : `Finished ${ord(pos)}!`, pos === 1 ? '#ffd23f' : '#fff', 3); beep(660, 0.15, 0.15, 'triangle'); setTimeout(() => beep(990, 0.4, 0.15, 'triangle'), 160); }
+        if (c.me) { R.phase = 'done'; R.doneAt = R.t; friends?.finished(t); const pos = standings().indexOf(c) + 1; splash(ev.mode === 'sprint' && R.cars.length === 1 ? `Finish! ${fmt(t)}` : `Finished ${ord(pos)}!`, pos === 1 ? '#ffd23f' : '#fff', 3); beep(660, 0.15, 0.15, 'triangle'); setTimeout(() => beep(990, 0.4, 0.15, 'triangle'), 160); }
       }
     }
     if (ev.mode === 'elim') {
@@ -488,6 +491,7 @@ export function createRace(ctx) {
         if (k >= 0 && me.prog >= 0) { R.ghost.visible = true; R.ghost.position.set(f[k] + ox, f[k + 1], f[k + 2] + oz); R.ghost.rotation.y = f[k + 3]; } else R.ghost.visible = false;
       }
     }
+    if (ev.room && R.phase !== 'waiting') friends?.tell(dt, { p: me.prog, o: me.off, s: mine.speed });
     if (R.phase === 'done' && R.t - R.doneAt > 3) finish(false);
     drawHud();
   }
@@ -547,7 +551,7 @@ export function createRace(ctx) {
     for (const c of R.cars) if (!c.finished && !c.out && c.ai && R.totalDist < Infinity) c.time = t + (R.totalDist - c.prog) / Math.max(15, c.speed || avg);
     const sorted = ev.mode === 'elim' ? st : [...R.cars.filter(c => c.finished || (c.ai && c.time != null)).sort((a, b) => a.time - b.time), ...R.cars.filter(c => !c.finished && !(c.ai && c.time != null))];
     const myPos = quit ? R.cars.length : (ev.mode === 'elim' ? pos : sorted.indexOf(me) + 1);
-    if (!quit) save.races++;
+    if (!quit) save.races++; if (ev.room) { if (quit) friends?.out(); friends?.idle(); }
     if (ev.mode === 'trial') {
       title = me.best ? `Best lap ${fmt(me.best)}` : 'No full lap set';
       lines.push(`Laps driven: ${Math.max(0, Math.floor(me.prog / R.p.L))}`, `Track record: ${fmt(save.best[ev.track])}`);
@@ -596,11 +600,13 @@ export function createRace(ctx) {
     if (lines.length) main.append(el('div', { class: 'summary', html: lines.join('<br>') }));
     if (keep.cars.length > 1) {
       const tb = el('table', {}, el('tr', {}, el('th', {}, 'Pos'), el('th', {}, 'Driver'), el('th', {}, 'Car'), el('th', {}, ev.mode === 'elim' ? 'Result' : 'Time'), el('th', {}, 'Best lap')));
-      sorted.forEach((c, i) => tb.append(el('tr', { class: c.me ? 'me' : '' }, el('td', {}, String(i + 1)), el('td', {}, c.name), el('td', {}, carById(c.car).name), el('td', {}, ev.mode === 'elim' ? (c.out ? 'Out' : 'Survived') : c.time != null ? (c.finished ? '' : '≈ ') + fmt(c.time) : quit && c.me ? 'DNF' : '—'), el('td', {}, fmt(c.best)))));
+      if (ev.room) { R.table = () => { const list = [...keep.cars.filter(c => c.finished).sort((a, b) => a.time - b.time), ...keep.cars.filter(c => !c.finished)]; [...tb.rows].slice(1).forEach(x => x.remove()); list.forEach((c, i) => tb.append(el('tr', { class: c.me ? 'me' : '' }, el('td', {}, c.finished ? String(i + 1) : '—'), el('td', {}, c.name), el('td', {}, carById(c.car).name), el('td', {}, c.finished ? fmt(c.time) : c.out || (c.me && quit) ? 'Out' : 'Still racing'), el('td', {}, fmt(c.best))))); const big = main.querySelector('.big'); if (!quit && big && screen === 'results') big.textContent = `${ord(list.indexOf(me) + 1)} place${list[0] === me ? '!' : ''}`; }; R.table(); }
+      else sorted.forEach((c, i) => tb.append(el('tr', { class: c.me ? 'me' : '' }, el('td', {}, String(i + 1)), el('td', {}, c.name), el('td', {}, carById(c.car).name), el('td', {}, ev.mode === 'elim' ? (c.out ? 'Out' : 'Survived') : c.time != null ? (c.finished ? '' : '≈ ') + fmt(c.time) : quit && c.me ? 'DNF' : '—'), el('td', {}, fmt(c.best)))));
       main.append(el('div', { class: 'summary' }, tb));
     }
     if (cupTable) main.append(el('div', { class: 'summary' }, el('b', {}, `Championship standings after round ${cup.round}`), el('table', {}, ...cupTable.map(([n, pts], i) => el('tr', { class: n === 'You' ? 'me' : '' }, el('td', {}, String(i + 1)), el('td', {}, n), el('td', {}, `${pts} pts`))))));
     const back = $('.back'), next = $('.next');
+    if (ev.room) { next.hidden = true; back.hidden = false; back.disabled = false; back.textContent = '‹ Back to your friends'; back.onclick = () => { back.textContent = '‹ Back'; leaveWorld(); }; $('.info').textContent = ''; return; }
     back.hidden = false; back.disabled = false; back.textContent = '☰ Race menu';
     back.onclick = () => { cleanupRace(); back.textContent = '‹ Back'; if (cupDone) cup = null; go('home'); };
     if (ev.mode === 'cup' && cup && !cupDone) { next.textContent = `Next: Round ${cup.round + 1} ›`; next.disabled = false; next.onclick = () => { back.textContent = '‹ Back'; cleanupRace(); const nev = { ...ev, track: CUPS.find(c => c.id === cup.id).tracks[cup.round] }; lastEvent = nev; closeMenu(false); ctx.fade(() => { setupRace(nev); ctx.resume(); }); }; }
@@ -617,5 +623,15 @@ export function createRace(ctx) {
   }
   // the old open-day race at the Raceway now opens the full game
   ctx.interactables.push({ pos: ctx.entry, r: 4, get label() { return 'Play Ashford Racing (choose a race, track and car)'; }, action: () => openMenu('home') });
-  return { update, groundAt, open: openMenu, get active() { return !!R; }, get inWorld() { return inWorld; }, get state() { return R; }, get menuOpen() { return menuOpen; }, sel, save, worlds, finish, standings, leave: leaveWorld, setupRace, eventFromSel };
+  // ---- racing with friends (race-room.js): the same race, with their cars where they say they are
+  let friends = null, goEarly = false;
+  const friend = id => R?.ev.room && R.cars.find(c => c.remote && c.id === id);
+  const api = { update, groundAt, open: openMenu,
+    openRoom(ev, list, room) { closeMenu(false); goEarly = false; sel.car = save.car; ctx.fade(() => { friends = room; lastEvent = null; setupRace({ ...ev, room: list }); ctx.resume(); room.loaded(); if (goEarly) api.roomGo(); }); },
+    roomGo() { if (R?.phase === 'waiting') { R.phase = 'countdown'; R.t = -5.5; } else goEarly = true; },
+    roomPos(id, p) { const c = friend(id); if (c && !c.out) { if (c.finished) p.s = Math.min(p.s, 18); c.net = { ...p, age: 0 }; } },
+    roomFin(id, t) { const c = friend(id); if (c && !c.finished) { c.finished = true; c.time = t; R.table?.(); } },
+    roomLeft(id) { const c = friend(id); if (c && !c.finished) { c.out = true; R.outOrder.push(c); c.v.group.visible = false; R.table?.(); if (R.phase !== 'results') splash(`${c.name} has left`, '#ff9b6b'); } },
+    onRoomOver: null, get active() { return !!R; }, get inWorld() { return inWorld; }, get state() { return R; }, get menuOpen() { return menuOpen; }, sel, save, worlds, finish, standings, leave: leaveWorld, setupRace, eventFromSel };
+  return api;
 }

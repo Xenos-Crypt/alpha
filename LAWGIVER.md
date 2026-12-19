@@ -64,6 +64,21 @@ One entry per run: what was decided, why, and what was declined. The owner revie
 
 **Tested:** build, `npm test` (2 new). The door itself only runs on Vercel, so it has to be checked there after the password is set.
 
+## 2026-12-19 (raceway) — A fence, a gate, and racing your friends with a code
+
+**The owner's request:** fence the race area; make it clear how to race; when people come in they choose: watch with the crowd, create a race or join one; friends join with a 4-digit code.
+
+**Change:**
+- `race-gate.js` (new): the raceway is fenced, with one gate on the road from the boulevard. Coming in opens a panel: watch, race now (the existing racing game), create a race, join a race, or just look around. The desk inside the gate opens it again.
+- Watching sits you in the stand with a crowd while six computer drivers race three laps of the oval, with a commentator. The cars exist only while somebody is watching, so the rest of the game pays nothing for them.
+- `race-room.js` (new): whoever creates the race gets the code, picks the track and laps, and starts it. Up to 8 players. The start lights wait until everybody's track has loaded. Afterwards everybody is back in the same room and can race again.
+- Races with friends are free and pay nothing, so nobody can farm gold with a second account.
+- They use the live channel the create worlds already have, so the database needs no change.
+
+**Limits:** a code is only four digits and each player's game reports its own time, which is fine between friends but not for prizes. Watching a friends' race from the stand is not built: the stand shows the computer drivers.
+
+**Tested:** build, `npm test` (5 new), and two games in a real browser racing each other from code to results, twice, over a stand-in for the live channel. The real channel needs a try with two devices.
+
 ## 2026-12-19 (door) — The song was silent again behind the password
 
 **The owner's report:** the song doesn't play again.
