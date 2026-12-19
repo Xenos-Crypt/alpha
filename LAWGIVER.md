@@ -2,13 +2,18 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
-## 2026-12-19 (address) — The game's links point to its new address
+## 2026-12-19 (address) — A private prototype at its own address
 
-**The owner's decision:** the game moves to quizmathquestion.online, a domain he bought for it. He connected it to Vercel himself.
+**The owner's decision:** this web game is a prototype for a few invited people, not for the public. It moves to quizmathquestion.online, which he bought and connected to Vercel himself; the name doesn't matter.
 
-**Change:** the main address given to search engines and link previews (`index.html`, `robots.txt`, `sitemap.xml`) is now https://www.quizmathquestion.online/. The old address still works.
+**Change:**
+- `middleware.js` (new): Vercel asks for a password before it sends anything (pages, code, AI answers), on every address the project has. The password is the `SITE_PASSWORD` setting in Vercel, never in the code. Until that is set the door is open, so merging this locks nobody out. Changing it signs everybody out.
+- Search engines are told not to list the game, and the sitemap is gone.
+- The help email is now helpcenter@quizmathquestion.online (the owner has to set up the mailbox).
 
-**Not changed:** the help email (still on the old domain, until the owner picks a new one). Story Mode saves are kept by the browser for each address, so a player starts fresh at the new one; don't redirect the old address until that is decided.
+**Limits, on purpose written down:** one password is shared by everybody, so it can be passed on. The code repository is public, so the code can still be read there. Someone who already has the game's offline copy keeps that copy.
+
+**Tested:** build, `npm test` (2 new). The door itself only runs on Vercel, so it has to be checked there after the password is set.
 
 ## 2026-12-19 — The hunter who knows, and no more buttons at the gate
 
