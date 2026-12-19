@@ -23,6 +23,16 @@ One entry per run: what was decided, why, and what was declined. The owner revie
 
 **Tested:** build, `npm test` (2 new). The door itself only runs on Vercel, so it has to be checked there after the password is set.
 
+## 2026-12-19 (Players FM) — Players put their own song on the radio
+
+**The owner's decision:** players can go to a radio station and put their own song on, with their name shown; one song each, more with a Premium account one day. Keep it simple, it's a prototype.
+
+**Decided:** showing the name doesn't protect anybody from a copyright claim, so a person listens first. At Orbit Media (business district) a signed-in player hands in one song and ticks that they made it. It waits until the admin has listened and said yes, at the same desk. Then it plays on Players FM in cars, phones and the jukebox as "Title, by name". Reporting a song takes it off air until the admin listens again.
+
+**Change:** `players-fm.js` (the desk and the station), `players-fm.sql` (songs, files and rules; closed tables, private files, 8 MB, sound only, a file can't be swapped after approval), `radio.js`. Premium is not built: `song_allowance()` is the one place that says how many.
+
+**Tested:** the SQL on a throwaway database with pretend players (30 attempts to cheat or go round it), the desk and the radio headless with a pretend server, `npm test`. Not yet against the real Supabase: the SQL has to be run there first. Until then the desk says it's closed and nothing else changes.
+
 ## 2026-12-19 (radio) — Music in cars, on the phone and on the jukebox
 
 **The owner's request:** listen to songs in cars and other things; he has songs, and asked for their notes (solfa) to be worked out and put in the game.

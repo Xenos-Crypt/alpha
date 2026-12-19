@@ -7,6 +7,7 @@
 import { STATIONS, BARS, writeSong } from './music-maker.js';
 const KEY = 'aw.radio', DB = 'aw-music', MAX_FILES = 40, MAX_SIZE = 25e6, NEAR = 16;
 const THEME = { id: 'theme', name: 'Cedal World', icon: '🎵', about: 'The theme of the game' };
+const PLAYERS = { id: 'players', name: 'Players FM', icon: '🎙️', about: 'Songs made by players. Send yours in at Orbit Media' };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // ---- your own songs, kept in this browser ----
@@ -16,10 +17,10 @@ const store = { db: null,
   all() { return this.run('readonly', s => s.getAll()); }, add(x) { return this.run('readwrite', s => s.add(x)); }, remove(id) { return this.run('readwrite', s => s.delete(id)); } };
 
 export function createRadio(ctx) {
-  // ctx: { toast, inCar: () => a road vehicle you are in, volume: () => 0..1, player: () => position, pause, resume }
+  // ctx: { players: the players' songs (players-fm.js), toast, inCar: () => a road vehicle you are in, volume: () => 0..1, player: () => position, pause, resume }
   const st = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })(); st.car ??= null; st.seed ??= 1 + Math.floor(Math.random() * 1e6); st.level ??= .7;
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
-  let mine = [], from = null, on = null, at = null, song = null, label = '';   // from: 'car' | 'phone' | 'jukebox'; on: the station's id, or 'mine:<id>'
+  let mine = [], from = null, on = null, at = null, song = null, label = '', now = null, tuning = 0;   // from: 'car' | 'phone' | 'jukebox'; on: the station's id, or 'mine:<id>'
   const loaded = store.all().then(l => { mine = l || []; }).catch(() => {});
 
   // ---- sound ----
@@ -67,8 +68,11 @@ export function createRadio(ctx) {
 
   function play(id, where, spot = null) {
     const own = id.startsWith('mine:') ? mine.find(m => 'mine:' + m.id === id) : null; if (id.startsWith('mine:') && !own) return false;
-    silence(); on = id; from = where; at = spot; if (where === 'car') { st.car = id; save(); }
-    if (own || id === 'theme') {
+    silence(); now = null; on = id; from = where; at = spot; if (where === 'car') { st.car = id; save(); }
+    if (id === 'players') { label = 'Tuning in...'; const turn = ++tuning; ctx.players.next().then(x => {
+      if (on !== 'players' || turn !== tuning) return; if (!x) { ctx.toast('🎙️ Nothing on Players FM yet. Yours could be the first: go to Orbit Media.'); return stop(); }
+      now = x; label = `${x.title}, by ${x.artist}`; track = new Audio(x.url); track.volume = 0; track.onended = track.onerror = () => { if (on === 'players' && turn === tuning) setTimeout(() => on === 'players' && turn === tuning && play('players', from, at), 400); }; track.play().catch(() => {}); level(); draw(); });
+    } else if (own || id === 'theme') {
       track = new Audio(own ? (url = URL.createObjectURL(own.file)) : './assets/audio/another-world-theme.m4a'); label = own ? own.name : 'Cedal World'; track.volume = 0;
       track.onended = () => { if (own) skip(); else { track.currentTime = 0; track.play().catch(() => {}); } }; track.onerror = () => { if (on === id && track?.src) { ctx.toast('📻 That file can\'t be played by this browser.'); stop(); } };
       track.play().catch(() => {});
@@ -76,8 +80,8 @@ export function createRadio(ctx) {
     level(); draw(); return true;
   }
   function stop(keep) { silence(); if (from === 'car' && !keep) { st.car = null; save(); } on = from = at = null; draw(); }
-  function skip() { if (!on) return; if (on.startsWith('mine:')) { const i = mine.findIndex(m => 'mine:' + m.id === on); play('mine:' + mine[(i + 1) % mine.length].id, from, at); } else if (on !== 'theme') { newSong(); bar = 0; play(on, from, at); } }
-  const places = () => [...STATIONS, THEME], nameOf = id => id?.startsWith('mine:') ? 'My music' : places().find(s => s.id === id)?.name || '';
+  function skip() { if (!on) return; if (on.startsWith('mine:')) { const i = mine.findIndex(m => 'mine:' + m.id === on); play('mine:' + mine[(i + 1) % mine.length].id, from, at); } else if (on === 'players') play('players', from, at); else if (on !== 'theme') { newSong(); bar = 0; play(on, from, at); } }
+  const places = () => [...STATIONS, ...(ctx.players?.open() ? [PLAYERS] : []), THEME], nameOf = id => id?.startsWith('mine:') ? 'My music' : places().find(s => s.id === id)?.name || '';
   function cycle() {   // the next station on the car radio, then your own music, then off
     const ids = [...places().map(s => s.id), ...(mine.length ? ['mine:' + mine[0].id] : [])], i = from === 'car' ? ids.indexOf(on?.startsWith('mine:') ? ids.at(-1) : on) : -1;
     if (i === ids.length - 1) { stop(); ctx.toast('📻 Radio off'); } else { play(ids[i + 1], 'car'); ctx.toast(`📻 ${nameOf(on)} · ${label}`); }
@@ -91,7 +95,7 @@ export function createRadio(ctx) {
   function draw() {
     if (panel.hidden) return; const keep = panel.querySelector('.box')?.scrollTop || 0;
     panel.innerHTML = `<div class="box"><div class="top"><h2>${{ car: '📻 Car radio', phone: '🎧 Music', jukebox: '🎶 Jukebox' }[where]}</h2><button data-a="close">Close</button></div>
-      <div class="now"><span>${on ? `<b>${esc(label)}</b><small>${esc(nameOf(on))}</small>` : 'Nothing playing'}</span>${on ? `<span>${on === 'theme' ? '' : '<button data-a="skip" aria-label="Next song">⏭</button> '}<button data-a="stop">Off</button></span>` : ''}</div>
+      <div class="now"><span>${on ? `<b>${esc(label)}</b><small>${esc(nameOf(on))}</small>` : 'Nothing playing'}</span>${on ? `<span>${on === 'theme' ? '' : '<button data-a="skip" aria-label="Next song">⏭</button> '}${now && !now.mine ? '<button data-a="report" title="Not their own song, or not OK">Report</button> ' : ''}<button data-a="stop">Off</button></span>` : ''}</div>
       <label><small>Music volume</small><input type="range" min="0" max="100" value="${Math.round(st.level * 100)}" aria-label="Music volume"></label>
       <h3>Stations</h3>${places().map(s => `<button class="st${on === s.id ? ' on' : ''}" data-p="${s.id}"><span>${s.icon}</span><span>${s.name}<small>${s.about}</small></span></button>`).join('')}
       <h3>My music</h3>${mine.map(m => `<div class="mine"><button class="st${on === 'mine:' + m.id ? ' on' : ''}" data-p="mine:${m.id}"><span>${esc(m.name)}</span></button><button data-x="${m.id}" aria-label="Remove ${esc(m.name)}">✕</button></div>`).join('')}
@@ -103,7 +107,7 @@ export function createRadio(ctx) {
   function close() { if (panel.hidden) return; panel.hidden = true; ctx.resume(); }
   panel.addEventListener('click', e => {
     if (e.target === panel) return close(); const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-    if (d.p) play(d.p, where, spotNow); else if (d.a === 'close') close(); else if (d.a === 'skip') skip(); else if (d.a === 'stop') stop(); else if (d.a === 'add') file.click();
+    if (d.p) play(d.p, where, spotNow); else if (d.a === 'close') close(); else if (d.a === 'skip') skip(); else if (d.a === 'stop') stop(); else if (d.a === 'report' && now) { b.disabled = true; ctx.players.report(now).then(m => { ctx.toast(m); if (on === 'players') skip(); }); }   // (the next song only once this one is off air) else if (d.a === 'add') file.click();
     else if (d.x) { const id = +d.x; if (on === 'mine:' + id) stop(); if (st.car === 'mine:' + id) { st.car = null; save(); } mine = mine.filter(m => m.id !== id); store.remove(id).catch(() => {}); draw(); }
   });
   for (const k of ['keydown', 'keyup']) panel.addEventListener(k, e => { e.stopPropagation(); if (k === 'keydown' && e.code === 'Escape') close(); });

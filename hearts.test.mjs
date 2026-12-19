@@ -18,7 +18,7 @@ test('hurting someone leaves a grudge that fades; saying sorry helps, once', () 
 });
 test('a robbery only ever takes what they have', () => {
   const { H, peds, citizens, S } = world(1, { aggression: 0, honesty: 0, kindness: 1 }); let got = 0;
-  for (let i = 0; i < 300; i++) { const r = H.hear(peds[0], 'give me your money'); got += r.gold || 0; citizens[0].opinion = 0; S.hearts = {}; }
+  for (let i = 0; i < 300; i++) { const r = H.hear(peds[0], 'give me your money'); got += r.gold || 0; citizens[0].opinion = 0; citizens[0].mood = 60; S.hearts = {}; }   // (each time as if for the first time: robbed again and again, anyone's temper goes)
   assert.ok(got > 0 && got <= 50); assert.ok(citizens[0].wealth >= 0);
 });
 test('someone who planned it comes back for you, and not while you are busy', () => {
