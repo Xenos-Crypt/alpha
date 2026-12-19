@@ -117,3 +117,83 @@ export function dealTalk({ knows, friendAlive, again = false, say }) {
     }
   } };
 }
+
+// ---- the night job: something caught alive (live-catch.js) ----
+const CATCH_MEANS = [   // what people say about this job in particular; anything else is read the usual way
+  ['buyer', /\b(buyer|customer|client)\b|\bwho('?s| is| are)? (it |this |that |they )?(buying|buys|paying|pays|for|wants?)\b|\bwho (is|are|was) (it|this|that|they|these|those|all this) for\b|\b(what|why) (do|would) (they|he|she|anyone|anybody|somebody) (want|need)\b|\bwhy alive\b/],
+  ['coat', /\b(coat|number two|empty (cage|one)|chalk)\b/],
+  ['free', /\b(let|set|letting|setting) (it|them|him|her|all of them|these|those|the \w+) (go|free|out|loose)\b|\b(free|release|untie) (it|them|him|her|the \w+)\b|\bopen (the|those|these) cages?\b/],
+  ['here', /\b(here (it is|you go|he is|she is)|here'?s (it|your|the)|take it|it'?s yours|all yours|got (it|one|him)|brought (it|you|one)|caught (it|one)|i have it|i'?ve got it)\b/],
+  ['cages', /\b(cages?|cart|monsters?|smuggl\w*|the others|other ones|what are (these|those|they)|a hunter|the hunter)\b/],
+];
+export const readCatch = text => { const s = ' ' + String(text || '').toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim() + ' '; return CATCH_MEANS.find(([, re]) => re.test(s))?.[0] || readReply(text); };
+
+const NIGHT_LINES = {
+  open: ['"Bigger job. Somebody wants one that still breathes. Tonight." He keeps his voice low. "It is worth {pay} to you."'], openAgain: ['"Tonight, or I ask somebody hungrier. {pay}."'],
+  how: ['"Hit it until it stops getting up. Not one hit more. Then you tie it, and you drag it to me. I will be outside the gate with a cart."'],
+  buyer: ['"Somebody with money."', '"I never asked. That is why I still get asked."', '"Stop."'],
+  cages: ['"You will see. Don\'t stand too close."'], coat: ['He looks at you a second too long. "What about him?"'],
+  money: ['"In a hurry, so: {pay}. That is the last time tonight I say a bigger number."'], moneyEnd: ['"{pay}. Still {pay}."'],
+  no: ['"It is an animal. You have killed plenty of those."'], refuse: ['"Right. I know somebody who wants to eat." He turns his collar up.'],
+  later: ['"One day. It won\'t wait longer than that."'], yes: ['"Good. South Gate, after dark. The guard will not see you. Breathing, remember."'],
+  fight: ['"Save it. You will need it tonight."'], insult: ['"Heard it. Yes or no?"'], other: ['"Is that a yes?"', '"I need a yes or a no."'],
+};
+// Ends: works (with your pay), later, refused.
+export function nightTalk({ pay, again = false, say }) {
+  const raw = liner(NIGHT_LINES, say), L = k => raw(k).replaceAll('{pay}', pay + ' gold'); let noes = 0, bumped = false, lost = 0;
+  return { open: L(again ? 'openAgain' : 'open'), get pay() { return pay; }, reply(text) {
+    const put = () => again ? { text: L('refuse'), end: 'refused' } : { text: L('later'), end: 'later' };
+    if (text == null) return put();
+    const m = readCatch(text);
+    switch (m) {
+      case 'yes': return { text: L('yes'), end: 'works' };
+      case 'no': return ++noes > 1 ? { text: L('refuse'), end: 'refused' } : { text: L('no') };
+      case 'money': case 'beg': if (bumped) return { text: L('moneyEnd') }; bumped = true; pay += 25; return { text: L('money') };
+      case 'buyer': case 'who': return { text: L('buyer') };
+      case 'how': case 'want': return { text: L('how') };
+      case 'cages': case 'coat': return { text: L(m) }; case 'abandoned': return { text: L('coat') };
+      case 'later': case 'bye': return put();
+      case 'hit': case 'challenge': case 'threat': return { text: L('fight') };
+      case 'insult': return { text: L('insult') };
+      default: return ++lost > 4 ? put() : { text: L('other') };
+    }
+  } };
+}
+const CART_LINES = {
+  open: ['"You took your time." He looks at what is on the sled, and at its chest going up and down. "Give it here, then."'], empty: ['"I see you. I don\'t see it. Breathing, remember."'],
+  give: ['He gets his arms under it and lifts it onto the cart as if it might break. He counts the gold into your hand without looking at you. "Go home. Wash."'], none: ['"Give me what?"'],
+  buyer: ['"Ask me that again and you can walk home with nothing."', 'He says nothing.'], coat: ['"What coat?" He has not turned round to look.', '"There is no coat."'],
+  cages: ['"Other people work for me too. Don\'t put your fingers in."'], free: ['"Touch one lock and you and I are finished."'],
+  money: ['"When it is on the cart."'], no: ['"Then why did you drag it all this way?"'], fight: ['"Here? With them watching?" Behind him something moves against the bars.'],
+  bye: ['"It won\'t keep till morning."'], other: ['"It is cold. Is it mine or not?"', '"Well?"'],
+};
+// at the cart. Ends: deliver (only with something to deliver), or ok when you walk off.
+export function cartTalk({ carrying, say }) {
+  const L = liner(CART_LINES, say);
+  return { open: L(carrying ? 'open' : 'empty'), reply(text) {
+    const m = text == null ? 'bye' : readCatch(text);
+    if (m === 'yes' || m === 'here') return carrying ? { text: L('give'), end: 'deliver' } : { text: L('none') };
+    if (m === 'bye' || m === 'later') return { text: L(carrying ? 'bye' : 'empty'), end: 'ok' };
+    if (m === 'coat' || m === 'abandoned') return { text: L('coat') };
+    if (['buyer', 'cages', 'free', 'money', 'no'].includes(m)) return { text: L(m) };
+    if (m === 'hit' || m === 'challenge' || m === 'threat' || m === 'report') return { text: L('fight') };
+    return { text: L('other') };
+  } };
+}
+const GUARD_LINES = {
+  open: ['The soldier stamps his feet. "Cold night. Knock when you want to go in."'], first: ['"Carts come and go." He is looking at a spot above your head.'],
+  told: ['"I don\'t see a cart." He says it slowly, so you will remember it. "Neither do you." Then he puts two fingers in his mouth and whistles, and the hunter looks round.'],
+  money: ['"I have been paid tonight, thanks."'], bye: ['He nods.'], other: ['"Mm."', '"Cold, isn\'t it."'],
+};
+// the soldier on the gate. Ends: told (you said it twice: the first time he lets you take it back), or ok.
+export function guardTalk({ say } = {}) {
+  const L = liner(GUARD_LINES, say); let said = 0;
+  return { open: L('open'), reply(text) {
+    const m = text == null ? 'bye' : readCatch(text);
+    if (['cages', 'coat', 'buyer', 'free', 'report', 'abandoned', 'here'].includes(m)) return ++said > 1 ? { text: L('told'), end: 'told' } : { text: L('first') };
+    if (said && ['yes', 'no', 'want', 'insult', 'threat', 'how', 'beg'].includes(m)) return { text: L('told'), end: 'told' };   // (you don't let it go)
+    if (m === 'money') return { text: L('money') };
+    if (m === 'bye' || m === 'later' || m === 'sorry') return { text: L('bye'), end: 'ok' };
+    return { text: L('other') };
+  } };
+}
