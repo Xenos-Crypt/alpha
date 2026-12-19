@@ -18,9 +18,9 @@ One entry per run: what was decided, why, and what was declined. The owner revie
 **Tested:** build, `npm test` (4 new tests in `bridge-route.test.mjs`; 3 fail on the old code), no page errors. Headless, before → after:
 - The taxi above: 244 m short → 6 m from the address, over the deck (22 m up), no jump in height.
 - Town, Cinder Row and Riverside to the Capital, and back: no route → driven to the end.
-- 11 districts: every pair now has a route, and no route that existed was lost.
+- 11 places across the country: every pair now has a route, and no route that existed was lost.
 
-**Rejected / deferred:** no open issues. Open PRs #163, #196 and #223 left alone.
+**Rejected / deferred:** no open issues. Open PRs #163 and #196 left alone.
 
 **Problems noted for later:**
 - No road route reaches The Reserve (ends at (1035, 425), 60 m short of (1090, 400)), Anthos Bay (ends at (160, 180), 59 m short of (180, 235)) or Anthos State Prison (ends at (-685, 465), 196 m short of (-880, 480)). Same before this change. Not looked at on the spot yet: is the road missing, or is something standing in it?
