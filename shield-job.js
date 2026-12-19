@@ -11,6 +11,7 @@
 // The story's own words are NOT here: they come from the locked story table (nodes ch1.job.*), like every scene. The
 // plain lines below are only what shows if the table has none.
 import * as THREE from 'three';
+import { payTalk } from './story-talk.js';
 
 export const CREW = 9, YOU = 7, FRIEND = 8, TAKEN = 2;   // the numbers on their backs
 export const WOLVES = 3, PAY = 40, PAY_LATER = 60, ASK_AGAIN_DAYS = 2;
@@ -40,7 +41,7 @@ const PLAIN = {
 
 export function createShieldJob(ctx) {
   // ctx: { scene, system, story, DOME, makePerson, animate, makeMonster, removeEnemy, groundY, player, hp, setHp, gold,
-  //        raiseWanted, dawn, days, toast, message, setWaypoint, interactables, makeTex, inCar }
+  //        raiseWanted, dawn, days, converse, toast, message, setWaypoint, interactables, makeTex, inCar }
   const D = ctx.DOME, ev = () => ctx.system()?.event('job') || null, save = () => ctx.system()?.saveEvents();
   const IN = { x: D.x + 6, z: D.z + D.r - 24 };         // where they muster, just inside the South Gate (angle 0 is +z)
   const at = (x, r) => ({ x: D.x + x, z: D.z + r });    // out there: x across the column, r metres from the dome's centre
@@ -154,12 +155,12 @@ export function createShieldJob(ctx) {
   }); }
   async function payday() {
     const e = ev(), alive = e.friendHp > 0, half = Math.floor(e.pay / 2);
-    const i = await tell('pay', [`Take the ${half} gold`, 'Argue', 'Hit him']);
-    e.answer = ['take', 'argue', 'hit'][i] || 'take'; e.paid = wages(e.pay, e.answer, alive); e.stage = 'done'; e.friend = alive ? 'alive' : 'dead';
+    const w = await ctx.system().words('ch1.job.pay'), t = payTalk({ backedUp: alive, say: w?.say, open: (w?.pages || PLAIN.pay[1]).join('\n\n') });
+    e.answer = await ctx.converse('The hunter', t.reply, t.open) || 'take'; e.paid = wages(e.pay, e.answer, alive); e.stage = 'done'; e.friend = alive ? 'alive' : 'dead'; e.doneDay = ctx.days();
     ctx.gold(e.paid);
     ctx.system().endEvent('job.go', true);
     if (e.answer === 'hit') { ctx.raiseWanted(60); ctx.toast('You put him on the ground. The soldiers at the gate saw it. No pay.'); }
-    else if (e.answer === 'argue') ctx.toast(alive ? `Number eight steps up beside you and says the same. The hunter pays the full ${e.paid} gold, and looks at you both for a long time.` : `Nobody backs you up. ${e.paid} gold, and a shove.`);
+    else if (e.answer === 'argue') ctx.toast(alive ? `He pays the full ${e.paid} gold.` : `Nobody backs you up. ${e.paid} gold, and a shove.`);
     else ctx.toast(`${e.paid} gold.`);
     ctx.system().note('choice', `escort job: number eight ${e.friend}, ${e.saw ? 'saw the power' : 'saw nothing'}, ${e.ran ? 'ran' : e.down ? 'left for dead' : 'fought'}, pay: ${e.answer}`);
   }
@@ -176,7 +177,7 @@ export function createShieldJob(ctx) {
   return {
     get stage() { return ev()?.stage || null; }, crew: () => crew, wolves: () => wolves,
     // you used the Blood power: anyone close enough sees it
-    bloodUsed() { const e = ev(); if (e?.stage !== 'fight' || e.friendHp <= 0) return; const f = friend()?.h.root.position, p = ctx.player(); if (f && Math.hypot(f.x - p.x, f.z - p.z) < 30) e.blood = true; },
+    bloodUsed() { const e = ev(); if (e?.stage !== 'fight') return; e.used = true; if (e.friendHp <= 0) return; const f = friend()?.h.root.position, p = ctx.player(); if (f && Math.hypot(f.x - p.x, f.z - p.z) < 30) e.blood = true; },
     // a wolf's bite that would kill you: they leave you for dead instead
     spare(dmg) { const e = ev(); if (e?.stage !== 'fight' || ctx.hp() - dmg > 1) return false; ctx.setHp(8); lost(); return true; },
     update(dt) {

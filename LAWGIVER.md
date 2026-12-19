@@ -2,6 +2,21 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-19 — The hunter who knows, and no more buttons at the gate
+
+**The owner's decision:** the hunter is the one who finds out about the power. What he wants was left to me: you work for him. Players talk in their own words. Also: this web game is the prototype; the main game is being made in Unity (not here).
+
+**Change:**
+- `story-talk.js` (new): works out what a typed or spoken line means (agree, refuse, argue, ask who or how, deny, threaten, "you left us out there", swing at him) and what the other person does about it. Plain rules, no AI, nothing drawn, so they can be rebuilt in Unity.
+- The pay scene at the gate uses it. The three buttons are gone; the outcomes are the same (half, full if number eight backs you, or a punch and no pay).
+- `hunter-knows.js` (new): a day later he waits near your flat. He went back for the wolves. If you used the power out there he saw that no blade did it; if not, he only guesses. Agree and you get half (60% if you talk him up, or remind him he ran). Put it off and he waits a day. Refuse and he comes back with his fists. Beat him: 70%. Lose: 30%, never a life.
+- Two jobs for him past the wall, through the South Gate, whose guards he has paid. The wolves drop no gold there: he sells the pelts and pays your share.
+- He never says what the power is. He doesn't know, and the player mustn't either yet.
+
+**Tested:** build, `npm test`, headless: the gate, agreeing, winning and losing the fight, refusing, one job paid. Not played live from start to finish.
+
+**Left open for the owner:** what the bigger job after these two is, who he sells to, and his name.
+
 ## 2026-12-18 (name) — The game is now called Cedal World
 
 **The owner's decision:** rename the game after his company, Cedal. "Another World" is also the name of a 1991 game still sold today, whose store page says the name is Éric Chahi's registered trademark. A web search found no game called Cedal World (a search, not a legal check).
