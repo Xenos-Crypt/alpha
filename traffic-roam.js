@@ -106,7 +106,7 @@ export function createRoamingTraffic(ctx) {
   // still facing the old way, so at junctions and dead ends cars looked as if they were reversing or sliding sideways:
   // the junction at the river bridge's Riverside end was the worst.)
   // ---- road works ----
-  const DETOUR = 4000, LINE = 16;   // (m: a diversion longer than this isn't worth it; how far before the works you wait)
+  const DETOUR = 4000, LINE = 22;   // (m: a diversion longer than this isn't worth it; how far before the works you wait: clear of a car coming out)
   let worksKey = '', clock = 0; const shut = [], single = [];
   // is there another way from one end of this stretch to the other? The route planner knows every road and bridge (main.js
   // roadRouter). It takes a moment, so the answer is kept: the crew stays on one road for hours
@@ -124,6 +124,7 @@ export function createRoamingTraffic(ctx) {
   // list: [{ minX, maxX, minZ, maxZ, alongX, side }]; alongX: which way the road runs; side: which half of the road is dug up (+1 the high x or z side, -1 the low); minor: a pothole being mended, over in a minute, so the road isn't closed for it
   function setWorks(list) {
     const key = list.map(r => [r.minX, r.maxX, r.minZ, r.maxZ, r.side].map(v => Math.round(v || 0)).join()).join('|'); if (key === worksKey) return false; worksKey = key;
+    const had = new Set(single);
     for (const e of edges) e.shut = e.one = null; shut.length = single.length = 0;
     const touched = new Map();
     for (const e of edges) for (const r of list) {
@@ -138,16 +139,27 @@ export function createRoamingTraffic(ctx) {
       const via = !w.minor && e.back && wayRound(e);
       if (via && wayRound(e.back)) { e.shut = { a: w.a, b: w.b, via }; shut.push(e); } else { e.one = w; single.push(e); }
     }
+    // cars that are alongside as the crew arrives finish in their own lane: sent across, two of them could meet nose to nose
+    // in the one lane that is open, and stand there until the works are over
+    for (const c of cars) if (c.e.one && !had.has(c.e) && c.s > c.e.one.a - LINE + 1) c.late = c.let = c.e;
     return true;
   }
   // the temporary lights: one direction, everybody out, the other direction, everybody out
+  // (never green while a car from the other side is still in the lane, however long it takes)
   const GREEN = 16;
-  function mayGo(e) { const w = e.one, clear = (w.b - w.a + 2 * LINE) / 6 + 3, T = 2 * (GREEN + clear), t = clock % T; return w.coned ? t >= GREEN + clear && t < 2 * GREEN + clear : t < GREEN; }
-  function waitAt(c) {   // how far it may still drive before the stop line (Infinity: nothing to wait for)
-    const w = c.e.one; if (!w || mayGo(c.e)) return Infinity; const left = Math.max(1, w.a - LINE) - c.s; return left > -1 ? Math.max(0, left) : Infinity;
+  const inLane = e => { const w = e?.one; return !!w && cars.some(c => c.let === e && c.e === e && c.s < w.b + 9); };
+  function mayGo(e) { if (inLane(e.back)) return false; const w = e.one, clear = (w.b - w.a + 2 * LINE) / 6 + 3, T = 2 * (GREEN + clear), t = clock % T; return w.coned ? t >= GREEN + clear && t < 2 * GREEN + clear : t < GREEN; }
+  // how far it may still drive before the stop line (Infinity: nothing to wait for). c.let: the stretch it has been let into. One
+  // that slid a few metres over the line stands there until it is green too, still in its own lane
+  function waitAt(c) {
+    const w = c.e.one; if (!w || c.let === c.e) return Infinity; const left = Math.max(1, w.a - LINE) - c.s;
+    if (c.s > w.b) return Infinity;
+    if (left < 1 && mayGo(c.e)) { c.let = c.e; return Infinity; }
+    if (left > 0 && c.speed * c.speed / 8 > left + 1 && !inLane(c.e.back)) { c.let = c.e; return Infinity; }   // (it has just turned red and it can't stop in time: on through, and the other side waits for it)
+    return mayGo(c.e) ? Infinity : Math.max(0, left);
   }
   // past the works in the lane that is open: 0 in its own lane, 1 right across
-  const across = c => { const w = c.e.one; if (!w?.coned) return 0; const s = c.s; const k = Math.min(1, Math.max(0, (s - (w.a - 9)) / 7), Math.max(0, (w.b + 9 - s) / 7)); return k * k * (3 - 2 * k); };
+  const across = c => { const w = c.e.one; if (!w?.coned || c.late === c.e) return 0; const s = c.s; const k = Math.min(1, Math.max(0, (s - (w.a - 9)) / 7), Math.max(0, (w.b + 9 - s) / 7)); return k * k * (3 - 2 * k); };
   // the closed parts of the roads, between the barriers (for the route planner)
   const closedRects = () => shut.map(closedRect);
   function place(c) {
@@ -165,14 +177,18 @@ export function createRoamingTraffic(ctx) {
     const p = c.v.group.position, L = next.len, fx = (next.to.x - next.from.x) / L, fz = (next.to.z - next.from.z) / L;
     lanePos(next, 0, tmp);
     const along = Math.max(0, Math.min(L * 0.5, (p.x - tmp.x) * fx + (p.z - tmp.z) * fz));
-    c.e = next; c.s = Math.min(L - 0.01, along + rest);
+    c.let = c.late = null; c.e = next; c.s = Math.min(L - 0.01, along + rest);
     lanePos(next, c.s, tmp); c.ox = p.x - tmp.x; c.oz = p.z - tmp.z;
     if (Math.hypot(c.ox, c.oz) > 12) c.ox = c.oz = 0;   // (too far to ease across: just be there)
   }
+  // Four cars at a junction, each waiting for the next, would stand there for ever. After a while the one that has waited longest
+  // edges out past the others that are standing still too (never past you, your car, or anything else that isn't this traffic)
+  const PATIENCE = 7, mayEdge = c => !c.e.one && (c.s < 16 || c.e.len - c.s < 16);
   function blocked(c) {
+    const mates = c.push > 0 ? new Set(cars.filter(d => d !== c && d.speed < 0.1 && !(d.push > 0)).map(d => d.v.group.position)) : null;
     const p = c.v.group.position, fx = Math.sin(c.v.group.rotation.y), fz = Math.cos(c.v.group.rotation.y);
     for (const o of ctx.obstacles()) {
-      if (o === p) continue; const dx = o.x - p.x, dz = o.z - p.z, ahead = dx * fx + dz * fz;
+      if (o === p || mates?.has(o)) continue; const dx = o.x - p.x, dz = o.z - p.z, ahead = dx * fx + dz * fz;
       if (ahead > 0.5 && ahead < 9 + c.speed * 0.6 && Math.abs(dx * fz - dz * fx) < 2.2) return true;
     }
     return false;
@@ -192,8 +208,11 @@ export function createRoamingTraffic(ctx) {
       const step = near ? dt : 0.25;
       // the road has been closed in front of it: turn round here, if it hasn't reached the works yet
       if (c.e.shut && c.s < c.e.shut.a - 6 && c.e.back) { const p0 = p.clone(), L = c.e.len, s = L - c.s; c.e = c.e.back; c.s = Math.min(L - 0.01, s); lanePos(c.e, c.s, tmp); c.ox = p0.x - tmp.x; c.oz = p0.z - tmp.z; c.speed = Math.min(c.speed, 4); }
-      const toEnd = c.e.len - c.s, left = waitAt(c), w = c.e.one || c.e.shut, slow = Math.min(toEnd < 12 ? 5 : c.v.ai.cruise, w && c.s > w.a - 22 && c.s < w.b + 9 ? 6 : Infinity, Math.sqrt(5 * left));
-      const stop = left < 0.4 || near && blocked(c);
+      const toEnd = c.e.len - c.s, left = waitAt(c), w = c.e.one || c.e.shut, slow = Math.min(toEnd < 12 ? 5 : c.v.ai.cruise, w && c.s > w.a - 22 && c.s < w.b + 9 ? 6 : Infinity, c.push > 0 ? 3 : Infinity, Math.sqrt(5 * left));
+      const held = left >= 0.4 && near && blocked(c), stop = left < 0.4 || held;
+      // (at a junction only: in a queue at the lights you wait behind the one in front)
+      c.push = Math.max(0, (c.push || 0) - step); c.held = held && c.speed < 0.1 ? (c.held || 0) + step : 0;
+      if (c.held > PATIENCE && mayEdge(c) && !cars.some(d => d !== c && (d.held > c.held && mayEdge(d) || d.push > 0) && d.v.group.position.distanceTo(p) < 25)) { c.push = 4; c.held = 0; }
       const target = stop ? 0 : slow;
       c.speed += Math.sign(target - c.speed) * Math.min(Math.abs(target - c.speed), (stop ? 14 : 4) * step);
       c.v.speed = c.speed;

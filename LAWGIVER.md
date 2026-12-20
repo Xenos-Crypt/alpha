@@ -2,6 +2,16 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-20 (jams) — Cars no longer jam for good at road works and junctions
+
+**Found:** a test of the diversions (#229) failed once in a while. Behind it were real faults, seen by repeating it hundreds of times:
+- At one-lane road works: when the crew arrived while cars from both sides were alongside, or when a car slid over the stop line, two could end up nose to nose in the open lane and stand there until the works were over (hours).
+- At any junction, works or not (older than #229): cars near you could each wait for the next and never move again. In a small test world that took minutes to happen.
+
+**Change (`traffic-roam.js`):** a light stays red until the lane is really empty. Cars that are there when the work begins finish in their own lane. A car that can't stop in time drives on and the other side waits for it. At a junction, after 7 seconds, the one that has waited longest edges out past other cars that are standing still; never past you or your car.
+
+**Tested:** build, `npm test` (2 new; they fail on the old code). 500 simulated runs of nearly seven minutes each, half of them begun nose to nose: longest wait 54 s (the lights), none stuck. Before, waits of 10 minutes with no end.
+
 ## 2026-12-20 (woodland) — Forest on the empty land, and woodcutters who clear it for new buildings
 
 **The owner's request:** places without buildings feel plain; make them forest, and add woodcutters who can cut it down so that buildings can grow.
