@@ -12,6 +12,13 @@ One entry per run: what was decided, why, and what was declined. The owner revie
 **Result:** the north road, the airport road, the airfield road and the ring itself are now closed with a diversion instead of one lane with lights. Still one lane, because nothing else leads there: the far-east road (946), the west road (-329), the airport's own drive, the raceway's road, the Academy's road.
 
 **Tested:** build, `npm test` (2 new), no page errors. Cars driven along the routes: town to the prison gate, the prison to the north road round the ring, over the ridge, town to the airport; all arrive. Nothing solid and no tree on the new road.
+## 2026-12-20 (estate trees) — No forest inside the admin's estate
+
+**Found (after #228 was merged):** the forest is planted when the game loads, but the admin's estate (x 820 to 1060, z -810 to -350) is built after the admin signs in. So for the owner 2,219 trees stood inside his walls: on his lawn, round the house and on his airstrip. Nobody else has the estate, which is why the map of bare land counted it as open.
+
+**Change:** when the estate is built, the woodland inside its wall is cleared for good (`woodland.clearRect`, `main.js`).
+
+**Tested:** build, `npm test`. In the game as the admin: 2,219 trees inside before, none after; from above, the lawn and airstrip are clear and the forest stops at the wall. Checked with the same map: no trees inside any other wall or fence.
 
 ## 2026-12-20 (woodland) — Forest on the empty land, and woodcutters who clear it for new buildings
 
