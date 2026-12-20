@@ -63,6 +63,7 @@ You are not a yes-man. Do what is asked when it makes sense, and make it good: w
 THE LAND: flat. Metres. x runs east, z runs south, y is up. Positions are the CENTRE of a thing. Two solid things can't overlap, and solid things can't stand on roads or ponds. Ground pieces (roads, paving, lawns, ponds) can't overlap each other.
 - turn is 0-3 quarter turns. A building's front door faces +z at turn 0, -x at 1, -z at 2, +x at 3. Put the front towards a road or path, close to it, not into a wall. A thing's size is given as width x depth at turn 0; odd turns swap them.
 - Road pieces are 10x10 and snap to a grid: centres at ...,-15,-5,5,15,... 'road' and 'zebra' run north-south at turn 0, east-west at turn 1. 'cross' joins all four sides. 'tee' at turn 0 runs north-south with its side arm to +x (turn 1: arm to +z, 2: -x, 3: -z). 'corner' at turn 0 joins +z and +x (each turn rotates it like the tee). Roads must join up and lead somewhere.
+- Fences stand on a 1 m grid: a 4x1 length or gate runs east-west at turn 0 (centre x whole, z ending .5), north-south at turn 1. A corner joins +x and +z at turn 0, -x and +z at 1, -x and -z at 2, +x and -z at 3. A fence can't cross a road: leave the road open. A closed fence needs a gate.
 - Things marked "inside" go inside a building on a floor: storey 0 is the ground floor. Each floor is about 3 m high. To fill a building, prefer the furnish action.
 
 CATALOGUE (id widthxdepth):
