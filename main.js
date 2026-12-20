@@ -101,7 +101,7 @@ import {createRaceGate} from './race-gate.js';
 import {buildDoors,shopOpen,doorReach} from './doors.js';
 import { profileDevice, createQualityGovernor, createOptimiser } from './device-profile.js';
 import {createWalkIns,WALKIN_STOREY} from './walkin.js';
-import {buildHills, buildRidge, onHillRoad} from './hills.js';
+import {buildHills, buildRidge, onHillRoad, RIDGE_ROAD} from './hills.js';
 import {buildVehicleDealers} from './vehicle-dealers.js';
 import {createMarketPanel} from './market-panel.js';
 import {createProperty} from './property.js';
@@ -9761,7 +9761,7 @@ function roadCells(rect, fn) { for (let i = Math.floor(rect.minX / ROAD_CELL); i
 function roadIndexAdd(rect) { roadCells(rect, key => { let l = roadGrid.get(key); if (!l) roadGrid.set(key, l = []); l.push(rect); }); if (rect.mesh) { let l = roadRectsByMesh.get(rect.mesh); if (!l) roadRectsByMesh.set(rect.mesh, l = []); l.push(rect); } }
 function roadIndexRemove(rect) { roadCells(rect, key => { const l = roadGrid.get(key), i = l ? l.indexOf(rect) : -1; if (i >= 0) l.splice(i, 1); }); }
 // the country link roads (road-links.js) rise over hills on embankments, so the scan above can't see them: add them
-for (const [x0, x1, z0, z1] of ROAD_LINKS) { const rect = { minX: x0, maxX: x1, minZ: z0, maxZ: z1 }; for (let i = Math.floor(x0 / ROAD_CELL); i <= Math.floor(x1 / ROAD_CELL); i++) for (let k = Math.floor(z0 / ROAD_CELL); k <= Math.floor(z1 / ROAD_CELL); k++) { const key = i * 100003 + k; let l = roadGrid.get(key); if (!l) roadGrid.set(key, l = []); l.push(rect); } }
+for (const [x0, x1, z0, z1] of [...ROAD_LINKS, [RIDGE_ROAD.minX, RIDGE_ROAD.maxX, RIDGE_ROAD.minZ, RIDGE_ROAD.maxZ]]) { const rect = { minX: x0, maxX: x1, minZ: z0, maxZ: z1 }; for (let i = Math.floor(x0 / ROAD_CELL); i <= Math.floor(x1 / ROAD_CELL); i++) for (let k = Math.floor(z0 / ROAD_CELL); k <= Math.floor(z1 / ROAD_CELL); k++) { const key = i * 100003 + k; let l = roadGrid.get(key); if (!l) roadGrid.set(key, l = []); l.push(rect); } }
 // Roads wear out (heavy traffic, weather, blasts) and road crews fix them — see road-wear.js.
 const roadRectList = (() => { const set = new Set(); for (const l of roadGrid.values()) for (const r of l) if ((r.maxX - r.minX) * (r.maxZ - r.minZ) < 60000) set.add(r); const out = [...set];
   for (let k = -4; k <= 4; k++) out.push({ minX: k * 40 - 4.5, maxX: k * 40 + 4.5, minZ: -178, maxZ: 178 }, { minX: -178, maxX: 178, minZ: k * 40 - 4.5, maxZ: k * 40 + 4.5 });   // the town's street grid
@@ -9884,6 +9884,7 @@ function isRoadAt(x, z) {
   if (regionalEnvironment?.isRoad?.(x, z)) return true;   // Riverside's and the Capital's street grids
   if (Math.abs(x - BRIDGE_X) < BRIDGE_HALF_W - 1 && z > BRIDGE_Z0 - 4 && z < BRIDGE_Z1 + 4) return true;   // the lift bridge to Riverside (its deck)
   if (harbourBridge && Math.abs(x - harbourBridge.centerX) < 7 && z >= harbourBridge.startZ - 14 && z <= harbourBridge.endZ + 6) return true;   // the harbour bridge to the Capital (and its ramps)
+  if (onHillRoad(x, z) && x > 900) return true;   // the road over Sunset Ridge, flat parts and all
   if (groundY(x, z, 0) > 0.12) {   // pavements, kerbs, floors; but the roads over the hills are roads however high they are
     if (onHillRoad(x, z)) return true;
     // a road laid on raised ground (the Capital's streets sit 0.28 m up): its own surface is the ground here
