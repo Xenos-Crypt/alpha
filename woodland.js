@@ -113,6 +113,8 @@ export function createWoodland(ctx) {
     return { before, after: t.hp, fell: t.hp <= 0 };
   }
   // for good: something is being built here
+  // for good, a whole piece of land (somebody's grounds, built after the forest)
+  function clearRect(minX, maxX, minZ, maxZ) { const r = Math.hypot(maxX - minX, maxZ - minZ) / 2; around((minX + maxX) / 2, (minZ + maxZ) / 2, r, t => { if (!t.cut && t.x > minX && t.x < maxX && t.z > minZ && t.z < maxZ) { t.cut = t.gone = true; stale = true; showFar(t); } }); }
   function clear(x, z, r) { around(x, z, r, t => { if (!t.cut && Math.hypot(t.x - x, t.z - z) < r) { t.cut = t.gone = true; stale = true; showFar(t); } }); }
 
   // ---- the woodcutters ----
@@ -197,7 +199,7 @@ export function createWoodland(ctx) {
     if (stale || Math.hypot(player.x - cx, player.z - cz) > 6) refill(player.x, player.z);
   }
   for (const P of [...patches, ...plots]) settle(P, false);
-  return { trees, update, hits, push, nearest, damage, clear, patches, plots, teams, get near() { return close; }, get count() { return trees.length; }, setClock(ms) { clockShift = ms; tick = 0; } };
+  return { trees, update, hits, push, nearest, damage, clear, clearRect, patches, plots, teams, get near() { return close; }, get count() { return trees.length; }, setClock(ms) { clockShift = ms; tick = 0; } };
 }
 
 // a tree of about twenty triangles, the size and colour of the real one

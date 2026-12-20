@@ -2812,6 +2812,7 @@ function setUpHome(){
     if(adminEstate||!homeKitCtx)return;
     adminEstate=buildAdminEstate({scene,K:makeKit(homeKitCtx),sitSpots,camBlockers,makeTex,toast,curb:CURB,title:'XENOS ESTATE',sleep:()=>sleep(),chore:(k,o)=>doChore(k,o),planeBlocks,basement:spec=>basements?.add(spec),doors:roomDoors,workout:()=>{stats.energy=clamp(stats.energy-10,0,100);stats.clean=Math.max(0,(stats.clean??60)-20);gainXp(2);},
       makeVehicle:(k,c,st)=>makeVehicle(k,c,st),makeAircraft:a=>makeAircraft(a)});
+    { const b=adminEstate.bounds; woodland?.clearRect(b.minX-4,b.maxX+4,b.minZ-4,b.maxZ+4); }   // (the estate is built after sign-in, when the forest is already planted: none of it inside the wall)
     poolZones.push(...adminEstate.pools);
     if(adminEstate.tv)movieTv?.register(adminEstate.tv.screen,adminEstate.tv.at,()=>Math.abs(player.position.y-adminEstate.tv.at.y)<2);   // the lounge TV upstairs
     townPlaces?.destinations?.push({name:'Your mansion (Xenos Estate)',x:adminEstate.home.x,z:adminEstate.home.z});
