@@ -9879,7 +9879,7 @@ forest.flush();
 // the woodland (woodland.js): forest on the land that is still bare, and the woodcutters who clear it for new buildings
 { const parked = vehicles.map(v => v.group.position);
   woodland = createWoodland({ scene, interactables, makeTex, toast, destinations: townPlaces.destinations, plots: plotStarts(), makePerson: makeHumanoid, animatePerson: (h, moving, dt) => animateHumanoid(h, null, moving, false, true, dt), view: () => scene.fog?.far ?? 500,
-    free: (x, z) => !blockedAt(x, z, 4) && !isRoadAt(x, z) && !parked.some(p => Math.abs(p.x - x) < 5 && Math.abs(p.z - z) < 5) }); }
+    free: (x, z) => !blockedAt(x, z, 4) && ![[0, 0], [7, 0], [-7, 0], [0, 7], [0, -7]].some(([a, b]) => isRoadAt(x + a, z + b)) && !parked.some(p => Math.abs(p.x - x) < 5 && Math.abs(p.z - z) < 5) }); }
 intercityRail?.clearRoads?.((x,z)=>isRoadAt(x,z));   // no viaduct legs standing in a road
 roadWear = createRoadWear({ scene, makeTex, groundY, toast, interactables, isRoad: isRoadAt, roadRects: () => roadRectList, makePerson: makeHumanoid, animatePerson: (h, moving, dt) => animateHumanoid(h, null, moving, false, true, dt),
   bump(v, sev, speed) { v.health = Math.max(5, (v.health ?? 100) - sev * Math.min(4, speed / 8)); applyVehicleCondition(v); v.speed *= 0.85; shake = Math.max(shake, 0.1 * sev); },
