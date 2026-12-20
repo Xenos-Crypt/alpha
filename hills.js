@@ -19,8 +19,11 @@ export function roadPoint(t) {   // t: 0 (bottom) .. 1 (top)
   return { x: HILL.x + Math.cos(a) * r, z: HILL.z + Math.sin(a) * r, r, a };
 }
 
-// is (x, z) on the spiral road? (for the road checks in main.js: traffic, grass, the access-road audit)
+// the scenic road over Sunset Ridge, from the airfield road to the south road (built below, in buildRidge)
+export const RIDGE_ROAD = { minX: 955, maxX: 965, minZ: 560, maxZ: 1096 };
+// is (x, z) on the spiral road, or on the road over the ridge? (for the road checks in main.js: traffic, grass, the access-road audit)
 export function onHillRoad(x, z) {
+  if (x > RIDGE_ROAD.minX && x < RIDGE_ROAD.maxX && z > RIDGE_ROAD.minZ && z < RIDGE_ROAD.maxZ) return true;
   const dx = x - HILL.x, dz = z - HILL.z, r = Math.hypot(dx, dz); if (r > HILL.base || r < HILL.flat) return false;
   let t = 1 + (Math.atan2(dz, dx) - ROAD_END_A) / (TURNS * Math.PI * 2); t -= Math.floor(t);
   for (const tt of [t, t + 1, t - 1]) { if (tt < 0 || tt > 1) continue; if (Math.abs(r - THREE.MathUtils.lerp(HILL.base - 6, HILL.flat + 6, tt)) < ROAD_W / 2) return true; }
