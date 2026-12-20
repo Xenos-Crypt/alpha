@@ -49,6 +49,14 @@ One entry per run: what was decided, why, and what was declined. The owner revie
 
 **Tested:** build, `npm test` (7 new), and the whole night in a real browser: delivered, freed, told, refused, beaten by it, and back inside halfway.
 
+## 2026-12-20 (fences) — Fences in Create World
+
+**The owner's report:** there is no fence in Create World. There was one iron railing, hidden under Park > Street things.
+
+**Change:** `create-fence.js` (new) and a Fences tab: wire, wood, garden and iron, each with a length, a short piece, a corner and an open gate you can walk and drive through. "Fence an area" does it in two clicks: one corner of the land, then the opposite one. It leaves the way open where a road crosses, and puts a gate in the front when no road does. One Undo takes it all away. The AI builder knows the pieces too. Worlds already built are unchanged.
+
+**Tested:** build, `npm test` (3 new: no gaps, nothing twice, roads left open), and in a real browser.
+
 ## 2026-12-19 (address) — A private prototype at its own address
 
 **The owner's decision:** this web game is a prototype for a few invited people, not for the public. It moves to quizmathquestion.online, which he bought and connected to Vercel himself; the name doesn't matter.

@@ -26,6 +26,7 @@ import { ROLES, SIDES, setPerson, personKind } from './create-people.js';
 import { PROVIDERS, listModels, ask, systemPrompt, describeWorld, readAnswer, planLines, keyStore } from './create-ai.js';
 import { autoCreate, THEMES, SIZES } from './create-auto.js';
 import { createTogether } from './create-together.js';
+import { fenceEntries, fenceAround, areaOf, KINDS as FENCES, LONGEST } from './create-fence.js';
 
 const $ = id => document.getElementById(id);
 const supabase = (() => { try { return createClient(SUPABASE_URL, SUPABASE_ANON_KEY); } catch { return null; } })();
@@ -161,7 +162,8 @@ const CATALOGUE = [
   P('swings', 'Park', 'Swings', '🛝', 4, 2, { cls: 'PRD', kind: 'PLY', mat: 'STL.PLS', maker: 'Ironforge Steel, Petra Polymers', materials: { steel: 2, plastic: 1 }, make: () => { const g = new THREE.Group(); for (const x of [-1.9, 1.9]) for (const z of [-.6, .6]) { const p = B(g, .08, 2.6, .08, x, 1.25, z * .7, 0xc1121f); p.rotation.x = z > 0 ? -.25 : .25; } B(g, 3.9, .1, .1, 0, 2.5, 0, 0xc1121f); for (const x of [-.8, .8]) { B(g, .02, 1.9, .02, x - .2, 1.5, 0, 0x555555); B(g, .02, 1.9, .02, x + .2, 1.5, 0, 0x555555); B(g, .6, .05, .25, x, .55, 0, 0x1d3557); } return g; } }),
   P('bin', 'Park', 'Litter bin', '🗑️', 1, 1, { cls: 'PRD', kind: 'BIN', mat: 'STL', maker: 'Ironforge Steel', materials: { steel: 1 }, make: () => { const g = new THREE.Group(); C(g, .3, .26, .9, 0, .45, 0, 0x2f4f3a, 12); return g; } }),
   P('busstop', 'Park', 'Bus shelter', '🚏', 4, 2, { cls: 'PRD', kind: 'SGN', mat: 'STL.GLS', maker: 'Ironforge Steel, Clearview Glassworks', materials: { steel: 2, glass: 2 }, make: () => { const g = new THREE.Group(); B(g, 3.6, .1, 1.5, 0, 2.5, 0, 0x2b2f33); B(g, 3.6, 2.3, .05, 0, 1.25, -.7, mat(0xbfe3f2, { opacity: .35 })); for (const x of [-1.75, 1.75]) B(g, .08, 2.5, .08, x, 1.25, .65, 0x2b2f33); B(g, 2.6, .08, .4, 0, .5, -.45, 0x8a5a2b); return g; } }),
-  P('railing', 'Park', 'Iron railing', '🚧', 4, 1, { cls: 'LND', kind: 'FEN', mat: 'STL', maker: 'Ironforge Steel', materials: { steel: 1 }, make: () => { const g = new THREE.Group(); for (let x = -1.9; x <= 1.9; x += .2) B(g, .03, 1.4, .03, x, .7, 0, 0x1e1f22, false); for (const y of [.15, 1.3]) B(g, 4, .05, .05, 0, y, 0, 0x1e1f22, false); return g; } }),
+  ...fenceEntries(P),
+  P('railing', 'Fences', 'Iron railing', '🚧', 4, 1, { cls: 'LND', kind: 'FEN', mat: 'STL', maker: 'Ironforge Steel', materials: { steel: 1 }, make: () => { const g = new THREE.Group(); for (let x = -1.9; x <= 1.9; x += .2) B(g, .03, 1.4, .03, x, .7, 0, 0x1e1f22, false); for (const y of [.15, 1.3]) B(g, 4, .05, .05, 0, y, 0, 0x1e1f22, false); return g; } }),
   // ── for fights: cover, and a warehouse to go into
   P('crates', 'Combat', 'Stacked crates', '📦', 2, 2, { cls: 'PRD', kind: 'CRT', mat: 'WOD', maker: 'Northwood Sawmills', materials: { timber: 3 }, h: 2.3, make: () => crates() }),
   P('barrier', 'Combat', 'Concrete barrier', '🧱', 3, 1, { cls: 'PRD', kind: 'BAR', mat: 'CON', maker: 'Deepstone Quarries', materials: { concrete: 2 }, h: .9, standOn: true, make: () => barrier() }),
@@ -197,7 +199,7 @@ const SUBS = {
   school: 'Public buildings', hospital: 'Public buildings', police: 'Public buildings', fire: 'Public buildings',
   warehouse: 'Industrial', factory: 'Industrial', garage: 'Industrial',
   pavement: 'Paving', plaza: 'Paving', lawn: 'Ground', pond: 'Ground', hedge: 'Flowers & hedges',
-  bench: 'Seats & tables', picnic: 'Seats & tables', lamp: 'Street things', bin: 'Street things', busstop: 'Street things', railing: 'Street things', fountain: 'Features & play', swings: 'Features & play',
+  bench: 'Seats & tables', picnic: 'Seats & tables', lamp: 'Street things', bin: 'Street things', busstop: 'Street things', railing: 'Iron', fountain: 'Features & play', swings: 'Features & play',
   crates: 'Cover', barrier: 'Cover', sandbags: 'Cover', container: 'Cover',
 };
 for (const p of CATALOGUE) {
@@ -206,7 +208,7 @@ for (const p of CATALOGUE) {
   p.sub ||= SUBS[p.id] || (p.cat === 'Roads' ? 'Roads' : p.tree ? 'Trees' : p.id.startsWith('bed-') ? 'Flowers & hedges' : p.vehicle ? (CARS[p.car]?.police || CARS[p.car]?.taxi || p.car === 'van' ? 'Service vehicles' : 'Cars')
     : p.person ? ({ police: 'Services', doctor: 'Services', firefighter: 'Services', soldier: 'Fighters', gangster: 'Fighters', raider: 'Fighters', blasterman: 'Fighters' }[p.job] || 'Everyday') : p.pickup ? ({ blaster: 'Energy', plasma: 'Energy', rocket: 'Heavy' }[p.weapon] || 'Guns') : 'Other');
 }
-const TITLES = ['Buildings', 'Furniture', 'Stairs & lifts', 'Roads', 'Nature', 'Park', 'Vehicles', 'People', 'Weapons', 'Combat'];
+const TITLES = ['Buildings', 'Furniture', 'Stairs & lifts', 'Roads', 'Nature', 'Park', 'Fences', 'Vehicles', 'People', 'Weapons', 'Combat'];
 const BY_ID = Object.fromEntries(CATALOGUE.map(p => [p.id, p]));
 // houses you design yourself (Buildings > Your designs): kept with the world, and in your library on this device
 const DESIGNS_KEY = 'create:designs';
@@ -335,7 +337,8 @@ function startPlacing(def) {
   if (visiting) return;
   cancelTool(); select(null); tool = { def, r: 0 };
   ghost = def.make({ seed: 1 }); ghost.traverse(o => { if (o.material) { o.material = (Array.isArray(o.material) ? o.material[0] : o.material).clone(); o.material.transparent = true; o.material.opacity = .55; o.material.depthWrite = false; } o.castShadow = false; }); scene.add(ghost);
-  hint(`Placing: ${def.name}. Click or tap to place · R or ⟳ to turn · Esc to stop`);
+  if (def.area) hint(`${def.name}: click or tap one corner of the land, then the opposite corner · Esc to stop`);
+  else hint(`Placing: ${def.name}. Click or tap to place · R or ⟳ to turn · Esc to stop`);
   document.querySelectorAll('.cat-item').forEach(b => b.classList.toggle('on', b.dataset.id === def.id));
 }
 function cancelTool() { if (ghost) { scene.remove(ghost); ghost = null; } tool = null; moving = false; outline.visible = false; $('why').textContent = ''; document.querySelectorAll('.cat-item').forEach(b => b.classList.remove('on')); hint(''); }
@@ -345,12 +348,21 @@ function placeY(def, x, z) { if (def.layer !== 'inside') return 0; const k = Mat
 function hover(cx, cy) {
   lastPointer = [cx, cy];
   const g = groundAt(cx, cy); if (!g) return;
+  if (tool?.def.area) {
+    const a = tool.from || g, R = areaOf(a, g); ghost.visible = !tool.from; ghost.position.set(Math.round(g.x), 0, Math.round(g.z)); outline.visible = !!tool.from; $('why').textContent = '';
+    if (tool.from) { const h = FENCES[tool.def.area].h; outline.scale.set(R.x1 - R.x0, h, R.z1 - R.z0); outline.position.set((R.x0 + R.x1) / 2, h / 2, (R.z0 + R.z1) / 2); outline.material.color.set(R.ok ? 0x3fd17a : 0xff4d4d); $('why').textContent = R.ok ? `${R.x1 - R.x0} × ${R.z1 - R.z0} m${R.x1 - R.x0 === LONGEST || R.z1 - R.z0 === LONGEST ? ' (the most in one go)' : ''}` : Math.max(R.x1 - R.x0, R.z1 - R.z0) < 3 ? '' : 'Make it at least 6 m each way'; }
+    return;
+  }
   if (tool) { const { x, z } = snap(tool.def, g, tool.r), y = placeY(tool.def, x, z); ghost.position.set(x, y, z); ghost.rotation.y = -tool.r * Math.PI / 2; const why = blocked(tool.def, x, z, tool.r); ghostOK = !why; showOutline(tool.def, x, z, tool.r, ghostOK, tool.def.h || 0, y); $('why').textContent = why || ''; }
   else if (moving && selected) { const { x, z } = snap(selected.def, g, selected.item.r); selected.obj.position.set(x, placeY(selected.def, x, z), z); const why = blocked(selected.def, x, z, selected.item.r, selected); ghostOK = !why; showOutline(selected.def, x, z, selected.item.r, ghostOK); $('why').textContent = why || ''; }
 }
 function clickAt(cx, cy) {
   if (visiting && !walking) { select(pickAt(cx, cy)); return; }
   const g = groundAt(cx, cy); if (!g) return;
+  if (tool?.def.area) {
+    if (!tool.from) { tool.from = { x: Math.round(g.x), z: Math.round(g.z) }; hover(cx, cy); hint('Now the opposite corner · Esc to stop'); return; }
+    const R = areaOf(tool.from, g); if (R.ok) fenceArea(R, tool.def.area); else hover(cx, cy); return;
+  }
   if (tool) {
     hover(cx, cy); if (!ghostOK) return;
     remember(); const { x, z } = ghost.position; const item = { p: tool.def.id, x, z, r: tool.r, seed: nextSeed() }; if (tool.def.layer === 'inside') item.s = Math.max(0, viewStorey); world.items.push(item); build(item); if (tool.def.cut) refreshBuildingsAt([x, z]); autosave(); refreshInfo();
@@ -361,6 +373,13 @@ function clickAt(cx, cy) {
     remember(); const it = selected.item, { x, z } = selected.obj.position, was = [it.x, it.z], inner = selected.def.building ? insideOf({ ...selected, item: { ...it } }) : []; it.x = x; it.z = z; if (selected.def.layer === 'inside') it.s = Math.max(0, viewStorey); const p = selected; unbuild(p); carryInside(inner, o => { o.x += x - was[0]; o.z += z - was[1]; }); let q = build(it); for (const o of inner) build(o.item); if (p.def.cut) { refreshBuildingsAt(was, [x, z]); q = placed.find(o => o.item === it); } moving = false; select(q); autosave(); return;
   }
   select(pickAt(cx, cy));
+}
+// a whole fence in one go (create-fence.js); one press of Undo takes all of it away again
+function fenceArea(R, kind) {
+  const F = fenceAround(R, kind, (id, x, z, r) => blocked(BY_ID[id], x, z, r)); cancelTool();
+  if (!F.pieces.length) return hint('There is no room for a fence there.');
+  remember(); for (const q of F.pieces) { const item = { ...q, seed: nextSeed() }; world.items.push(item); build(item); } autosave(); refreshInfo();
+  hint(`Fenced. ${F.gate ? 'There is a gate in the front.' : F.road ? 'It is open where the road goes through.' : 'It is open where something was in the way.'}${F.skipped && F.gate ? ' It is open where something was in the way.' : ''} Undo takes it all away.`);
 }
 function turn() {
   if (tool) { tool.r = (tool.r + 1) % 4; if (lastPointer) hover(...lastPointer); return; }
@@ -825,8 +844,8 @@ $('aiSend').onclick = async () => {
   $('aiText').value = ''; aiLine('you', text); const wait = aiLine('it', 'Thinking…'), forWorld = world.id; aiStop = new AbortController(); $('aiSend').textContent = 'Stop';
   const say = `${describeWorld(world, { selected: selected?.item, centre: { x: view.tx, z: view.tz } })}\n\nThe creator asks: ${text}`;
   try {
-    const raw = await ask({ provider: ai.provider, key: ai.key, model: ai.model, system: systemPrompt(CATALOGUE.map(d => (d.building ? { ...d, storeys: d.spec?.floors || +(/floors:\s*(\d+)/.exec(String(d.make))?.[1] || 1) } : d))), messages: [...aiTalk, { role: 'user', content: say }], signal: aiStop.signal });
-    const A = readAnswer(raw, BY_ID); wait.remove(); aiPlan(A, forWorld);
+    const raw = await ask({ provider: ai.provider, key: ai.key, model: ai.model, system: systemPrompt(CATALOGUE.filter(d => !d.area).map(d => (d.building ? { ...d, storeys: d.spec?.floors || +(/floors:\s*(\d+)/.exec(String(d.make))?.[1] || 1) } : d))), messages: [...aiTalk, { role: 'user', content: say }], signal: aiStop.signal });
+    const A = readAnswer(raw, Object.fromEntries(Object.entries(BY_ID).filter(([, d]) => !d.area))); wait.remove(); aiPlan(A, forWorld);
     // it remembers what was said, not every old copy of the world
     aiTalk.push({ role: 'user', content: text }, { role: 'assistant', content: JSON.stringify({ reply: A.reply, actions: A.actions.length ? `(${A.actions.length} proposed)` : [] }) }); aiTalk = aiTalk.slice(-12);
   } catch (e) { wait.className = 'it bad'; wait.textContent = e.message; } finally { aiStop = null; $('aiSend').textContent = 'Ask'; }

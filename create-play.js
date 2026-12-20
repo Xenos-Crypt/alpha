@@ -71,7 +71,10 @@ export function createPlay(ctx) {
       }
       if (d.layer !== 'object' || d.person || d.pickup || d.vehicle) { if (d.pond && near(p, x, z, -.6)) return true; continue; }
       const h = d.h ?? 3, pad = d.tree ? -.6 : -.05 + r;
-      if (feet + .35 < h && near(p, x, z, pad)) return true;
+      if (feet + .35 < h && near(p, x, z, pad)) {
+        if (!d.solids) return true;   // (a gate is only solid at its posts and its open leaves)
+        const L = toLocal(p.item, x, z); for (const [x0, x1, z0, z1] of d.solids) if (L.x > x0 - r && L.x < x1 + r && L.z > z0 - r && L.z < z1 + r) return true;
+      }
     }
     for (const c of cars) if (c !== skipCar && !c.dead && carHits(c, x, z, r) && feet < 1.4) return true;
     for (const e of extras) if (e.solid && feet + .35 < e.y1 && feet + tall > e.y0 && x > e.x0 - r && x < e.x1 + r && z > e.z0 - r && z < e.z1 + r) return true;
