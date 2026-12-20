@@ -21,6 +21,9 @@ export const LINKS = [
   [155.5, 164.5, -225.5, -164], [155.5, 212, -225.5, -216.5],   // the Heroes Academy and Special Force street <-> the town's north-east corner (it joined nothing)
   [406.5, 413.5, 474, 573.5],                            // the x 410 road past Riverside Business Centre and Bayview Heights, which face it: 90 m were
                                                          // missing, so the town, the east side and the Capital had no second way between them (no diversion possible)
+  // the western ring road: from the north road's west end, round behind the airport (100 m beyond the end of its runway) to the
+  // airport road, and on to the prison road, which joined nothing. The west now has two ways in and out
+  [-466, -456, -441, -325], [-910, -456, -335, -325], [-910, -900, -335, 271], [-910, -662, 252, 262], [-1001.5, -900, 261, 271],
 ];
 
 // The long country stretches aren't flat: they rise and fall over gentle hills (never steeper than
