@@ -33,6 +33,24 @@ One entry per run: what was decided, why, and what was declined. The owner revie
 - From yesterday's list: The Reserve is fine (the route stops on the avenue outside the plot; the rest is its garden), and the prison's route ends on the wrong side of the wall at (-685, 465) instead of at the gate (-878, 682).
 - Still open from before: the Capitol (280, 800) on the Capital's main crossroads; `grass-on-road` `9,4`…`9,8` under the bridge deck; the kink at x 178–180 on z 74.5–81.5; `surface-overlap` (-32, 1194), (-74, 1194); `grass-in-building` (12, 171), (17, 171); the learner cars inside each other at (0, 0, 0) until the first tick; the prison's open sally port; the hospital car park's column (-302, -196) and no ramps; the restored blocks by Cinder Row have no pavements; a car off the road for about 3 s between the town and Cinder Row.
 
+## 2026-12-20 (diversions) — Roads being worked on are closed, and the traffic goes round
+
+**The owner's request:** while a road is being built, divert the route so cars don't just drive there until it's finished.
+
+**Found:** the road crew put out cones and a sign, and every car drove straight through them (10 of 10 in a test).
+
+**Change:**
+- Where there is another way round, the road is closed: a barrier across both ends, ROAD CLOSED, and a DIVERSION sign pointing the way at the junction. Wandering cars don't turn in, and cars already on it turn round. Taxis, tow trucks and police plan their route round it (`traffic-roam.js`, `roadRouter` in `main.js`, `diversions.js` new).
+- Where it is the only road to a place, closing it would cut the place off. One lane stays open, with temporary traffic lights, as in real life. Most country roads are like this.
+- A pothole being mended never closes a country road; in the town, cars take another street until the crew has gone. Buses keep their route.
+- A new road that is still being built counts as closed or one lane in the same way. None is being built now.
+
+**Also fixed:** 90 m of road were missing at x 410, z 477 to 566, in front of Riverside Business Centre (425, 495) and Bayview Heights (425, 550), which face it. It was also the only missing piece of a loop, so before this hardly any road had a way round.
+
+**Tested:** build, `npm test` (3 new), no page errors. Ten minutes of simulated traffic at each kind. Closed (x 540): the only cars in the works were 2 that were already there, driving out. One lane (x 960): all 10 got through, none in the dug-up lane, never both directions at once, longest wait 53 s. A route that used x 540 (387 m) goes round it (2 km).
+
+**Problems noted for later:** these roads have no other way round, so they can only go down to one lane: the west road (-329, 115 to 505), the airport road (z 257), the airfield road (960, 120 to 565), the far-east road (946, -95 to 125), the north road (z -444) and the raceway's road. A second link in the west and one in the east would give both sides a loop.
+
 ## 2026-12-19 (bridge route) — Taxis, tow trucks and police find the way over the harbour bridge
 
 **Player reports (world_bugs):** one unfixed, `petition:note:0,26:1796427618476` at (3, 655) ("this dude ... just staying there"; its picture: a resident standing on the corner by the Riverside gate). Watched again, 5 minutes of game time with the player at the spot: 30 residents passed the corner and none stood there longer than 5 s. Not reproduced since #183 and #190; it can be marked fixed. No new player reports. (Read through the Supabase connector; the shell cannot reach Supabase.)

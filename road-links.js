@@ -19,6 +19,8 @@ export const LINKS = [
   [-667, -657, 125, 262], [-667, -324, 252, 262], [-334, -324, 115, 505], [-334, -176, 115, 125],   // airport and the west road <-> town
   [-176.5, -169.5, -234, -185],                          // the hospital's driveway <-> the road beside it (ambulances had no way out)
   [155.5, 164.5, -225.5, -164], [155.5, 212, -225.5, -216.5],   // the Heroes Academy and Special Force street <-> the town's north-east corner (it joined nothing)
+  [406.5, 413.5, 474, 573.5],                            // the x 410 road past Riverside Business Centre and Bayview Heights, which face it: 90 m were
+                                                         // missing, so the town, the east side and the Capital had no second way between them (no diversion possible)
 ];
 
 // The long country stretches aren't flat: they rise and fall over gentle hills (never steeper than
