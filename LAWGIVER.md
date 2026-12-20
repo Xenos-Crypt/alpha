@@ -51,6 +51,16 @@ One entry per run: what was decided, why, and what was declined. The owner revie
 - From yesterday's list: The Reserve is fine (the route stops on the avenue outside the plot; the rest is its garden), and the prison's route ends on the wrong side of the wall at (-685, 465) instead of at the gate (-878, 682).
 - Still open from before: the Capitol (280, 800) on the Capital's main crossroads; `grass-on-road` `9,4`…`9,8` under the bridge deck; the kink at x 178–180 on z 74.5–81.5; `surface-overlap` (-32, 1194), (-74, 1194); `grass-in-building` (12, 171), (17, 171); the learner cars inside each other at (0, 0, 0) until the first tick; the prison's open sally port; the hospital car park's column (-302, -196) and no ramps; the restored blocks by Cinder Row have no pavements; a car off the road for about 3 s between the town and Cinder Row.
 
+## 2026-12-20 (voices) — Men speak with men's voices, women with women's
+
+**The owner's request:** a character's voice should match them, male or female.
+
+**Found:** every speaking person got a random voice from the device's English voices, and a random pitch. With the same 20 residents, 10 had the wrong kind of voice, and they shared only 2 different voices between them.
+
+**Change:** `voices.js` (new) picks from the voices the device has (their names say which are men's and which women's: Daniel, Samantha, "Google UK English Female", Microsoft David and Zira...). Where a device doesn't say, the pitch is lower for men and higher for women. Who is speaking: a resident's own body; for a title ("The hunter", a receptionist), the person standing at the desk, or the title's words. Each person keeps one voice.
+
+**Tested:** build, `npm test` (3 new: Mac, Chrome, Windows and Android voice lists). In the game, with a set of voices given to the browser: residents 20 of 20 right and 17 different voices; people with titles 41 of 41 right. Real devices' voices were not heard.
+
 ## 2026-12-20 (diversions) — Roads being worked on are closed, and the traffic goes round
 
 **The owner's request:** while a road is being built, divert the route so cars don't just drive there until it's finished.

@@ -3,6 +3,8 @@ import {createReputation} from './reputation.js';
 import { startupStage } from './startup-scheduler.js';
 import { enforcementResponse } from './enforcement-response.js';
 import { createPeople, makeLook, HAIR_STYLES, HAIR_COLOURS } from './people.js';
+import { sexOfName } from './looks.js';
+import { sexOfTitle } from './voices.js';
 import { createSeatedResidents } from './seated-residents.js';
 import { createBankPanel } from './bank-panel.js';
 import {buildWorldExpansion,insideExclusionZone} from './world-expansion.js';
@@ -9222,7 +9224,7 @@ society=createSociety({reputation,
 // residents at their desks, dinner tables and benches (seated-residents.js), drawn from the residents not walking the streets
 seatedResidents=createSeatedResidents({sitSpots,makePerson:o=>makeHumanoid(o),animate:(h,moving,dt,pose)=>animateHumanoid(h,pose||null,moving,false,true,dt),citizens:()=>society.citizens,citizenOf:e=>society.citizenOf(e),peds:()=>peds,hour:()=>(6+dayTime*24)%24,
   playerSeat:()=>sitting?activeSitSpot:null,playerPos:()=>player.position,groundY,skip:s=>s.x>=HOME.minX&&s.x<=HOME.maxX&&s.z>=HOME.minZ&&s.z<=HOME.maxZ});
-npcConversations=createNpcConversations({listen:cb=>voice?.listenOnce(cb),converse:e=>society?.converse(e),
+npcConversations=createNpcConversations({sexOf:name=>sexOfName(name)||sexOfTitle(name)||(REAL_BODIES?people.sexNear(player.position.x,player.position.z):null),listen:cb=>voice?.listenOnce(cb),converse:e=>society?.converse(e),
   // what you say is heard (instinct.js): insults, threats, a robbery, a dare, an apology, a kind word
   hear:(e,text)=>society?.hearts.hear(e,text),
   act(e,d){if(d.act==='calm')return;if(d.kind==='challenge'&&d.act==='punch')e.agreedUntil=performance.now()+45000;

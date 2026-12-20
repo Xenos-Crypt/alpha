@@ -438,5 +438,7 @@ export function createPeople({ camera, lookOf = () => null, babyOf = () => null,
   function want(h, pose, moving, sprinting, grounded) { h.realPose = pose; h.realMoving = moving; h.realSprint = sprinting; h.realGrounded = grounded; }
   // rebuild someone's body (their look changed); the next update gives them the new one
   function refresh(h) { if (h.real) { detach(h); t = 1; } }
-  return { adopt, update, want, refresh, get ready() { return !!kit; }, get count() { return all.filter(h => h.real).length; }, kit: () => kit };
+  // man or woman: whoever is standing closest to (x, z), within r metres (the one you are talking to)
+  function sexNear(x, z, r = 4.5) { let best = null, bd = r; for (const h of all) { const p = h.root?.position; if (!p || !h.root.visible) continue; const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = h; } } return best ? lookFor(best, lookOf(best)).sex : null; }
+  return { adopt, update, want, refresh, sexNear, get ready() { return !!kit; }, get count() { return all.filter(h => h.real).length; }, kit: () => kit };
 }
