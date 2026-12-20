@@ -2,6 +2,24 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-20 (woodland) — Forest on the empty land, and woodcutters who clear it for new buildings
+
+**The owner's request:** places without buildings feel plain; make them forest, and add woodcutters who can cut it down so that buildings can grow.
+
+**Found:** about 3 km² inside the dome was bare grass.
+
+**Change:**
+- `woodland.js`, `woodland-land.js` (new): some 37,000 trees on that land (pine, oak, birch), 8.5 m or more from every road, building, wall and map pin. Solid, a car can knock one down, and it grows back. Left open on purpose: the airport and both ends of its runway, the raceway's infield, the parks, the military sites, the space centre, Skyhaven's port.
+- The woodcutters (Northwood Sawmills, a map pin) work on the real clock like the builders. The day before builders come to a plot they clear it. Otherwise they fell one of twelve patches, two hours each, about a tree every three to six minutes, and it grows back while they do the others.
+- The builders were nearly out of land (two plots left), so there is a new crew, Northwood Homes, with three plots in the forest by the Academy's road: Academy Court from 22 December, then Woodside Parade and Cadet House.
+- New wind turbines clear their own ground.
+
+**Cost, measured:** planting takes well under a tenth of a second at load. Only the trees within 58 m are drawn in full; from three forest viewpoints it adds about 55 to 70 draw calls and 2 to 3% more triangles.
+
+**Tested:** build, `npm test` (4 new), no page errors. Headless: no tree on a road or touching anything solid; walked into 300 trees from four sides, never inside a trunk; a car fells one in two or three hits, like the old trees; the routes to all 180 places are the same with and without the forest; one patch followed from first tree to grown back; the talk with the woodcutters in the real game.
+
+**Limits:** the logs don't go into the supply chain yet. Not tried on a real phone.
+
 ## 2026-12-20 (academy street) — The Heroes Academy and the Special Force HQ get a road, and a front that faces it
 
 **Player reports (world_bugs):** none unfixed. (Read through the Supabase connector; the shell cannot reach Supabase.)

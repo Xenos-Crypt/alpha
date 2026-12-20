@@ -44,6 +44,11 @@ export const CREWS = [
     { x: 425, z: 440, face: 'W', floors: 6, kind: 'apartments', name: 'Crossroads Court' },
     { x: 425, z: 495, face: 'W', floors: 5, kind: 'office', name: 'Riverside Business Centre' },
     { x: 425, z: 550, face: 'W', floors: 7, kind: 'apartments', name: 'Bayview Heights' } ] },
+  // on forest land by the Academy's road: the woodcutters clear each plot the day before this crew comes (woodland.js)
+  { name: 'Northwood Homes', start: Date.UTC(2026, 11, 22, 8), plots: [
+    { x: 137, z: -198, face: 'E', floors: 4, kind: 'apartments', name: 'Academy Court' },
+    { x: 250, z: -194, face: 'N', floors: 3, kind: 'shop', name: 'Woodside Parade' },
+    { x: 290, z: -194, face: 'N', floors: 5, kind: 'apartments', name: 'Cadet House' } ] },
 ];
 const BW = 24, BD = 18;            // building footprint (across the road, away from the road)
 const FW = 34, FD = 30;            // hoarding round the plot
@@ -54,13 +59,19 @@ function frame(p) {
   // f = [ax, az, bx, bz]: unit vectors along the road and away from it
   return { at: (a, b) => [p.x + f[0] * a + f[2] * b, p.z + f[1] * a + f[3] * b], yaw: Math.atan2(-f[2], -f[3]), alongX: f[0] !== 0 };
 }
+// how many buildings ahead of the clock crew i is (a crew with its own start date: so that its first one begins then)
+export const crewOffset = (crew, i) => crew.start ? -(crew.start - SITE_EPOCH) / (SITE_HOURS * 3600e3) : i * 0.37;
+// every plot, and when its builders come (ms): the woodcutters have it clear by then
+export const plotStarts = () => CREWS.flatMap((crew, i) => crew.plots.map((p, j) => ({ p, name: p.name, rect: plotRect(p, 5), start: SITE_EPOCH + (j - crewOffset(crew, i)) * SITE_HOURS * 3600e3 })));
 export function stageOf(t) {
   if (t < 0.1) return 'groundworks'; if (t < 0.22) return 'foundations'; if (t < 0.8) return 'frame'; if (t < 0.97) return 'cladding'; return 'handover';
 }
 // A crew builds its plots one after another; once the last is finished they're done (done: true) and
 // nothing is knocked down.
+// (index -1: a crew that hasn't started yet)
 export function crewState(crew, day, offset) {
   const total = Math.max(0, Number.isFinite(day) ? day : 0) / BUILD_DAYS + offset, step = Math.floor(total), n = crew.plots.length;
+  if (step < 0) return { step: -1, index: -1, gen: 0, t: 0, done: false };
   if (step >= n) return { step: n, index: n - 1, gen: 0, t: 1, done: true };
   return { step, index: step, gen: 0, t: total - step, done: false };
 }
@@ -269,7 +280,7 @@ export function buildBuildingSites(ctx) {
   }
 
   // ---------- per frame ----------
-  const crews = CREWS.map((crew, i) => ({ crew, offset: i * 0.37, site: null, index: -1 }));
+  const crews = CREWS.map((crew, i) => ({ crew, offset: crewOffset(crew, i), site: null, index: -1 }));
   let clock = 0;
   function update(dt, day, playerPos, night) {
     clock += dt;
@@ -280,7 +291,7 @@ export function buildBuildingSites(ctx) {
         const n = c.crew.plots.length;
         c.crew.plots.forEach((p, j) => { const built = st.done || j < st.index; if (built) { finishedBuilding(p, 0, c.crew); layAccess(p, 1); } else if (j === st.index) clearFinished(p); });
         c.step = st.step; void n;
-        c.site = st.done ? null : makeSite(c.crew, c.crew.plots[st.index], 0);
+        c.site = st.done || st.index < 0 ? null : makeSite(c.crew, c.crew.plots[st.index], 0);
       }
       if (c.site) drive(c.site, st.t, dt, playerPos, night);
     }

@@ -104,6 +104,7 @@ import {createMarketPanel} from './market-panel.js';
 import {createProperty} from './property.js';
 import {buildDrivingSchool} from './driving-school.js';
 import {createForest, pickKind, FOLIAGE_TINT} from './trees.js';
+import {createWoodland} from './woodland.js';
 import {createSeasons, calendar as calendarFor} from './seasons.js';
 import {createPhone} from './phone.js';
 import {digPond, holeMaterial} from './ponds.js';
@@ -133,7 +134,7 @@ import { createChores } from './chores.js';
 import { buildEstate } from './estate.js';
 import { furnishHouse } from './house-rooms.js';
 import { floorTexture, floorMaterial } from './floor-textures.js';
-import { buildBuildingSites, siteDaysNow } from './building-sites.js';
+import { plotStarts, buildBuildingSites, siteDaysNow } from './building-sites.js';
 import { buildRoadCrew } from './road-crew.js';
 import { buildCircus } from './circus.js';
 import { buildFunfair, FAIR } from './funfair.js';
@@ -648,6 +649,7 @@ function vehiclesPushPlayer(p, r) {
   for (const m of workMachines) { if (m.stolen || vehicles.includes(m)) continue; if (vehiclePushOne(m, m.group, p, r)) hit = true; }
   return hit;
 }
+let woodland = null;   // the forest on the open land (woodland.js), once it is planted
 function collide(p, r) {
   let hit = false;
   for (const c of collidersAround(p.x, p.z, r * 3 + 1.5)) {   // only the walls near here, not every wall in the world (wide enough for where a push could move you)
@@ -670,6 +672,7 @@ function collide(p, r) {
   // vehicles are solid to walk into too: parked, driving or wrecked, you go round them (or climb on top), not through
   // (once you're in the game, not while the world is being built; not while riding a bus, taxi, train or anything else)
   if (p === player.position && vehiclesSolid && !sitting && !inCar && !passengerNow() && vehiclesPushPlayer(p, r)) hit = true;
+  if (woodland?.push(p, r)) hit = true;   // the trunks of the woodland (woodland.js)
   // everything visible that stands on the ground is solid to walk into (solid-props.js)
   if (p === player.position && solidProps.count && !sitting && !inCar && solidProps.push(p, r)) hit = true;
   // The world ends at the rim of the Aegis Shield dome, where the border fence is.
@@ -4453,7 +4456,9 @@ function enemyPhysics(e, dt) {
 }
 // y (optional): how high you are. Something solid that ends below your feet or starts above your head isn't in the way
 // (the same rule as collide()): the harbour bridge's concrete ramps fill the space UNDER its deck, not the road on top
-function blockedAt(x, z, r, y = null) {
+// trees = false: only what is built (the woodland can be cleared)
+function blockedAt(x, z, r, y = null, trees = true) {
+  if (trees && woodland?.hits(x, z, r, y ?? 0)) return true;
   for (const c of collidersNear(x, z)) {
     if (y != null && c.baseYAt) { const base = c.baseYAt(x, z); if (y < base - 0.8 || y > base + 2) continue; }
     if (c.circleRadius != null) { if (Math.hypot(x - c.circleX, z - c.circleZ) < c.circleRadius + r) return true; continue; }
@@ -7925,7 +7930,7 @@ function damageVehicle(v, deltaSpeed, point, opt) {
   v.health = Math.max(0, (v.health ?? 100) - damage);
   v.crashCooldown = 0.3;applyVehicleCondition(v);conditions?.crash(point, deltaSpeed, v === driving);
   // hit a tree? it takes damage too, and falls over at 0%
-  const tr = opt?.tree !== undefined ? null : forest.nearest(point.x, point.z, 3.2), treeHit = opt?.tree || (tr && forest.damage(tr, deltaSpeed, v.group.position.x, v.group.position.z));
+  const tr = opt?.tree !== undefined ? null : forest.nearest(point.x, point.z, 3.2) || woodland?.nearest(point.x, point.z, 3.2), treeHit = opt?.tree || (tr && (tr.wood ? woodland : forest).damage(tr, deltaSpeed, v.group.position.x, v.group.position.z));
   const treeNote = !treeHit ? '' : treeHit.fell ? ' · 🌳 You knocked the tree down!' : ` · 🌳 Tree condition ${Math.ceil(treeHit.before)}% → ${Math.ceil(treeHit.after)}%`;
   if (deltaSpeed > 5) burst(at(point, 0.7), Math.min(25, Math.ceil(deltaSpeed)), [0xffc266, 0x777777], 5, 0.08, 0.3, 8, 1);
   if (deltaSpeed > 8) breakLampsNear(point, 1.5);   // ram a lamp post hard enough and it goes down
@@ -7999,11 +8004,11 @@ function smashThings(v, prev, p, vel) {
   const speed = Math.hypot(vel.x, vel.z), mass = vehicleMass(v), sign = Math.sign(v.speed) || 1, r = v.radius || 2;
   const stop = (dS, point, opt) => { p.copy(prev); if (!v.crashCooldown) damageVehicle(v, dS, point, opt); v.speed = -sign * Math.min(2, speed * 0.12); return true; };
   // trees
-  const t = forest.nearest(p.x, p.z, r * 0.75 + 0.35);
+  const t = forest.nearest(p.x, p.z, r * 0.75 + 0.35) || woodland?.nearest(p.x, p.z, r * 0.75 + 0.35);
   if (t && t.hp > 0 && !t.falling) {
     smashFrom.set(t.x, p.y + 0.6, t.z);
     if (speed < 2) { p.copy(prev); v.speed = 0; return true; }
-    const hit = v.crashCooldown ? null : forest.damage(t, speed * mass, prev.x, prev.z);   // (a car at 100 km/h fells a tree; slower, it takes a few hits)
+    const hit = v.crashCooldown ? null : (t.wood ? woodland : forest).damage(t, speed * mass, prev.x, prev.z);   // (a car at 100 km/h fells a tree; slower, it takes a few hits)
     if (hit?.fell) { if (!v.crashCooldown) damageVehicle(v, speed * 0.4 * 1.5 / mass, smashFrom, { tree: hit }); v.speed *= mass >= 3 ? 0.85 : 0.6; }
     else return stop(speed, smashFrom, { tree: hit });
   }
@@ -9210,7 +9215,7 @@ society=createSociety({reputation,
   research:async(topic,city,name)=>{if(!navigator.onLine)return null;const r=await fetch('/api/citizen-research',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({topic,city,name})});return r.ok?r.json():null;},
   built:id=>innovationsBuilt.push(buildProject(id,{scene,groundY,lamps:()=>lampSpots,
     corners:()=>{const out=[];for(const b of [MAIN_BOUNDS,CAPITAL_BOUNDS])for(let bx=b.bx0;bx<=b.bx1;bx++)for(let bz=b.bz0;bz<=b.bz1;bz++)for(const sx of [-1,1])for(const sz of [-1,1]){const p=cornerPos({bx,bz,sx,sz});if(!blockedAt(p.x+sx*1.3,p.z+sz*1.3,.5))out.push({x:p.x,z:p.z,ox:sx,oz:sz});}return out;},
-    openLand:n=>{const out=[];for(let a=0;a<Math.PI*2&&out.length<n;a+=.11)for(const R of [360,420,480]){const x=Math.cos(a)*R,z=Math.sin(a)*R;if(Math.hypot(x-170,z-150)>1300||isSeaWater(x,z)||isRoadAt(x,z)||blockedAt(x,z,9)||out.some(o=>Math.hypot(o.x-x,o.z-z)<60))continue;out.push({x,z});break;}return out;}})),
+    openLand:n=>{const out=[];for(let a=0;a<Math.PI*2&&out.length<n;a+=.11)for(const R of [360,420,480]){const x=Math.cos(a)*R,z=Math.sin(a)*R;if(Math.hypot(x-170,z-150)>1300||isSeaWater(x,z)||isRoadAt(x,z)||blockedAt(x,z,9,null,false)||out.some(o=>Math.hypot(o.x-x,o.z-z)<60))continue;out.push({x,z});woodland?.clear(x,z,12);break;}return out;}})),
   pause(){locked=false;mouseHeld=false;for(const code in keys)keys[code]=false;document.exitPointerLock();$('start').style.display='none';},resume:requestGameControl});
 // residents at their desks, dinner tables and benches (seated-residents.js), drawn from the residents not walking the streets
 seatedResidents=createSeatedResidents({sitSpots,makePerson:o=>makeHumanoid(o),animate:(h,moving,dt,pose)=>animateHumanoid(h,pose||null,moving,false,true,dt),citizens:()=>society.citizens,citizenOf:e=>society.citizenOf(e),peds:()=>peds,hour:()=>(6+dayTime*24)%24,
@@ -9257,7 +9262,7 @@ function worldThings() {
   return [...out, ...worldThingList];
 }
 const numberPlates=createNumberPlates(THREE);   // every road vehicle's world ID on its back plate (number-plates.js)
-worldIds=createWorldIds({plate:(v,e)=>{if(PLATED.has(e.kind)&&!v.mech&&v.kind!=='mech')numberPlates.set(v,e.id);},isOwner,THREE,scene,trees:()=>forest.trees,plants:()=>LIFE.plants,plantId,species:k=>PLANTS[k],belongings:()=>society?.goods?.items()||[],firms:()=>society?.firms?.list()||[],whereIs:c=>{const e=peds[c.id];return e&&!e.hidden?e.root.position:null;},grass:()=>GRASS_TUFTS?(grass?.tufts?.()||[]):[],isRoad:(x,z)=>isRoadAt(x,z),blockedAt:(x,z,r)=>blockedAt(x,z,r),interactables:()=>interactables,
+worldIds=createWorldIds({plate:(v,e)=>{if(PLATED.has(e.kind)&&!v.mech&&v.kind!=='mech')numberPlates.set(v,e.id);},isOwner,THREE,scene,trees:()=>woodland?[...forest.trees,...woodland.near.filter(t=>!t.cut)]:forest.trees,plants:()=>LIFE.plants,plantId,species:k=>PLANTS[k],belongings:()=>society?.goods?.items()||[],firms:()=>society?.firms?.list()||[],whereIs:c=>{const e=peds[c.id];return e&&!e.hidden?e.root.position:null;},grass:()=>GRASS_TUFTS?(grass?.tufts?.()||[]):[],isRoad:(x,z)=>isRoadAt(x,z),blockedAt:(x,z,r)=>blockedAt(x,z,r),interactables:()=>interactables,
   reportBug:(cat,pos,ids,words)=>worldWatch?.report(cat,new THREE.Vector3(pos.x,0,pos.z),{ids,words}),player:()=>player,driving:()=>driving,peds:()=>peds,vehicles:()=>vehicles,buildings:()=>buildings,civicBuildings:()=>civicBuildings,houses:()=>houses,blocks:()=>idBlocks,
   roads:()=>{if(!idNewRoads&&roadCrew)idNewRoads=roadCrew.NEW_ROADS.map(n=>({minX:n.r[0],maxX:n.r[1],minZ:n.r[2],maxZ:n.r[3],name:n.name,byBots:true}));return [...roadRectList,...(idNewRoads||[])];},
   things:()=>worldThings(),extra:()=>[...idExtra,...(wilds?.ids||[]),...(shipyard?.ids||[]),...(spaceWing?.ids||[]),...(skyCity?.ids||[]),...(deepCity?.ids||[]),...LIFE.things,...(phone?.devices?.()||[]),...townWildlife(),...innovationsBuilt.map((b,i)=>(b.idInfo??={cls:'BLD',kind:'GEN',mat:'STL.PLS',owner:'BOT',seed:'innovation:'+b.group.name,maker:'the residents',name:b.group.name.replace('innovation:',''),pos:null}))],
@@ -9871,6 +9876,10 @@ harbourBridge?.addPiers((x, z) => isRoadAt(x, z) || isRoadAt(x - 0.7, z) || isRo
   wilds=buildWilds({scene,groundY,interactables,toast,makeTex,colliders,blocked:(x,z,r)=>near(x,z,r)||isRoadAt(x,z)||isSeaWater(x,z,0),plant:(x,y,z,kind,s)=>forest.add(x,y,z,{kind,scale:s,owner:'GOV'})}); }
 townPlaces.destinations.push(...wilds.destinations);
 forest.flush();
+// the woodland (woodland.js): forest on the land that is still bare, and the woodcutters who clear it for new buildings
+{ const parked = vehicles.map(v => v.group.position);
+  woodland = createWoodland({ scene, interactables, makeTex, toast, destinations: townPlaces.destinations, plots: plotStarts(), makePerson: makeHumanoid, animatePerson: (h, moving, dt) => animateHumanoid(h, null, moving, false, true, dt), view: () => scene.fog?.far ?? 500,
+    free: (x, z) => !blockedAt(x, z, 4) && ![[0, 0], [7, 0], [-7, 0], [0, 7], [0, -7]].some(([a, b]) => isRoadAt(x + a, z + b)) && !parked.some(p => Math.abs(p.x - x) < 5 && Math.abs(p.z - z) < 5) }); }
 intercityRail?.clearRoads?.((x,z)=>isRoadAt(x,z));   // no viaduct legs standing in a road
 roadWear = createRoadWear({ scene, makeTex, groundY, toast, interactables, isRoad: isRoadAt, roadRects: () => roadRectList, makePerson: makeHumanoid, animatePerson: (h, moving, dt) => animateHumanoid(h, null, moving, false, true, dt),
   bump(v, sev, speed) { v.health = Math.max(5, (v.health ?? 100) - sev * Math.min(4, speed / 8)); applyVehicleCondition(v); v.speed *= 0.85; shake = Math.max(shake, 0.1 * sev); },
@@ -10023,7 +10032,7 @@ function frame() {
     carControls.charge(dt, !!chargers.update(dt, inCar && isRoadVehicle(driving) ? driving : null));
     updateHomeDoor(dt);
     updateFlashlight(); updateBusRide(dt); checkVehicleLicences(); checkHotPlates(dt); conditions?.tick(reconstructionDays); conditions?.update(dt, inCar || !canAct());
-    blackMarket?.update(dt); football?.update(dt); doors?.update(dt); walkIns.update(dt); property?.update(); houseVisits?.update(dt); forest.flush(); bg('forest', dt, d => forest.update(d)); if (GRASS_TUFTS) { grass.setCount(Math.round((GRASS_DENSITY[gfxQuality] ?? 7000) * optimiser.crowd)); bg('grass', dt, d => grass.update(d, player.position, player.position.y > -1 && Math.abs(player.position.x) < 4000 && !inCivicInterior)); } drivingSchool?.update(dt); hills?.update(dt, inCar && driving ? driving.group.position : null); estate?.update(dt, player.position, inCar && driving ? driving : null);
+    blackMarket?.update(dt); football?.update(dt); doors?.update(dt); walkIns.update(dt); property?.update(); houseVisits?.update(dt); forest.flush(); bg('forest', dt, d => forest.update(d)); woodland?.update(dt, inCar && driving ? driving.group.position : player.position); if (GRASS_TUFTS) { grass.setCount(Math.round((GRASS_DENSITY[gfxQuality] ?? 7000) * optimiser.crowd)); bg('grass', dt, d => grass.update(d, player.position, player.position.y > -1 && Math.abs(player.position.x) < 4000 && !inCivicInterior)); } drivingSchool?.update(dt); hills?.update(dt, inCar && driving ? driving.group.position : null); estate?.update(dt, player.position, inCar && driving ? driving : null);
     bg('military', dt, d => military?.update(d)); bg('spaceWing', dt, d => spaceWing?.update(d)); bg('navyCrew', dt, d => navyCrew?.update(d, (h, m, dd) => animateHumanoid(h, null, m, false, true, dd)));
     soloSaveTimer += dt;
     if (soloSaveTimer > 8) { soloSaveTimer = 0; saveSolo(); }
