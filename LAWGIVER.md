@@ -51,6 +51,21 @@ One entry per run: what was decided, why, and what was declined. The owner revie
 - From yesterday's list: The Reserve is fine (the route stops on the avenue outside the plot; the rest is its garden), and the prison's route ends on the wrong side of the wall at (-685, 465) instead of at the gate (-878, 682).
 - Still open from before: the Capitol (280, 800) on the Capital's main crossroads; `grass-on-road` `9,4`…`9,8` under the bridge deck; the kink at x 178–180 on z 74.5–81.5; `surface-overlap` (-32, 1194), (-74, 1194); `grass-in-building` (12, 171), (17, 171); the learner cars inside each other at (0, 0, 0) until the first tick; the prison's open sally port; the hospital car park's column (-302, -196) and no ramps; the restored blocks by Cinder Row have no pavements; a car off the road for about 3 s between the town and Cinder Row.
 
+## 2026-12-20 (resident AI) — Residents talk in their own words
+
+**The owner's request:** the residents all say the same things; use the API key for them.
+
+**Found:** a resident's first line came from a handful of fixed ones ("Hm? Can I help you?"), and anything typed got a stock answer, so everybody sounded alike. The server already had an AI reply function, but it was written for an older version of the game and was taken off the site in #219 (the 12-function limit).
+
+**Change:**
+- `api/resident-talk.js` (new, 10 of the 12 functions): the model writes the resident's next line from what the game knows about them: name, age, job, temperament, mood, what they think of the player, whether they have met, a grudge, what has happened to them lately, the time, the weather and where they are. One or two spoken sentences. It must not make up places, people, prices or events, never says it is an AI, and treats the player's words as data, not instructions.
+- `npc-conversations.js`: the first line when you walk up, and the answer to whatever you type or say, come from it. Questions that need the game's facts (your reputation, the government, a coffee, a file you bought), insults, threats and goodbyes are still answered by the game, so the game's rules still decide what happens. The conversation is remembered while it lasts.
+- If no answer comes within 2.6 s (first line) or 4.5 s (a reply), because the player is offline, the key is missing or it's busy, the game's own lines are used, as before. Story conversations are never handed over.
+
+**Cost:** every line is a call on the OpenAI account (gpt-4o-mini, at most 120 tokens). The server allows each player 20 calls a minute. It uses the same OPENAI_API_KEY as the other AI functions.
+
+**Tested:** build, `npm test` (2 new), no page errors. In the game, with a stand-in for OpenAI: three residents each greeted with their own details and answered with the conversation remembered; reputation still from the game; with the server down, and with it slow, the game's own lines came back in time. Not tried against the real OpenAI from here.
+
 ## 2026-12-20 (diversions) — Roads being worked on are closed, and the traffic goes round
 
 **The owner's request:** while a road is being built, divert the route so cars don't just drive there until it's finished.

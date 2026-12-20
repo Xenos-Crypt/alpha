@@ -9222,7 +9222,10 @@ society=createSociety({reputation,
 // residents at their desks, dinner tables and benches (seated-residents.js), drawn from the residents not walking the streets
 seatedResidents=createSeatedResidents({sitSpots,makePerson:o=>makeHumanoid(o),animate:(h,moving,dt,pose)=>animateHumanoid(h,pose||null,moving,false,true,dt),citizens:()=>society.citizens,citizenOf:e=>society.citizenOf(e),peds:()=>peds,hour:()=>(6+dayTime*24)%24,
   playerSeat:()=>sitting?activeSitSpot:null,playerPos:()=>player.position,groundY,skip:s=>s.x>=HOME.minX&&s.x<=HOME.maxX&&s.z>=HOME.minZ&&s.z<=HOME.maxZ});
-npcConversations=createNpcConversations({listen:cb=>voice?.listenOnce(cb),converse:e=>society?.converse(e),
+npcConversations=createNpcConversations({
+  // residents' own words (api/resident-talk.js): online only; who they are, and where and when you are talking
+  ai:async q=>{if(!navigator.onLine)return null;const r=await fetch('/api/resident-talk',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(q)});if(!r.ok)return null;return (await r.json()).reply||null;},
+  profile:e=>society?.profileFor?.(e),setting:()=>({time:['night','early morning','morning','midday','afternoon','evening','night'][Math.floor((dayTime%1)*7)]||'day',weather:weatherState,where:(()=>{let n='',d=150;for(const p of townPlaces.destinations){const k=Math.hypot(p.x-player.position.x,p.z-player.position.z);if(k<d){d=k;n=p.name;}}return n?'near '+n:'';})()}),listen:cb=>voice?.listenOnce(cb),converse:e=>society?.converse(e),
   // what you say is heard (instinct.js): insults, threats, a robbery, a dare, an apology, a kind word
   hear:(e,text)=>society?.hearts.hear(e,text),
   act(e,d){if(d.act==='calm')return;if(d.kind==='challenge'&&d.act==='punch')e.agreedUntil=performance.now()+45000;

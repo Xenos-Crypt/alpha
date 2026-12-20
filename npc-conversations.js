@@ -12,7 +12,15 @@ export function createNpcConversations(ctx){
  const words=t=>String(t).toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w&&!STOP.has(w));
  const pick=a=>a[Math.floor(Math.random()*a.length)];
  const ASK=[[/\b(your name|who are you|who r u)\b/,/who are you/i],[/\b(your (job|work)|do you (do|work)|what do (you|u) do|for a living)\b/,/what do you do|your work/i],[/\b(how('s| is| are| r) (your day|you|u|things|it going)|you ok|you doing)\b/,/how is your day|how are you/i],[/\b(coffee|drink)\b/,/coffee/i],[/\b(chat|talk|gossip|hang out)\b/,/chat for a while/i],[/\bnews\b|going on/,/the news/i],[/\b(president|government|politics|tax(es)?)\b/,/government/i],[/\b(vote[ds]?|voting)\b/,/vote for/i],[/\b(about me|think of me|my reputation)\b/,/say about me|my reputation/i],[/\b(about yourself|about you|your story|your life)\b/,/about yourself|life story/i],[/\b(been up to|been doing|up to lately)\b/,/up to/i],[/\b(worr(y|ied|ying)|wrong|matter)\b/,/worrying/i],[/\b(health|sick|ill)\b/,/health/i],[/\bmarry\b/,/marry/i],[/\b(work for me|job for you|hire you|housekeeper)\b/,/offer a job/i],[/\b(strange|weird)\b/,/strange/i],[/\bchip\b/,/chip/i],[/\b(lawgiver|made this world|supreme)\b/,/made this world/i]];
- function answer(t){panel.querySelector('p[aria-live]').textContent=t;speak(t);}
+ function answer(t){panel.querySelector('p[aria-live]').textContent=t;speak(t);if(active)log(active,'me',t);}
+ /* A resident's own words (api/resident-talk.js, through ctx.ai): their first line when you walk up, and what they say back to
+    whatever you type or say. If it doesn't answer within a few seconds (offline, no key, too many asks), the game's own lines are
+    used, as before. What they say to you is remembered for the rest of the conversation, and the last few lines after it. */
+ const logs=new WeakMap(),log=(e,who,text)=>{const l=logs.get(e)||[];l.push({who,text});if(l.length>12)l.splice(0,l.length-12);logs.set(e,l);};
+ let asking=0;
+ async function aiLine(e,now,opening){if(!ctx.ai||!e)return null;let me=null;try{me={...ctx.profile?.(e),...ctx.setting?.()};}catch{me=null;}if(!me?.name)return null;const n=++asking;const p=panel.querySelector('p[aria-live]');const was=p.textContent;if(!opening){p.textContent='…';}
+  let r=null;try{r=await Promise.race([ctx.ai({resident:{...me,opening},said:logs.get(e)||[],now}),new Promise(ok=>setTimeout(()=>ok(null),opening?2600:4500))]);}catch{r=null;}
+  if(n!==asking||active!==e||panel.hidden)return 'gone';if(!r&&!opening)p.textContent=was;return r||null;}
  function say(text){text=String(text||'').trim();if(!text||panel.hidden)return;const you=panel.querySelector('.you');you.hidden=false;you.textContent='You: '+text;const low=text.toLowerCase();
   if(scene){if(scene.over)return;const r=scene.heard(text);answer(r.text);if(r.end){scene.over=true;const s=scene;setTimeout(()=>{scene=null;s.finish(r.end);close();},Math.min(5200,1600+r.text.length*28));}return;}
   if(/\b(bye|goodbye|see you|see ya|gotta go|later)\b/.test(low)){answer(pick(['See you.','Take care.','Alright, later.']));setTimeout(close,1800);return;}
@@ -20,9 +28,16 @@ export function createNpcConversations(ctx){
   const took=active&&ctx.hear?.(active,text);
   if(took){answer(took.text);if(took.act!=='calm'){const e=active;panel.querySelector('.say input').blur();setTimeout(()=>{if(active===e)close();ctx.act?.(e,took);},took.act==='forgive'?2200:1300);}return;}
   // the usual ways of asking the things they can talk about
-  for(const [ask,label]of ASK)if(ask.test(low)){const c=current.choices.find(([l,b])=>b.isConnected&&label.test(l));if(c){c[1].click();return;}}
-  const w=words(text);let best=null,bs=0;for(const [label,b]of current.choices){if(!b.isConnected)continue;const lw=words(label);if(!lw.length)continue;const hit=lw.filter(x=>w.some(y=>y===x||(y.length>3&&x.length>3&&x.slice(0,4)===y.slice(0,4)))).length;const sc=hit/lw.length;if(sc>bs){bs=sc;best=b;}}
+  // (with their own words to hand, only the questions that need the game's facts go to its answers: your reputation, the
+  // government, a coffee, the file you bought; how they are, who they are and the rest they answer themselves)
+  const facts=l=>!(active&&ctx.ai)||/reputation|coffee|file|church|government|vote|news/i.test(l);
+  for(const [ask,label]of ASK)if(ask.test(low)){const c=current.choices.find(([l,b])=>b.isConnected&&label.test(l)&&facts(l));if(c){c[1].click();return;}}
+  const w=words(text);let best=null,bs=0;for(const [label,b]of current.choices){if(!b.isConnected||!facts(label))continue;const lw=words(label);if(!lw.length)continue;const hit=lw.filter(x=>w.some(y=>y===x||(y.length>3&&x.length>3&&x.slice(0,4)===y.slice(0,4)))).length;const sc=hit/lw.length;if(sc>bs){bs=sc;best=b;}}
   if(best&&bs>=.34){best.click();return;}
+  // anything else: they answer in their own words (if that can't be had, the game's own lines below)
+  if(active&&ctx.ai){const e=active;log(e,'player',text);aiLine(e,text,false).then(r=>{if(r==='gone')return;if(r)answer(r);else own(low);});return;}
+  own(low);}
+ function own(low){
   if(/^(hi|hello|hey|yo|hiya|good (morning|afternoon|evening))\b/.test(low))return answer(pick(['Hey.','Hello.','Hi there.','Alright?']));
   if(/\b(your name|who are you|who r u)\b/.test(low))return answer(`I'm ${String(current.name).split(/ [·(-] /)[0]}.`);
   if(/\b(how are you|how r u|how is it going|you ok|how you doing)\b/.test(low))return answer(pick(['Getting by.','Could be worse.','Tired, honestly.','Not bad. You?']));
@@ -47,7 +62,8 @@ export function createNpcConversations(ctx){
  // a line to read or something to do (which returns the reply).
  function rich(d,e){if(!e.alive)return;active=e;if(e.ped)e.ped.state='chat';panel.hidden=false;panel.querySelector('h2').textContent=d.title;current={name:d.title,choices:[]};panel.querySelector('.you').hidden=true;const p=panel.querySelector('p[aria-live]');p.textContent=d.text;const list=panel.querySelector('.choices');list.replaceChildren();list.hidden=false;hint.hidden=true;for(const [label,line]of d.choices){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>{const t=typeof line==='function'?line():line;p.textContent=t;speak(t);if(typeof line==='function')b.remove();};list.append(b);current.choices.push([label,b]);}
   // you talk in your own words; the list of things to ask stays folded away unless you want ideas
-  list.hidden=true;hint.hidden=false;ctx.pause();speak(d.text);setTimeout(()=>{if(!matchMedia('(pointer: coarse)').matches)sayInput.focus();},60);}
+  list.hidden=true;hint.hidden=false;ctx.pause();
+  if(ctx.ai){const greet=d.text;p.textContent='…';aiLine(e,'',true).then(r=>{if(r==='gone')return;const t=r||greet;p.textContent=t;speak(t);log(e,'me',t);});}else speak(d.text);setTimeout(()=>{if(!matchMedia('(pointer: coarse)').matches)sayInput.focus();},60);}
  function register(){for(const e of ctx.people()){if(registered.has(e)||!e.ped)continue;registered.add(e);const id=serial++,role=e.profession||'Resident';const phone=new THREE.Mesh(new THREE.BoxGeometry(.08,.14,.025),new THREE.MeshStandardMaterial({color:0x17232d}));e.h?.armR?.end.add(phone);phone.visible=false;e.personalPhone=phone;e.socialTimer=5+id%40;
  const it=e.professionInteraction||{pos:e.root.position.clone(),r:2};Object.defineProperty(it,'label',{configurable:true,get:()=>'Talk to '+(ctx.nameOf?.(e)||'this person')});Object.assign(it,{action:()=>ctx.converse?.(e)?rich(ctx.converse(e),e):show(role,e.ped.state==='personalCall'?'I am on a call with my family. I can talk for a moment.':'Hello. Nice to meet someone exploring the city.',e)});e.socialInteraction=it;if(!e.professionInteraction)ctx.interactables.push(it);}}
  register();return {get open(){return !panel.hidden;},show,talk,converse,close,register,say,update(dt){timer-=dt;for(const e of registered){e.socialInteraction.pos.copy(e.root.position);e.personalPhone.visible=e.alive&&['personalCall','call','record'].includes(e.ped.state);if(e.ped.state==='chat')ctx.animatePerson(e.h,false,dt);}if(timer>0)return;timer=1;for(const e of registered){if(!e.alive||e.hidden||e.root.position.distanceTo(ctx.playerPosition())>100)continue;e.socialTimer--;if(e.socialTimer<=0&&e.ped.state==='wander'){e.ped.state='personalCall';e.ped.reactT=8+serial%8;e.socialTimer=35+(serial++%50);}}}};
