@@ -2,6 +2,18 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-20 (airports) — An airport for the Capital and one for Northhaven
+
+**The owner's request:** planes need other places to land; maybe one airport for each city.
+
+**Decided:** two new airports, sited on land checked clear first (they need about 340 by 120 m): **Capital Airport** (-115, 985), south of Riverside station, serving the Capital and Riverside; **Northhaven Airport** (1135, -380 to -672), south of Northhaven beside the admin's estate. The town keeps Ashford Regional. Cinder Row has no room for one.
+
+**Change:** `airports.js` (new): runway with markings, numbers and lights, taxiway, apron with a plane you can fly, a terminal open to its road with a flight desk, a control tower, a windsock, a car park, a road in (`road-links.js`). No trees or grass on airport land. The scheduled flight (`transport.js`) now goes round all three: it lands, taxis to the stand, lets people off, boards and flies on. You can ride it from one to the next. The flight desks say where it is and when it calls. Saves carry on where the flight was.
+
+**Tested:** build, `npm test` (2 new), no page errors. Headless: the flight followed through four rounds, landing at each stand; nothing tall in its path on any leg, and it stays inside the shield; ridden from Ashford Regional to Capital Airport and got off at the stand; cars can drive to both terminals; nothing stands on either runway.
+
+**Problems noted for later:** Northhaven's flight comes in low over the town (the other end of the runway faces the shield). Planes still land on any flat ground; the airports are where the flight goes, not a rule for players.
+
 ## 2026-12-20 (woodland) — Forest on the empty land, and woodcutters who clear it for new buildings
 
 **The owner's request:** places without buildings feel plain; make them forest, and add woodcutters who can cut it down so that buildings can grow.

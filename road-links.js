@@ -18,7 +18,8 @@ export const LINKS = [
   [954, 966, 120, 565],                                  // airfield road <-> south-east road <-> business district
   [-667, -657, 125, 262], [-667, -324, 252, 262], [-334, -324, 115, 505], [-334, -176, 115, 125],   // airport and the west road <-> town
   [-176.5, -169.5, -234, -185],                          // the hospital's driveway <-> the road beside it (ambulances had no way out)
-  [155.5, 164.5, -225.5, -164], [155.5, 212, -225.5, -216.5],   // the Heroes Academy and Special Force street <-> the town's north-east corner (it joined nothing)
+  [155.5, 164.5, -225.5, -164], [155.5, 212, -225.5, -216.5],
+  [-119, -112, 1035, 1100], [1196, 1203, -380, -318],                 // the roads in to Capital Airport and Northhaven Airport (airports.js)   // the Heroes Academy and Special Force street <-> the town's north-east corner (it joined nothing)
   [406.5, 413.5, 474, 573.5],                            // the x 410 road past Riverside Business Centre and Bayview Heights, which face it: 90 m were
                                                          // missing, so the town, the east side and the Capital had no second way between them (no diversion possible)
 ];
