@@ -13,6 +13,16 @@ One entry per run: what was decided, why, and what was declined. The owner revie
 **Tested:** build, `npm test` (2 new), no page errors. Headless: the flight followed through four rounds, landing at each stand; nothing tall in its path on any leg, and it stays inside the shield; ridden from Ashford Regional to Capital Airport and got off at the stand; cars can drive to both terminals; nothing stands on either runway.
 
 **Problems noted for later:** Northhaven's flight comes in low over the town (the other end of the runway faces the shield). Planes still land on any flat ground; the airports are where the flight goes, not a rule for players.
+## 2026-12-20 (ring roads) — A second way round in the west and in the east
+
+**The owner's decision:** yes to one link road on each side, so that closed roads there can have real diversions.
+
+**West:** a ring road (1.4 km) from the north road's west end (-461, -440), behind the airport (z -330, 100 m beyond the end of the runway), down x -905 to the airport road, and on to the prison road at (-998, 266). Anthos State Prison, the three mountain caves and The Narrows had roads that joined nothing; they can be driven to now.
+**East:** the second way was already there. The road over Sunset Ridge (x 960, z 565 to 1092) was drawn and could be driven, but the road map didn't know it, so traffic and taxis never used it. It is registered now.
+
+**Result:** the north road, the airport road, the airfield road and the ring itself are now closed with a diversion instead of one lane with lights. Still one lane, because nothing else leads there: the far-east road (946), the west road (-329), the airport's own drive, the raceway's road, the Academy's road.
+
+**Tested:** build, `npm test` (2 new), no page errors. Cars driven along the routes: town to the prison gate, the prison to the north road round the ring, over the ridge, town to the airport; all arrive. Nothing solid and no tree on the new road.
 ## 2026-12-20 (jams) — Cars no longer jam for good at road works and junctions
 
 **Found:** a test of the diversions (#229) failed once in a while. Behind it were real faults, seen by repeating it hundreds of times:
