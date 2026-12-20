@@ -2,6 +2,14 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-20 (estate trees) — No forest inside the admin's estate
+
+**Found (after #228 was merged):** the forest is planted when the game loads, but the admin's estate (x 820 to 1060, z -810 to -350) is built after the admin signs in. So for the owner 2,219 trees stood inside his walls: on his lawn, round the house and on his airstrip. Nobody else has the estate, which is why the map of bare land counted it as open.
+
+**Change:** when the estate is built, the woodland inside its wall is cleared for good (`woodland.clearRect`, `main.js`).
+
+**Tested:** build, `npm test`. In the game as the admin: 2,219 trees inside before, none after; from above, the lawn and airstrip are clear and the forest stops at the wall. Checked with the same map: no trees inside any other wall or fence.
+
 ## 2026-12-20 (woodland) — Forest on the empty land, and woodcutters who clear it for new buildings
 
 **The owner's request:** places without buildings feel plain; make them forest, and add woodcutters who can cut it down so that buildings can grow.
