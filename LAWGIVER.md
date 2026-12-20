@@ -51,6 +51,14 @@ One entry per run: what was decided, why, and what was declined. The owner revie
 - From yesterday's list: The Reserve is fine (the route stops on the avenue outside the plot; the rest is its garden), and the prison's route ends on the wrong side of the wall at (-685, 465) instead of at the gate (-878, 682).
 - Still open from before: the Capitol (280, 800) on the Capital's main crossroads; `grass-on-road` `9,4`…`9,8` under the bridge deck; the kink at x 178–180 on z 74.5–81.5; `surface-overlap` (-32, 1194), (-74, 1194); `grass-in-building` (12, 171), (17, 171); the learner cars inside each other at (0, 0, 0) until the first tick; the prison's open sally port; the hospital car park's column (-302, -196) and no ramps; the restored blocks by Cinder Row have no pavements; a car off the road for about 3 s between the town and Cinder Row.
 
+## 2026-12-20 (world music) — The song plays on in the background
+
+**The owner's request:** a background song in the game too, which the player can stop in Settings.
+
+**Change:** `theme-music.js`, `index.html`. The song used to fade out a minute after you came into the world. Now it goes on softly: the song, 45 seconds of quiet, the song again. Settings > Sound has a switch (on by default) and its own volume; both are remembered. Somebody who had already turned the music off on the menu doesn't get it in the world either. It makes way for the radio, the jukebox and films, and gets quieter under a voice.
+
+**Tested:** build, `npm test`, and the real page in a browser: menu, world, the pause, the switch, the volume, the radio, a reload. iPhones ignore a page's volume, so there it goes through the sound mixer; only tried with a pretend iPhone.
+
 ## 2026-12-20 (diversions) — Roads being worked on are closed, and the traffic goes round
 
 **The owner's request:** while a road is being built, divert the route so cars don't just drive there until it's finished.
