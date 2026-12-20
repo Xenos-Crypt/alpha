@@ -2,6 +2,37 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-20 (academy street) — The Heroes Academy and the Special Force HQ get a road, and a front that faces it
+
+**Player reports (world_bugs):** none unfixed. (Read through the Supabase connector; the shell cannot reach Supabase.)
+
+**Found (streets audit: a route from the town to all 180 places on the map, and every piece of road that joins no other):**
+- The Academy (220, -260) and the Special Force HQ (300, -260) stood on a street (z -228 to -212) that joined nothing. A taxi stopped 89 m and 148 m short.
+- Both, and the weapons shop (180, -180), were built back to front: a blank wall to the street, the opening and the sign on the field side. The Academy's driveway ended at that wall; the HQ's ended beside the building.
+
+**Decision:**
+- Two link roads (`road-links.js`): from the town's north-east corner (160, -164) north, then east along z -221 to the street. The corner's traffic lights already stood either side of that arm.
+- `adventure-services.js`: the three buildings open to the street, sign over the opening, paved apron in front. Desks, map pins and the shop's licensing counter moved with them.
+- The HQ's driveway moved from x 278 to x 306.5, so it ends at the opening and clear of the parked army cars and the soldiers.
+
+**Tested:** build, `npm test` (2 new in `academy-street.test.mjs`; both fail on the old code), no page errors. Headless, before → after:
+- Route from the town and from Cinder Row: 89 and 148 m short → at both doors. A car driven along it arrives, hitting nothing.
+- Walking at each building from four sides: let in from the field only → from the street only.
+- Played with the keyboard: W from the street, E at the desk, all three work. On the old game the same keys end at the Academy's blank wall.
+- No wandering traffic came by in the simulated check, so how it behaves on the new road is not seen yet.
+
+**Rejected / deferred:** no open issues. Open PRs #163 and #196 left alone (#196 also edits `access-roads.js`, other lines).
+
+**`building-on-road` `-6,7` (-160, 173):** not a building on a road. The drawn street ends at the quay (about z 168); the router's strip for the town's streets (`roadRectList`, to z 178) runs on into the port's wall. Shorten the strip there.
+
+**Problems noted for later:**
+- The Galleria's car park (592–658, 98–113) joins no road; the x 540 road is 45 m away. That road is on a hill there (`HILLY`), so it needs a level stretch at the junction.
+- The port's visitor entrance (-182, 169) has steps but no path or road to it, only grass.
+- The Galleria, the supermarket (590, -43) and the police headquarters (410, -45): no route ends at the door (81, 33 and 35 m short).
+- Other places no route reaches, not looked at on the spot: driving school (-670, -528), 198 m; The Narrows (-970, -175), 396 m; Skyline Aviation (-650, -166), 283 m; business offices (310, -62), 115 m; Starlight Cinema (523, -680), 95 m; Thunderbolt (452, -644), 115 m.
+- From yesterday's list: The Reserve is fine (the route stops on the avenue outside the plot; the rest is its garden), and the prison's route ends on the wrong side of the wall at (-685, 465) instead of at the gate (-878, 682).
+- Still open from before: the Capitol (280, 800) on the Capital's main crossroads; `grass-on-road` `9,4`…`9,8` under the bridge deck; the kink at x 178–180 on z 74.5–81.5; `surface-overlap` (-32, 1194), (-74, 1194); `grass-in-building` (12, 171), (17, 171); the learner cars inside each other at (0, 0, 0) until the first tick; the prison's open sally port; the hospital car park's column (-302, -196) and no ramps; the restored blocks by Cinder Row have no pavements; a car off the road for about 3 s between the town and Cinder Row.
+
 ## 2026-12-19 (bridge route) — Taxis, tow trucks and police find the way over the harbour bridge
 
 **Player reports (world_bugs):** one unfixed, `petition:note:0,26:1796427618476` at (3, 655) ("this dude ... just staying there"; its picture: a resident standing on the corner by the Riverside gate). Watched again, 5 minutes of game time with the player at the spot: 30 residents passed the corner and none stood there longer than 5 s. Not reproduced since #183 and #190; it can be marked fixed. No new player reports. (Read through the Supabase connector; the shell cannot reach Supabase.)

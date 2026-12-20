@@ -18,6 +18,7 @@ export const LINKS = [
   [954, 966, 120, 565],                                  // airfield road <-> south-east road <-> business district
   [-667, -657, 125, 262], [-667, -324, 252, 262], [-334, -324, 115, 505], [-334, -176, 115, 125],   // airport and the west road <-> town
   [-176.5, -169.5, -234, -185],                          // the hospital's driveway <-> the road beside it (ambulances had no way out)
+  [155.5, 164.5, -225.5, -164], [155.5, 212, -225.5, -216.5],   // the Heroes Academy and Special Force street <-> the town's north-east corner (it joined nothing)
 ];
 
 // The long country stretches aren't flat: they rise and fall over gentle hills (never steeper than
