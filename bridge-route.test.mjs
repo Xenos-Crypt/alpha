@@ -6,7 +6,7 @@ const harbourBridge=buildBridge({scene,colliders,planeBlocks:[],camBlockers:[],m
 const inside=(x,z,[x0,x1,z0,z1])=>x>x0&&x<x1&&z>z0&&z<z1;
 // the town's street to the bridge, the river road to Riverside (x 0), and two of the Capital's streets with one joining them
 const capital=[[120,440,672,688],[120,440,732,748],[272,288,672,748]],town=[[-8,241,74,82],[-8,8,74,710]];
-const ctx={THREE,harbourBridge,collidersNear:()=>colliders,clamp:(v,a,b)=>Math.min(b,Math.max(a,v)),distXZ:(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),performance,
+const ctx={THREE,harbourBridge,woodland:null,collidersNear:()=>colliders,clamp:(v,a,b)=>Math.min(b,Math.max(a,v)),distXZ:(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),performance,
  regionalEnvironment:{isRoad:(x,z)=>capital.some(r=>inside(x,z,r))},
  isRoadAt:(x,z)=>capital.some(r=>inside(x,z,r))||town.some(r=>inside(x,z,r))||(Math.abs(x-220)<7&&z>=76&&z<=736)};
 const main=fs.readFileSync('main.js','utf8'),cut=(a,b)=>{const i=main.indexOf(a),j=main.indexOf(b,i);assert(i>=0&&j>i,a);return main.slice(i,j);};

@@ -298,6 +298,12 @@ function built(kind, v) { const k = kind + ':' + v; if (!shapes.has(k)) shapes.s
 
 // one tree on its own (Create Mode places trees one by one): the same models the forest uses
 let oneMat = null, oneLeaf = null, oneDepth = null;
+// the pieces of one tree (woodland.js draws its nearby trees with them)
+export function treeParts(kind, variant = 0) {
+  const geo = built(kind, variant);
+  oneMat ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true }); oneLeaf ||= leafMaterial(); oneDepth ||= leafDepth();
+  return { wood: geo.wood, leaf: geo.leaf, woodMat: oneMat, leafMat: oneLeaf, depth: oneDepth };
+}
 export function treeMesh(kind, variant = 0) {
   if (!BUILD[kind]) kind = 'oak';
   const geo = built(kind, variant);
