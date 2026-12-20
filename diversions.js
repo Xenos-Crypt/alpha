@@ -17,9 +17,10 @@ export function createDiversions({ scene, colliders, groundY, makeTex, traffic }
   const box = new THREE.BoxGeometry(1, 1, 1), mats = new Map(), mat = (c, em = 0) => { const k = c + ':' + em; if (!mats.has(k)) mats.set(k, new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, emissive: em ? c : 0, emissiveIntensity: em })); return mats.get(k); };
   const B = (p, w, h, d, x, y, z, m) => { const o = new THREE.Mesh(box, m); o.scale.set(w, h, d); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; };
   const stripes = makeTex(512, 32, g => { for (let i = 0; i < 16; i++) { g.fillStyle = i % 2 ? '#f4f4f4' : '#d5281f'; g.fillRect(i * 32, 0, 32, 32); } }), stripe = new THREE.MeshStandardMaterial({ map: stripes, roughness: 0.6 });
-  const board = (bg, fg, lines) => new THREE.MeshStandardMaterial({ roughness: 0.6, map: makeTex(512, 256, g => { g.fillStyle = bg; g.fillRect(0, 0, 512, 256); g.strokeStyle = fg; g.lineWidth = 10; g.strokeRect(10, 10, 492, 236); g.fillStyle = fg; g.textAlign = 'center'; lines.forEach(([t, size, y]) => { g.font = `bold ${size}px sans-serif`; g.fillText(t, 256, y, 470); }); }) });
+  const board = (bg, fg, lines, turn = null) => new THREE.MeshStandardMaterial({ roughness: 0.6, map: makeTex(512, 256, g => { g.fillStyle = bg; g.fillRect(0, 0, 512, 256); g.strokeStyle = fg; g.lineWidth = 10; g.strokeRect(10, 10, 492, 236); g.fillStyle = fg; g.textAlign = 'center'; lines.forEach(([t, size, y]) => { g.font = `bold ${size}px sans-serif`; g.fillText(t, 256, y, 470); });
+    if (turn != null) { g.translate(256, 172); g.rotate(turn); g.fillRect(-62, -14, 80, 28); g.beginPath(); g.moveTo(78, 0); g.lineTo(8, -54); g.lineTo(8, 54); g.fill(); } }) });   // (the arrow, drawn: not every device has one among its letters)
   const closed = board('#c8201a', '#ffffff', [['ROAD', 92, 112], ['CLOSED', 92, 208]]);
-  const ARROW = { left: '⬅', right: '➡', ahead: '⬆', back: '⬇' }, way = {}; for (const k in ARROW) way[k] = board('#ffd21f', '#111111', [['DIVERSION', 74, 100], [ARROW[k], 110, 214]]);
+  const ARROW = { right: 0, back: Math.PI / 2, left: Math.PI, ahead: -Math.PI / 2 }, way = {}; for (const k in ARROW) way[k] = board('#ffd21f', '#111111', [['DIVERSION', 74, 96]], ARROW[k]);
   const face = new THREE.PlaneGeometry(1, 1);
   const sign = (p, m, w, h, x, y, z) => { const o = new THREE.Mesh(face, m); o.scale.set(w, h, 1); o.position.set(x, y, z); p.add(o); return o; };
   let key = null, walls = [], lights = [];
