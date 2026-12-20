@@ -74,9 +74,12 @@ export function buildRoadCrew({ scene, interactables, toast, makePerson, animate
   const workers = [];
   if (makePerson) for (let k = 0; k < 4; k++) { const h = makePerson({ outfit: 0xff7a00, pants: 0x2a3440, hair: [0x2b1d14, 0x111111, 0x5a3b22, 0xc9a26a][k] }); scene.add(h.root); const hat = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xffd400)); hat.position.y = 1.85; h.rig.add(hat); workers.push(h); }
   let head = new THREE.Vector3(), jobText = '';
-  const ask = { pos: new THREE.Vector3(), r: 4, label: 'Ask the road crew how it\'s going', action: () => toast(jobText) };
+  const ask = { pos: new THREE.Vector3(), r: 4, label: 'Ask the road crew how it\'s going', action: () => toast(describe()) };
+  // (what the traffic does about it: main.js sets `traffic` to 'closed', 'one lane' or '')
+  let traffic = ''; const describe = () => jobText.replace(/ ?"$/, '') + ({ closed: ' The road\'s closed while we work: follow the diversion signs.', 'one lane': ' It\'s the only way through, so one lane stays open: wait for the lights.' }[traffic] || '') + '"';
   interactables.push(ask);
 
+  let works = null;   // where the work is, for the traffic (traffic-roam.js setWorks)
   const I0 = { x: 0 };
   let lastKey = '';
   function layout(st) {
@@ -99,7 +102,7 @@ export function buildRoadCrew({ scene, interactables, toast, makePerson, animate
       const mach = { survey: van, earthworks: excavator, 'sub-base': roller, asphalt: paver, lines: liner }[stage];
       const [x, , z] = P(I, at ?? I.a0, I.c); head.set(x, groundY(x, z), z); mach.visible = true; mach.position.set(x, head.y + 0.12, z);
       mach.rotation.y = I.alongX ? (I.rev ? -Math.PI / 2 : Math.PI / 2) : (I.rev ? Math.PI : 0);
-      prog = st.t;
+      prog = st.t; works = { minX: R.r[0], maxX: R.r[1], minZ: R.r[2], maxZ: R.r[3], alongX: I.alongX, side: 1 };
       const words = { survey: 'pegging out the line', earthworks: 'digging out the road bed', 'sub-base': 'rolling in the gravel sub-base', asphalt: 'laying the asphalt', lines: 'painting the lines and putting up the lamps' };
       const left = (1 - st.t) * ROAD_HOURS;
       jobText = `🚧 Westhaven Highways: "We're ${words[stage]} on ${name}. ${Math.round(prog * 100)}% done; it opens in about ${left < 1 ? Math.max(5, Math.round(left * 60)) + ' minutes' : left.toFixed(1) + ' hours'}. We keep going round the clock, so come back later and it'll be further on."`;
@@ -113,10 +116,11 @@ export function buildRoadCrew({ scene, interactables, toast, makePerson, animate
       const list = resurface.length ? resurface : [[954, 966, 120, 565]], k = (st.step - NEW_ROADS.length) % list.length;
       const [x0, x1, z0, z1] = list[k]; I = info({ r: [x0, x1, z0, z1] });
       const a = I.a0 + (I.a1 - I.a0) * (0.2 + 0.6 * st.t), [x, , z] = P(I, a, I.c + I.w / 4); head.set(x, groundY(x, z), z);
+      const w0 = Math.max(I.a0, a - 34), w1 = Math.min(I.a1, a + 34); works = { minX: I.alongX ? w0 : x0, maxX: I.alongX ? w1 : x1, minZ: I.alongX ? z0 : w0, maxZ: I.alongX ? z1 : w1, alongX: I.alongX, side: 1 };
       roller.visible = true; roller.position.set(x, head.y + 0.1, z); roller.rotation.y = I.alongX ? Math.PI / 2 : 0;
       const o = new THREE.Object3D(); let n = 0; for (let b = a - 30; b < a + 30 && n < 60; b += 4) { const [cx, , cz] = P(I, b, I.c); o.position.set(cx, groundY(cx, cz) + 0.35, cz); o.updateMatrix(); coneMesh.setMatrixAt(n++, o.matrix); } coneMesh.count = n; coneMesh.instanceMatrix.needsUpdate = true;
       const [sx, , sz] = P(I, a - 34, I.c + I.w / 2 + 2); signMesh.position.set(sx, groundY(sx, sz) + 1.4, sz); signMesh.rotation.y = I.alongX ? Math.PI / 2 : 0; signMesh.visible = true;
-      jobText = '🚧 Westhaven Highways: "Every new road we had planned is open. Now we\'re resurfacing the country roads, a stretch at a time. One lane\'s coned off while we work."';
+      jobText = '🚧 Westhaven Highways: "Every new road we had planned is open. Now we\'re resurfacing the country roads, a stretch at a time. "';
     }
     void I0;
     workers.forEach((h, k) => { const side = k % 2 ? 1 : -1, wx = head.x + (I.alongX ? -3 - k * 2 : side * (I.w / 2 + 1.5)), wz = head.z + (I.alongX ? side * (I.w / 2 + 1.5) : -3 - k * 2); h.root.position.set(wx, groundY(wx, wz), wz); h.root.rotation.y = Math.atan2(head.x - h.root.position.x, head.z - h.root.position.z); });
@@ -134,5 +138,5 @@ export function buildRoadCrew({ scene, interactables, toast, makePerson, animate
     workers.forEach(h => { h.root.visible = !!near; if (near && animatePerson) animatePerson(h, false, 0.016); });
   }
   update(1, null);   // (lay out the current state straight away)
-  return { update, get head() { return head; }, describe: () => jobText, NEW_ROADS };
+  return { update, get head() { return head; }, describe, NEW_ROADS, get works() { return works; }, set traffic(v) { traffic = v; } };
 }

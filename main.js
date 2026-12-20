@@ -77,6 +77,7 @@ import {buildSkyCity} from './sky-city.js';
 import {buildDeepCity} from './deep-city.js';
 import {buildWilds} from './wilds.js';
 import {buildAccessRoads} from './access-roads.js';
+import {createDiversions} from './diversions.js';
 import {createSolidProps} from './solid-props.js';
 import { createAdminEdit } from './admin-edit.js';
 import { createAdminTools } from './admin-tools.js';
@@ -3094,7 +3095,8 @@ const nodePos = (i, j) => new THREE.Vector3(i * 40, 0, j * 40);
 function nextNode(cur, prev) {
   const opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([di, dj]) => [cur[0] + di, cur[1] + dj])
     .filter(([i, j]) => i >= -4 && i <= 4 && j >= -4 && j <= 4 && !(prev && i === prev[0] && j === prev[1]));
-  return pick(opts);
+  const open = roadWear?.crews ? opts.filter(o => !townWorks(cur, o)) : opts;   // (not down a street where the road is being mended)
+  return pick(open.length ? open : opts);
 }
 const nearestNode = p => [clamp(Math.round(p.x / 40), -4, 4), clamp(Math.round(p.z / 40), -4, 4)];
 // the next junction on the way to `goal` (a police car sent to you follows the streets, it doesn't fly straight)
@@ -9767,7 +9769,20 @@ const roamTraffic = createRoamingTraffic({ rects: roadRectList, makeVehicle, veh
   groundY: (x, z, y) => groundY(x, z, y), skipArea: (x, z) => (Math.abs(x) < 182 && Math.abs(z) < 182) || inPrecinct(x, z, 2),   // (the Capitol precinct's streets are closed: guarded-sites.js)
   count: () => ({ low: 18, medium: 32, high: 45, ultra: 60 }[gfxQuality] ?? 32) * optimiser.crowd,
   player: () => (inCar && driving ? driving.group.position : player.position),
+  route: (a, b, closed) => roadRouter(new THREE.Vector3(a.x, 0, a.z), new THREE.Vector3(b.x, 0, b.z), closed),
   obstacles: () => OBST });
+const diversions = createDiversions({ scene, colliders, makeTex, groundY: (x, z) => groundY(x, z, 0), traffic: roamTraffic });
+// where roads are being dug up now: the Highways crew (road-crew.js), and the crews mending potholes (road-wear.js)
+const worksAt = c => ({ minX: c.target.x - 7, maxX: c.target.x + 7, minZ: c.target.z - 7, maxZ: c.target.z + 7, alongX: Math.abs(Math.sin(c.along)) > 0.7, side: 1, minor: true }), busyCrews = () => (roadWear?.crews || []).filter(c => c.state === 'work' && c.target);
+let worksIn = 0;
+function updateRoadWorks(dt) {
+  if ((worksIn -= dt) <= 0) { worksIn = 1; const big = roadCrew?.works;
+    roamTraffic.setWorks([...(big ? [big] : []), ...busyCrews().map(worksAt)]);
+    if (roadCrew) { const on = l => l.some(e => { const w = e.shut || e.one, k = (w.a + w.b) / 2 / e.len, px = e.from.x + (e.to.x - e.from.x) * k, pz = e.from.z + (e.to.z - e.from.z) * k; return big && px > big.minX - 2 && px < big.maxX + 2 && pz > big.minZ - 2 && pz < big.maxZ + 2; }); roadCrew.traffic = on(roamTraffic.shut) ? 'closed' : on(roamTraffic.single) ? 'one lane' : ''; } }
+  diversions.update();
+}
+// in the town's grid there is always another street: cars turning at a junction don't take one where a crew is at work
+const townWorks = (a, b) => busyCrews().some(({ target: t }) => { const x0 = Math.min(a[0], b[0]) * 40, x1 = Math.max(a[0], b[0]) * 40, z0 = Math.min(a[1], b[1]) * 40, z1 = Math.max(a[1], b[1]) * 40; return t.x > x0 - 6 && t.x < x1 + 6 && t.z > z0 - 6 && t.z < z1 + 6 && Math.abs(t.x - (x0 + x1) / 2) + Math.abs(t.z - (z0 + z1) / 2) < 22; });
 // ROUTES ON THE ROADS (taxis): the shortest way along real road surface, found with A* on a 5 m grid over the map
 // (a cell is road if isRoadAt says so: the town's streets, every road strip, the hill roads and the country links), so
 // it works for every road in the country however they join. The path is then straightened (long straight runs, kept
@@ -9798,10 +9813,19 @@ const roadRouter = (() => {
   // it looks within 350 m around the trip first; only if there's no way there, as far as 850 m, for a long way round
   // (from Riverside to the Capital you go back through the town to the harbour bridge, 600 m to the north)
   const noWay = new Map();
-  function route(start, target) {
+  // closed for road works (traffic-roam.js): it takes the diversion, unless the closed road is the only way there
+  let shut = [];
+  const shutAt = (x, z) => shut.some(r => x > r.minX && x < r.maxX && z > r.minZ && z < r.maxZ);
+  function route(start, target, closed = null) {
+    if (closed) { shut = closed; const r = wayTo(start, target); return r && !r.unreached ? r : null; }   // (only a way that keeps off these)
+    shut = typeof roamTraffic === 'undefined' || !roamTraffic.shut.length ? [] : roamTraffic.closedRects();
+    if (shut.length) { const r = wayTo(start, target); if (r && !r.unreached) return r; shut = []; }
+    return wayTo(start, target);
+  }
+  function wayTo(start, target) {
     const near = search(start, target, 70); if (near && !near.unreached) return near;
     // (no way there either: a chasing police car asks again every few seconds, so for half a minute don't look that far again)
-    const key = [start.x, start.z, target.x, target.z].map(v => Math.round(v / 100)).join(), now = performance.now();
+    const key = [start.x, start.z, target.x, target.z].map(v => Math.round(v / 100)).join() + (shut.length ? '!' : ''), now = performance.now();
     if (now < noWay.get(key)) return near;
     const far = search(start, target, 170); if (far && !far.unreached) return far;
     if (noWay.size > 200) noWay.clear(); noWay.set(key, now + 30000); return near;
@@ -9812,7 +9836,7 @@ const roadRouter = (() => {
       const i0 = Math.min(a[0], b[0]) - M, k0 = Math.min(a[1], b[1]) - M, W = Math.max(a[0], b[0]) + M - i0 + 1, H = Math.max(a[1], b[1]) + M - k0 + 1;
       if (W * H > 1.2e6) return null;
       const N = W * H, g = new Float32Array(N).fill(Infinity), from = new Int32Array(N).fill(-1), st = new Uint8Array(N);   // st: 0 unknown, 1 road, 2 not road, 3 done
-      const id = (i, k) => (k - k0) * W + (i - i0), edge = new Uint8Array(N), nearWall = new Uint8Array(N), road = n => { if (!st[n]) { const x = (n % W + i0) * C, z = (Math.floor(n / W) + k0) * C; if (isRoadAt(x, z)) st[n] = 1; else if (roadPt(x, z)) { st[n] = 1; edge[n] = 1; } else st[n] = 2; if (st[n] === 1 && walled(x, z, 1.6)) edge[n] = 1; if (st[n] === 1 && walled(x, z, 2.6)) nearWall[n] = 1; } return st[n] !== 2; };   // (edge: only just on the road; avoided where there's a better way)
+      const id = (i, k) => (k - k0) * W + (i - i0), edge = new Uint8Array(N), nearWall = new Uint8Array(N), road = n => { if (!st[n]) { const x = (n % W + i0) * C, z = (Math.floor(n / W) + k0) * C; if (shut.length && shutAt(x, z)) st[n] = 2; else if (isRoadAt(x, z)) st[n] = 1; else if (roadPt(x, z)) { st[n] = 1; edge[n] = 1; } else st[n] = 2; if (st[n] === 1 && walled(x, z, 1.6)) edge[n] = 1; if (st[n] === 1 && walled(x, z, 2.6)) nearWall[n] = 1; } return st[n] !== 2; };   // (edge: only just on the road; avoided where there's a better way)
       const s0 = id(a[0], a[1]), goal = id(b[0], b[1]), bi = b[0], bk = b[1];
       const hq = [], f = new Float32Array(N), push = n => { hq.push(n); let c = hq.length - 1; while (c) { const p = (c - 1) >> 1; if (f[hq[p]] <= f[n]) break; hq[c] = hq[p]; c = p; } hq[c] = n; },
         pop = () => { const top = hq[0], last = hq.pop(); if (hq.length) { let c = 0; for (;;) { let m = c * 2 + 1; if (m >= hq.length) break; if (m + 1 < hq.length && f[hq[m + 1]] < f[hq[m]]) m++; if (f[hq[m]] >= f[last]) break; hq[c] = hq[m]; c = m; } hq[c] = last; } return top; };
@@ -10115,7 +10139,7 @@ function frame() {
   // Full-screen menus (sign-in, main menu, birth roll, class pick, loading) cover the
   // whole canvas: drawing the city behind them every frame only burns battery/CPU.
   seatedResidents?.update(rawDt); neighbours?.update(rawDt);
-    OBST.length = 0; for (const v of vehicles) if (!v.disabled) OBST.push(v.group.position); OBST.push(player.position); roamTraffic.update(hitStop > 0 ? 0 : rawDt); actionMenu.update(rawDt, { moved: playerMoving }); if (REAL_BODIES) people.update(hitStop > 0 ? 0 : rawDt); syncPlayerHeld(); syncArmour(); updateDroppedBag(rawDt);
+    OBST.length = 0; for (const v of vehicles) if (!v.disabled) OBST.push(v.group.position); OBST.push(player.position); updateRoadWorks(rawDt); roamTraffic.update(hitStop > 0 ? 0 : rawDt); actionMenu.update(rawDt, { moved: playerMoving }); if (REAL_BODIES) people.update(hitStop > 0 ? 0 : rawDt); syncPlayerHeld(); syncArmour(); updateDroppedBag(rawDt);
   if(lensJob){const j=lensJob;lensJob=null;j(coveredByOverlay());}if(lensLive)try{lensLive(coveredByOverlay());}catch{lensLive=null;}   // the phone camera's viewfinder: drawn just before the game view, which then covers it
   if(homeMirror)homeMirror.visible=player.visible&&camera.position.distanceTo(homeMirror.position)<3.2;   // (with no body to show, e.g. the film's first-person shots, it stays a plain shiny glass)
   playerInjuries.update(soloMode?(system?.injury?.()||0):0);
