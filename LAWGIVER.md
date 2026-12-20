@@ -11,6 +11,13 @@ One entry per run: what was decided, why, and what was declined. The owner revie
 **Change (`traffic-roam.js`):** a light stays red until the lane is really empty. Cars that are there when the work begins finish in their own lane. A car that can't stop in time drives on and the other side waits for it. At a junction, after 7 seconds, the one that has waited longest edges out past other cars that are standing still; never past you or your car.
 
 **Tested:** build, `npm test` (2 new; they fail on the old code). 500 simulated runs of nearly seven minutes each, half of them begun nose to nose: longest wait 54 s (the lights), none stuck. Before, waits of 10 minutes with no end.
+## 2026-12-20 (estate trees) — No forest inside the admin's estate
+
+**Found (after #228 was merged):** the forest is planted when the game loads, but the admin's estate (x 820 to 1060, z -810 to -350) is built after the admin signs in. So for the owner 2,219 trees stood inside his walls: on his lawn, round the house and on his airstrip. Nobody else has the estate, which is why the map of bare land counted it as open.
+
+**Change:** when the estate is built, the woodland inside its wall is cleared for good (`woodland.clearRect`, `main.js`).
+
+**Tested:** build, `npm test`. In the game as the admin: 2,219 trees inside before, none after; from above, the lawn and airstrip are clear and the forest stops at the wall. Checked with the same map: no trees inside any other wall or fence.
 
 ## 2026-12-20 (woodland) — Forest on the empty land, and woodcutters who clear it for new buildings
 
