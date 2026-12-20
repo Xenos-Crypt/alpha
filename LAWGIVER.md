@@ -2,6 +2,15 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-20 (jams) — Cars no longer jam for good at road works and junctions
+
+**Found:** a test of the diversions (#229) failed once in a while. Behind it were real faults, seen by repeating it hundreds of times:
+- At one-lane road works: when the crew arrived while cars from both sides were alongside, or when a car slid over the stop line, two could end up nose to nose in the open lane and stand there until the works were over (hours).
+- At any junction, works or not (older than #229): cars near you could each wait for the next and never move again. In a small test world that took minutes to happen.
+
+**Change (`traffic-roam.js`):** a light stays red until the lane is really empty. Cars that are there when the work begins finish in their own lane. A car that can't stop in time drives on and the other side waits for it. At a junction, after 7 seconds, the one that has waited longest edges out past other cars that are standing still; never past you or your car.
+
+**Tested:** build, `npm test` (2 new; they fail on the old code). 500 simulated runs of nearly seven minutes each, half of them begun nose to nose: longest wait 54 s (the lights), none stuck. Before, waits of 10 minutes with no end.
 ## 2026-12-20 (estate trees) — No forest inside the admin's estate
 
 **Found (after #228 was merged):** the forest is planted when the game loads, but the admin's estate (x 820 to 1060, z -810 to -350) is built after the admin signs in. So for the owner 2,219 trees stood inside his walls: on his lawn, round the house and on his airstrip. Nobody else has the estate, which is why the map of bare land counted it as open.
@@ -68,6 +77,13 @@ One entry per run: what was decided, why, and what was declined. The owner revie
 **Change:** `voices.js` (new) picks from the voices the device has (their names say which are men's and which women's: Daniel, Samantha, "Google UK English Female", Microsoft David and Zira...). Where a device doesn't say, the pitch is lower for men and higher for women. Who is speaking: a resident's own body; for a title ("The hunter", a receptionist), the person standing at the desk, or the title's words. Each person keeps one voice.
 
 **Tested:** build, `npm test` (3 new: Mac, Chrome, Windows and Android voice lists). In the game, with a set of voices given to the browser: residents 20 of 20 right and 17 different voices; people with titles 41 of 41 right. Real devices' voices were not heard.
+## 2026-12-20 (world music) — The song plays on in the background
+
+**The owner's request:** a background song in the game too, which the player can stop in Settings.
+
+**Change:** `theme-music.js`, `index.html`. The song used to fade out a minute after you came into the world. Now it goes on softly: the song, 45 seconds of quiet, the song again. Settings > Sound has a switch (on by default) and its own volume; both are remembered. Somebody who had already turned the music off on the menu doesn't get it in the world either. It makes way for the radio, the jukebox and films, and gets quieter under a voice.
+
+**Tested:** build, `npm test`, and the real page in a browser: menu, world, the pause, the switch, the volume, the radio, a reload. iPhones ignore a page's volume, so there it goes through the sound mixer; only tried with a pretend iPhone.
 
 ## 2026-12-20 (diversions) — Roads being worked on are closed, and the traffic goes round
 
