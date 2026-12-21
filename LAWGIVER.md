@@ -2,6 +2,21 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-21 (escort marker) — Number eight is marked, you hear how he is, and a failed quest costs XP
+
+**The owner's report:** the job told him to keep number eight alive but didn't show where number eight was, didn't say how he was doing, didn't say the quest had failed, and failing cost nothing.
+
+**Found:** his number was only chalked on his back. The quest never changed while he was being mauled. The warnings that existed were ordinary messages, which the game sends to the Info Hub instead of the screen when no key has been pressed for a moment (mid-fight with the mouse, that is most of the time). The quest only failed after the last wolf was dead, and its notice came just before a story page that covered it.
+
+**Owner's decision:** a failed quest costs XP, not reputation ("I ain't the instructor").
+
+**Change:**
+- `shield-job.js`: a badge over his head (his 8 and a health bar) that shows through everything during the walk, the fight and the way home; the arrow points to him when the wolves come; the quest says how he is; System messages at 60% and 30%; the quest fails the moment he dies, with the reason, after any story page.
+- `system.js`: a failed quest takes back the XP it was worth, never below the start of your level, and says so ("Penalty: −80 XP"). The same goes for quests the story director fails.
+- `main.js`: `loseXp` for the System.
+
+**Tested:** build, `npm test`, and the job played in the game with the wolves left on him: badge over him, quest text updating, both warnings on screen, "Quest failed: Keep number eight alive. The wolves killed number eight. Penalty: −80 XP" when he died, XP 150 → 70.
+
 ## 2026-12-21 (staff AI) — People at their posts talk in their own words too
 
 **The owner's report:** the border guard answered "what are you doing" with "Sorry, I didn't catch that".
