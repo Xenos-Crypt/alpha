@@ -2,6 +2,16 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-21 (staff AI) — People at their posts talk in their own words too
+
+**The owner's report:** the border guard answered "what are you doing" with "Sorry, I didn't catch that".
+
+**Cause:** #236 gave the AI to residents only. People at a post (guards, receptionists, the road crew, security, the hunter at his cart...) were left on the old fixed lines.
+
+**Change (`npc-conversations.js`):** they get it too. What they are and what they have just told you go to the AI, so they keep to their own message and don't make up new facts. "Say that again" and "Bye" are still the game's. Each post remembers its own conversation (two gate guards are two people). Story conversations are untouched. With the AI down, the old lines, as before.
+
+**Tested:** build, `npm test`, in the game with a stand-in for OpenAI: two gate guards and the estate security answered in their own words; "say that again" gave their real message; with the AI down, the old line.
+
 ## 2026-12-20 (airports) — An airport for the Capital and one for Northhaven
 
 **The owner's request:** planes need other places to land; maybe one airport for each city.

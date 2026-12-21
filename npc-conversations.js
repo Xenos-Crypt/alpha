@@ -13,15 +13,15 @@ export function createNpcConversations(ctx){
  const words=t=>String(t).toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w&&!STOP.has(w));
  const pick=a=>a[Math.floor(Math.random()*a.length)];
  const ASK=[[/\b(your name|who are you|who r u)\b/,/who are you/i],[/\b(your (job|work)|do you (do|work)|what do (you|u) do|for a living)\b/,/what do you do|your work/i],[/\b(how('s| is| are| r) (your day|you|u|things|it going)|you ok|you doing)\b/,/how is your day|how are you/i],[/\b(coffee|drink)\b/,/coffee/i],[/\b(chat|talk|gossip|hang out)\b/,/chat for a while/i],[/\bnews\b|going on/,/the news/i],[/\b(president|government|politics|tax(es)?)\b/,/government/i],[/\b(vote[ds]?|voting)\b/,/vote for/i],[/\b(about me|think of me|my reputation)\b/,/say about me|my reputation/i],[/\b(about yourself|about you|your story|your life)\b/,/about yourself|life story/i],[/\b(been up to|been doing|up to lately)\b/,/up to/i],[/\b(worr(y|ied|ying)|wrong|matter)\b/,/worrying/i],[/\b(health|sick|ill)\b/,/health/i],[/\bmarry\b/,/marry/i],[/\b(work for me|job for you|hire you|housekeeper)\b/,/offer a job/i],[/\b(strange|weird)\b/,/strange/i],[/\bchip\b/,/chip/i],[/\b(lawgiver|made this world|supreme)\b/,/made this world/i]];
- function answer(t){panel.querySelector('p[aria-live]').textContent=t;speak(t);if(active)log(active,'me',t);}
+ function answer(t){panel.querySelector('p[aria-live]').textContent=t;speak(t);const w=active||current.who;if(w)log(w,'me',t);}
  /* A resident's own words (api/resident-talk.js, through ctx.ai): their first line when you walk up, and what they say back to
     whatever you type or say. If it doesn't answer within a few seconds (offline, no key, too many asks), the game's own lines are
     used, as before. What they say to you is remembered for the rest of the conversation, and the last few lines after it. */
  const logs=new WeakMap(),log=(e,who,text)=>{const l=logs.get(e)||[];l.push({who,text});if(l.length>12)l.splice(0,l.length-12);logs.set(e,l);};
  let asking=0;
- async function aiLine(e,now,opening){if(!ctx.ai||!e)return null;let me=null;try{me={...ctx.profile?.(e),...ctx.setting?.()};}catch{me=null;}if(!me?.name)return null;const n=++asking;const p=panel.querySelector('p[aria-live]');const was=p.textContent;if(!opening){p.textContent='…';}
+ async function aiLine(e,now,opening){if(!ctx.ai||!e)return null;let me=null;try{me={...(e.staff?e.staff:ctx.profile?.(e)),...ctx.setting?.()};}catch{me=null;}if(!me?.name)return null;const n=++asking;const p=panel.querySelector('p[aria-live]');const was=p.textContent;if(!opening){p.textContent='…';}
   let r=null;try{r=await Promise.race([ctx.ai({resident:{...me,opening},said:logs.get(e)||[],now}),new Promise(ok=>setTimeout(()=>ok(null),opening?2600:4500))]);}catch{r=null;}
-  if(n!==asking||active!==e||panel.hidden)return 'gone';if(!r&&!opening)p.textContent=was;return r||null;}
+  if(n!==asking||(e.staff?current.who!==e:active!==e)||panel.hidden)return 'gone';if(!r&&!opening)p.textContent=was;return r||null;}
  function say(text){text=String(text||'').trim();if(!text||panel.hidden)return;const you=panel.querySelector('.you');you.hidden=false;you.textContent='You: '+text;const low=text.toLowerCase();
   if(scene){if(scene.over)return;const r=scene.heard(text);answer(r.text);if(r.end){scene.over=true;const s=scene;setTimeout(()=>{scene=null;s.finish(r.end);close();},Math.min(5200,1600+r.text.length*28));}return;}
   if(/\b(bye|goodbye|see you|see ya|gotta go|later)\b/.test(low)){answer(pick(['See you.','Take care.','Alright, later.']));setTimeout(close,1800);return;}
@@ -31,12 +31,12 @@ export function createNpcConversations(ctx){
   // the usual ways of asking the things they can talk about
   // (with their own words to hand, only the questions that need the game's facts go to its answers: your reputation, the
   // government, a coffee, the file you bought; how they are, who they are and the rest they answer themselves)
-  const facts=l=>!(active&&ctx.ai)||/reputation|coffee|file|church|government|vote|news/i.test(l);
+  const facts=l=>!((active||current.who)&&ctx.ai)||/say that again|^bye$/i.test(l)||/reputation|coffee|file|church|government|vote|news/i.test(l);
   for(const [ask,label]of ASK)if(ask.test(low)){const c=current.choices.find(([l,b])=>b.isConnected&&label.test(l)&&facts(l));if(c){c[1].click();return;}}
   const w=words(text);let best=null,bs=0;for(const [label,b]of current.choices){if(!b.isConnected||!facts(label))continue;const lw=words(label);if(!lw.length)continue;const hit=lw.filter(x=>w.some(y=>y===x||(y.length>3&&x.length>3&&x.slice(0,4)===y.slice(0,4)))).length;const sc=hit/lw.length;if(sc>bs){bs=sc;best=b;}}
   if(best&&bs>=.34){best.click();return;}
   // anything else: they answer in their own words (if that can't be had, the game's own lines below)
-  if(active&&ctx.ai){const e=active;log(e,'player',text);aiLine(e,text,false).then(r=>{if(r==='gone')return;if(r)answer(r);else own(low);});return;}
+  const who=active||current.who;if(who&&ctx.ai){log(who,'player',text);aiLine(who,text,false).then(r=>{if(r==='gone')return;if(r)answer(r);else own(low);});return;}
   own(low);}
  function own(low){
   if(/^(hi|hello|hey|yo|hiya|good (morning|afternoon|evening))\b/.test(low))return answer(pick(['Hey.','Hello.','Hi there.','Alright?']));
@@ -53,7 +53,12 @@ export function createNpcConversations(ctx){
  function show(name,text,e=null){if(e&&!e.alive)return;active=e;if(e?.ped)e.ped.state='chat';panel.hidden=false;panel.querySelector('h2').textContent=name;current={name,choices:[]};panel.querySelector('.you').hidden=true;panel.querySelector('p[aria-live]').textContent=text;const list=panel.querySelector('.choices');list.replaceChildren();list.hidden=false;hint.hidden=true;for(const [label,line]of [['Your work',`I am ${name.toLowerCase()}. I help keep the city running. Schools, clinics, shops and public offices all need people.`],['Local advice','Visit the transport hub for buses and taxis. Mountain caves contain monsters. Ghost Town is abandoned, and the strategic facility is dangerous.'],['How are you?','Busy today. I am catching up with work and family. Stay safe on the roads.'],['Read aloud',text]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>{panel.querySelector('p[aria-live]').textContent=line;speak(line);};list.append(b);current.choices.push([label,b]);}ctx.pause();speak(text);}
  // Anyone else you talk to (a guard, a receptionist, a priest...): the same small box, with what they said, a
  // few things to ask and a line to type your own reply in.
- function talk(name,text){active=null;panel.hidden=false;panel.querySelector('h2').textContent=name;current={name,choices:[]};panel.querySelector('.you').hidden=true;panel.querySelector('p[aria-live]').textContent=text;const list=panel.querySelector('.choices');list.replaceChildren();list.hidden=false;hint.hidden=true;
+ /* someone at a post (a guard, a receptionist, a priest...): who they are for the AI. One per post, so they remember you */
+ const posts=new Map();
+ function postOf(name,text){const key=name+'|'+text;let w=posts.get(key);if(!w){w={staff:{}};posts.set(key,w);}const job=String(name).replace(/^the /i,'').trim();
+  w.staff={name:job.replace(/^./,c=>c.toUpperCase()),job:job+' (on duty, at their post)',temperament:['professional'],mood:'all right',knowsPlayer:'a stranger',aboutPlayer:'has no opinion yet',sex:ctx.sexOf?.(name)||'',
+   lately:[('Just told the player: '+text).slice(0,90)]};return w;}
+ function talk(name,text){active=null;panel.hidden=false;panel.querySelector('h2').textContent=name;current={name,choices:[],who:postOf(name,text)};panel.querySelector('.you').hidden=true;panel.querySelector('p[aria-live]').textContent=text;const list=panel.querySelector('.choices');list.replaceChildren();list.hidden=false;hint.hidden=true;
   for(const [label,line]of [['Say that again',()=>text],['How are you?',()=>pick(['Busy, but fine.','Not bad, thanks for asking.','Long day. Getting there.'])],['Anything else?',()=>pick(["That's about it. Anything else you want to know, just ask.","Not really. Ask me if you need something.","That's all I've got for now."])],['Bye',null]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=line?()=>answer(line()):()=>{answer(pick(['See you.','Take care.','Bye now.']));setTimeout(close,1200);};list.append(b);current.choices.push([label,b]);}
   ctx.pause();speak(text);}
  // A conversation in the story: no list of options, only what you type or say. heard(text) gives back { text, end };
