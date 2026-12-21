@@ -812,6 +812,13 @@ export function createSociety(ctx) {
     presidentName: () => S.gov.president === 'player' ? null : nameOf(S.gov.president), playerIsPresident: () => S.gov.president === 'player',
     lives, community, justice, history, systems, goods, firms, edu, law, money, update, converse, openHall, openTab, close,
     hearts, stand(e, t = 3, angry = false) { own(e, { kind: 'stand', t, angry }); },
+    // who a resident is, for the words they say (api/resident-talk.js): only what they would know themselves
+    profileFor(e) { const c = cit(e); if (!c) return null; const t = c.traits || {}, stage = lives.stageOf(c.bond || 0), faction = citizenFaction(c), op = c.opinion + reputationStanding(ctx.reputation?.score, faction).opinion, sore = hearts.grudge(c);
+      const temper = [t.kindness > .7 && 'kind', t.kindness < .25 && 'unkind', t.aggression > .5 && 'quick-tempered', t.sociability > .7 && 'chatty', t.sociability < .25 && 'shy', t.honesty < .25 && 'not very honest', t.ambition > .75 && 'ambitious', t.diligence > .85 && 'hard-working'].filter(Boolean);
+      return { name: c.name, knownAs: lives.knownName(c) || '', age: c.age, job: c.job, city: c.city, temperament: temper.length ? temper : ['easy-going'], mood: c.mood > 70 ? 'happy' : c.mood > 45 ? 'all right' : c.mood > 25 ? 'low' : 'miserable',
+        aboutPlayer: op > 40 ? 'likes them a lot' : op > 12 ? 'likes them' : op < -30 ? 'dislikes and distrusts them' : op < -8 ? 'is wary of them' : 'has no opinion yet', knowsPlayer: ['a stranger', 'an acquaintance', 'a friend', 'a close friend'][Math.min(3, stage)] || 'a stranger',
+        grudge: sore > 45 ? 'the player hurt or wronged them and they have not forgiven it' : sore > 15 ? 'still a little sore at the player' : '', lately: (c.memory || []).slice(0, 4), faction: faction === 'yatan' ? 'a believer in the Church of Yatan' : '',
+        money: c.wealth < 60 ? 'nearly broke' : c.wealth < 200 ? 'money is tight' : c.wealth > 1500 ? 'well off' : '' }; },
     knownName(e) { const c = cit(e); return c ? lives.knownName(c) || (c.record ? c.name : null) : null; },
     remember,
     // Story Mode death: after the 24-hour wait you come back as a stranger. Everyone forgets you, your
