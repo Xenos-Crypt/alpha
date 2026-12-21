@@ -3,6 +3,8 @@ import {createReputation} from './reputation.js';
 import { startupStage } from './startup-scheduler.js';
 import { enforcementResponse } from './enforcement-response.js';
 import { createPeople, makeLook, HAIR_STYLES, HAIR_COLOURS } from './people.js';
+import { sexOfName } from './looks.js';
+import { sexOfTitle } from './voices.js';
 import { createSeatedResidents } from './seated-residents.js';
 import { createBankPanel } from './bank-panel.js';
 import {buildWorldExpansion,insideExclusionZone} from './world-expansion.js';
@@ -173,6 +175,7 @@ import { createReconstruction } from './reconstruction.js';
 import { setupMobileControls } from './mobile-controls.js';
 import { buildHarbour } from './harbour.js';
 import { buildTransport } from './transport.js';
+import { buildAirports } from './airports.js';
 import { buildBridge } from './bridge.js';
 import {liftBridgeSurface,launchBridgeJump,advanceBridgeJump,VEHICLE_GRAVITY} from './bridge-jump-physics.js';
 import { buildUrban } from './urban.js';
@@ -9223,7 +9226,7 @@ society=createSociety({reputation,
 // residents at their desks, dinner tables and benches (seated-residents.js), drawn from the residents not walking the streets
 seatedResidents=createSeatedResidents({sitSpots,makePerson:o=>makeHumanoid(o),animate:(h,moving,dt,pose)=>animateHumanoid(h,pose||null,moving,false,true,dt),citizens:()=>society.citizens,citizenOf:e=>society.citizenOf(e),peds:()=>peds,hour:()=>(6+dayTime*24)%24,
   playerSeat:()=>sitting?activeSitSpot:null,playerPos:()=>player.position,groundY,skip:s=>s.x>=HOME.minX&&s.x<=HOME.maxX&&s.z>=HOME.minZ&&s.z<=HOME.maxZ});
-npcConversations=createNpcConversations({listen:cb=>voice?.listenOnce(cb),converse:e=>society?.converse(e),
+npcConversations=createNpcConversations({sexOf:name=>sexOfName(name)||sexOfTitle(name)||(REAL_BODIES?people.sexNear(player.position.x,player.position.z):null),listen:cb=>voice?.listenOnce(cb),converse:e=>society?.converse(e),
   // what you say is heard (instinct.js): insults, threats, a robbery, a dare, an apology, a kind word
   hear:(e,text)=>society?.hearts.hear(e,text),
   // residents' own words (api/resident-talk.js): online only; who they are, and where and when you are talking
@@ -9905,10 +9908,14 @@ harbourBridge?.addPiers((x, z) => isRoadAt(x, z) || isRoadAt(x - 0.7, z) || isRo
   wilds=buildWilds({scene,groundY,interactables,toast,makeTex,colliders,blocked:(x,z,r)=>near(x,z,r)||isRoadAt(x,z)||isSeaWater(x,z,0),plant:(x,y,z,kind,s)=>forest.add(x,y,z,{kind,scale:s,owner:'GOV'})}); }
 townPlaces.destinations.push(...wilds.destinations);
 forest.flush();
+// AIRPORTS for the Capital and Northhaven (airports.js), built after the road scan so their runways aren't taken for roads.
+// The scheduled flight calls at them too, and their ground is kept clear of grass and trees.
+const airports = buildAirports({ scene, colliders, planeBlocks, interactables, destinations: townPlaces.destinations, makeTex, toast, makeAircraft: a => makeAircraft(a), flightInfo: A => transport?.flightInfo?.(A.name) });
+transport?.addCalls?.(airports.airports.map(x => x.plan));
 // the woodland (woodland.js): forest on the land that is still bare, and the woodcutters who clear it for new buildings
 { const parked = vehicles.map(v => v.group.position);
   woodland = createWoodland({ scene, interactables, makeTex, toast, destinations: townPlaces.destinations, plots: plotStarts(), makePerson: makeHumanoid, animatePerson: (h, moving, dt) => animateHumanoid(h, null, moving, false, true, dt), view: () => scene.fog?.far ?? 500,
-    free: (x, z) => !blockedAt(x, z, 4) && ![[0, 0], [7, 0], [-7, 0], [0, 7], [0, -7]].some(([a, b]) => isRoadAt(x + a, z + b)) && !parked.some(p => Math.abs(p.x - x) < 5 && Math.abs(p.z - z) < 5) }); }
+    free: (x, z) => !airports.airports.some(({ land: l }) => x > l.minX && x < l.maxX && z > l.minZ && z < l.maxZ) && !blockedAt(x, z, 4) && ![[0, 0], [7, 0], [-7, 0], [0, 7], [0, -7]].some(([a, b]) => isRoadAt(x + a, z + b)) && !parked.some(p => Math.abs(p.x - x) < 5 && Math.abs(p.z - z) < 5) }); }
 intercityRail?.clearRoads?.((x,z)=>isRoadAt(x,z));   // no viaduct legs standing in a road
 roadWear = createRoadWear({ scene, makeTex, groundY, toast, interactables, isRoad: isRoadAt, roadRects: () => roadRectList, makePerson: makeHumanoid, animatePerson: (h, moving, dt) => animateHumanoid(h, null, moving, false, true, dt),
   bump(v, sev, speed) { v.health = Math.max(5, (v.health ?? 100) - sev * Math.min(4, speed / 8)); applyVehicleCondition(v); v.speed *= 0.85; shake = Math.max(shake, 0.1 * sev); },
@@ -9931,7 +9938,7 @@ recovery = createRecovery({ scene, vehicles, makeVehicle, toast, groundY, makeTe
     interactables.push({ pos: new THREE.Vector3(x, 0, z), r: 1.9, get label() { return careers.kioskLabel(place); }, action: () => careers.work(place) }); } }
 
 // floors that aren't roads or buildings but still shouldn't sprout grass
-const noGrass = [...FAIR_NO_GRASS, ...PARK_NO_GRASS, ...FLOWER_NO_GRASS, { minX: VENTURA.x0, maxX: VENTURA.x1, minZ: VENTURA.z0, maxZ: VENTURA.z1 }, { minX: REC.x0, maxX: REC.x1, minZ: REC.z0, maxZ: REC.z1 }, { minX: FOUNTAIN.plaza[0], maxX: FOUNTAIN.plaza[1], minZ: FOUNTAIN.plaza[2], maxZ: FOUNTAIN.plaza[3] }, { minX: KARTS.box[0], maxX: KARTS.box[1], minZ: KARTS.box[2], maxZ: KARTS.box[3] }, { cx: 242, cz: -704, r: 21 }, { minX: 194, maxX: 210, minZ: -682, maxZ: -664 }, { minX: 313, maxX: 331, minZ: -661, maxZ: -649 }, { cx: 330, cz: -690, r: 8 }, { cx: 378, cz: -655, r: 3.6 }, { minX: 36, maxX: 72, minZ: -242, maxZ: -198 }, { minX: 620, maxX: 660, minZ: -127, maxZ: -97 }, { minX: 924.5, maxX: 936, minZ: 578, maxZ: 1022 }];
+const noGrass = [...airports.airports.map(x => x.land), ...FAIR_NO_GRASS, ...PARK_NO_GRASS, ...FLOWER_NO_GRASS, { minX: VENTURA.x0, maxX: VENTURA.x1, minZ: VENTURA.z0, maxZ: VENTURA.z1 }, { minX: REC.x0, maxX: REC.x1, minZ: REC.z0, maxZ: REC.z1 }, { minX: FOUNTAIN.plaza[0], maxX: FOUNTAIN.plaza[1], minZ: FOUNTAIN.plaza[2], maxZ: FOUNTAIN.plaza[3] }, { minX: KARTS.box[0], maxX: KARTS.box[1], minZ: KARTS.box[2], maxZ: KARTS.box[3] }, { cx: 242, cz: -704, r: 21 }, { minX: 194, maxX: 210, minZ: -682, maxZ: -664 }, { minX: 313, maxX: 331, minZ: -661, maxZ: -649 }, { cx: 330, cz: -690, r: 8 }, { cx: 378, cz: -655, r: 3.6 }, { minX: 36, maxX: 72, minZ: -242, maxZ: -198 }, { minX: 620, maxX: 660, minZ: -127, maxZ: -97 }, { minX: 924.5, maxX: 936, minZ: 578, maxZ: 1022 }];
 // Building footprints, indexed in 20 m cells: no grass ever grows inside a building, whatever its floor is made of.
 const footprintIndex = { key: '', cells: new Map() };
 function insideFootprint(x, z) {

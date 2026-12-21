@@ -2,6 +2,17 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-20 (airports) — An airport for the Capital and one for Northhaven
+
+**The owner's request:** planes need other places to land; maybe one airport for each city.
+
+**Decided:** two new airports, sited on land checked clear first (they need about 340 by 120 m): **Capital Airport** (-115, 985), south of Riverside station, serving the Capital and Riverside; **Northhaven Airport** (1135, -380 to -672), south of Northhaven beside the admin's estate. The town keeps Ashford Regional. Cinder Row has no room for one.
+
+**Change:** `airports.js` (new): runway with markings, numbers and lights, taxiway, apron with a plane you can fly, a terminal open to its road with a flight desk, a control tower, a windsock, a car park, a road in (`road-links.js`). No trees or grass on airport land. The scheduled flight (`transport.js`) now goes round all three: it lands, taxis to the stand, lets people off, boards and flies on. You can ride it from one to the next. The flight desks say where it is and when it calls. Saves carry on where the flight was.
+
+**Tested:** build, `npm test` (2 new), no page errors. Headless: the flight followed through four rounds, landing at each stand; nothing tall in its path on any leg, and it stays inside the shield; ridden from Ashford Regional to Capital Airport and got off at the stand; cars can drive to both terminals; nothing stands on either runway.
+
+**Problems noted for later:** Northhaven's flight comes in low over the town (the other end of the runway faces the shield). Planes still land on any flat ground; the airports are where the flight goes, not a rule for players.
 ## 2026-12-20 (ring roads) — A second way round in the west and in the east
 
 **The owner's decision:** yes to one link road on each side, so that closed roads there can have real diversions.
@@ -92,6 +103,15 @@ One entry per run: what was decided, why, and what was declined. The owner revie
 **Cost:** every line is a call on the OpenAI account (gpt-4o-mini, at most 120 tokens). The server allows each player 20 calls a minute. It uses the same OPENAI_API_KEY as the other AI functions.
 
 **Tested:** build, `npm test` (2 new), no page errors. In the game, with a stand-in for OpenAI: three residents each greeted with their own details and answered with the conversation remembered; reputation still from the game; with the server down, and with it slow, the game's own lines came back in time. Not tried against the real OpenAI from here.
+## 2026-12-20 (voices) — Men speak with men's voices, women with women's
+
+**The owner's request:** a character's voice should match them, male or female.
+
+**Found:** every speaking person got a random voice from the device's English voices, and a random pitch. With the same 20 residents, 10 had the wrong kind of voice, and they shared only 2 different voices between them.
+
+**Change:** `voices.js` (new) picks from the voices the device has (their names say which are men's and which women's: Daniel, Samantha, "Google UK English Female", Microsoft David and Zira...). Where a device doesn't say, the pitch is lower for men and higher for women. Who is speaking: a resident's own body; for a title ("The hunter", a receptionist), the person standing at the desk, or the title's words. Each person keeps one voice.
+
+**Tested:** build, `npm test` (3 new: Mac, Chrome, Windows and Android voice lists). In the game, with a set of voices given to the browser: residents 20 of 20 right and 17 different voices; people with titles 41 of 41 right. Real devices' voices were not heard.
 ## 2026-12-20 (world music) — The song plays on in the background
 
 **The owner's request:** a background song in the game too, which the player can stop in Settings.
