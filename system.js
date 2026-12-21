@@ -244,7 +244,7 @@ body.cinema #hud,body.cinema #hotbar,body.cinema #inventoryBtn,body.cinema #nyCo
       for (const r of out.resolve || []) {
         const q = st.quests.find(x => x.id === r.id && !x.done && !x.failed);
         if (!q || q.kind === 'event') continue;   // (an event in the world decides its own outcome)
-        if (r.outcome === 'done') { q.progress = q.target; complete(q, r.note); } else if (r.outcome === 'failed') { q.failed = true; ctx.toast(`◆ [SYSTEM] Quest failed: ${q.title}.${r.note ? ' ' + r.note : ''}`); }
+        if (r.outcome === 'done') { q.progress = q.target; complete(q, r.note); } else if (r.outcome === 'failed') fail(q, r.note);
       }
       const fresh = cleanQuests(out.quests || [], reason === 'daily');
       if (fresh.length) {
@@ -334,6 +334,13 @@ body.cinema #hud,body.cinema #hotbar,body.cinema #inventoryBtn,body.cinema #nyCo
       if (q.progress >= q.target) complete(q);
     }
     if (changed) { save(); if (open && page.dataset.view === 'window') showWindow(); }
+  }
+  // A failed quest costs what it was worth: the System takes that much XP back (never below the start of your level)
+  function fail(q, why) {
+    q.failed = true; ctx.mood?.('sad', 3);
+    const lost = q.xp ? (ctx.loseXp?.(q.xp) || 0) : 0;
+    ctx.toast(`◆ [SYSTEM] Quest failed: ${q.title}.${why ? ' ' + why : ''}${lost ? `   Penalty: −${lost} XP` : ''}`);
+    save(); return lost;
   }
   function complete(q, why) {
     q.done = true; ctx.mood?.('delighted', 4);
@@ -497,7 +504,9 @@ body.cinema #hud,body.cinema #hotbar,body.cinema #inventoryBtn,body.cinema #nyCo
     saveEvents: save,
     tell, words: node,
     addEvent(q) { if (st.quests.some(x => x.id === q.id)) return; st.quests.unshift({ ...q, kind: 'event', target: 1, progress: 0, done: false, daily: false }); ctx.toast(`◆ [SYSTEM] New quest: ${q.title}`); save(); },
-    endEvent(id, ok) { const q = st.quests.find(x => x.id === id && !x.done && !x.failed); if (!q) return; if (ok) { q.progress = 1; complete(q); } else { q.failed = true; ctx.toast(`◆ [SYSTEM] Quest failed: ${q.title}.`); save(); } },
+    // change what a quest says while it is on (how a job is going)
+    noteEvent(id, detail) { const q = st.quests.find(x => x.id === id && !x.done && !x.failed); if (!q || q.detail === detail) return; q.detail = detail; save(); },
+    endEvent(id, ok, why) { const q = st.quests.find(x => x.id === id && !x.done && !x.failed); if (!q) return; if (ok) { q.progress = 1; complete(q); } else fail(q, why); },
     quests: () => st.quests.filter(q => !q.failed),
     toggle() { if (open && page.dataset.view === 'window') close(); else showWindow(); },
     show() { if (!(open && page.dataset.view === 'window')) showWindow(); },

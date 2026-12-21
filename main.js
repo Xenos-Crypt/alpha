@@ -9480,6 +9480,8 @@ system=createSystem({awaken:awakenBlood,gameDays:()=>reconstructionDays,injured:
   startOver:life=>startOverAsNewPlayer(life),interactables,toast,pause:storyPause,resume:requestGameControl,
   fetchNodes:async keys=>{const{data,error}=await supabase.rpc('story_get',{p_keys:keys});if(error)throw error;return data||{};},
   level:()=>prog.level,xp:()=>Math.floor(prog.xp),xpNext:()=>xpToNext(),points:()=>prog.points,gainXp:n=>gainXp(n),
+  loseXp:n=>{const k=Math.max(0,Math.min(Math.round(n),Math.floor(prog.xp)));prog.xp-=k;return k;},   // (a failed quest's penalty: never below the start of your level)
+
   setLevel:n=>{prog.level=n;prog.xp=Math.min(prog.xp,xpToNext()-1);},
   energy:()=>stats.energy,spendEnergy:n=>{stats.energy=Math.max(0,stats.energy-n);},hunger:()=>stats.hunger,
   playerPos:()=>player.position,

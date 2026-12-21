@@ -57,10 +57,34 @@ export function createShieldJob(ctx) {
     const p = { h, n, hunter, gone: false }; crew.push(p); return p;
   }
   function clear() {
+    if (badge) badge.s.visible = false;
     for (const p of crew) ctx.scene.remove(p.h.root); crew = [];
     for (const w of wolves) ctx.removeEnemy(w); wolves = [];
   }
   const friend = () => crew.find(p => p.n === FRIEND && !p.hunter);
+  // Number eight is marked: a badge over his head (his number, and how he is) that shows through anything, so you can find him
+  // among the wolves and see how he is doing. The quest says it too, and you are told when he is getting badly hurt.
+  const badge = (() => {
+    const cv = typeof document !== 'undefined' ? document.createElement('canvas') : null; if (!cv) return null; cv.width = 128; cv.height = 96;
+    const tex = new THREE.CanvasTexture(cv), s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+    s.scale.set(1.3, 0.975, 1); s.renderOrder = 999; s.visible = false; ctx.scene.add(s); let shown = -1;
+    return { s, draw(hp) {
+      const k = Math.max(0, Math.ceil(hp)); if (k === shown) return; shown = k; const g = cv.getContext('2d'); g.clearRect(0, 0, 128, 96);
+      g.fillStyle = 'rgba(12,16,22,.78)'; g.beginPath(); g.roundRect?.(14, 2, 100, 92, 14); g.fill?.();
+      g.fillStyle = '#ffd34d'; g.font = 'bold 50px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('8', 64, 38);
+      g.fillStyle = '#3a2224'; g.fillRect(24, 70, 80, 12); g.fillStyle = k > 60 ? '#4cd964' : k > 30 ? '#ffb020' : '#ff3b30'; g.fillRect(24, 70, 80 * k / FRIEND_HP, 12);
+      tex.needsUpdate = true; } };
+  })();
+  let warned = FRIEND_HP;
+  const howIs = hp => hp <= 0 ? 'He is dead.' : hp > 60 ? `He is holding on (${Math.ceil(hp)}%).` : hp > 30 ? `He is hurt (${Math.ceil(hp)}%).` : `He is badly hurt (${Math.ceil(hp)}%). Get the wolves off him now.`;
+  function showFriend(e) {
+    const f = friend(), on = !!badge && !!f && !f.dead && !f.gone && ['march', 'fight', 'home'].includes(e.stage);
+    if (badge) badge.s.visible = on; if (!on) return;
+    const q = f.h.root.position; badge.s.position.set(q.x, q.y + 2.45, q.z); badge.draw(e.friendHp ?? FRIEND_HP);
+    if (e.stage !== 'fight') return;
+    for (const t of [60, 30]) if (e.friendHp <= t && warned > t) { warned = t; ctx.toast(`◆ [SYSTEM] Number eight is ${t === 60 ? 'hurt' : 'badly hurt'} (${Math.ceil(e.friendHp)}%). ${t === 60 ? 'The wolves are on him.' : 'Get them off him!'}`); }
+    ctx.system().noteEvent?.('job.eight', `Number eight is marked 8 above his head. ${howIs(e.friendHp)}`);
+  }
   function go(p, to, speed, dt) {
     const q = p.h.root.position, dx = to.x - q.x, dz = to.z - q.z, d = Math.hypot(dx, dz), step = Math.min(d, speed * dt), moving = d > 0.4;
     if (moving) { q.x += dx / d * step; q.z += dz / d * step; q.y = ctx.groundY(q.x, q.z); p.h.root.rotation.y = Math.atan2(dx, dz); }
@@ -124,21 +148,25 @@ export function createShieldJob(ctx) {
     await tell('attack');
     pack(WOLVES);
     ctx.system().addEvent({ id: 'job.live', title: 'Survive', detail: 'Kill the wolves, or get back to the gate.', place: 'outside the dome', xp: 80 });
-    ctx.system().addEvent({ id: 'job.eight', title: 'Keep number eight alive', detail: 'Optional. The wolves are on him, not on you.', place: 'outside the dome', xp: 80 });
+    ctx.system().addEvent({ id: 'job.eight', title: 'Keep number eight alive', detail: 'Optional. The wolves are on him, not on you. He is marked 8 above his head.', place: 'outside the dome', xp: 80 });
+    warned = FRIEND_HP; const f = friend(); if (f) ctx.setWaypoint?.({ name: 'Number eight', x: f.h.root.position.x, z: f.h.root.position.z });
   }); }
-  function loseFriend() { const e = ev(), f = friend(); e.friendHp = 0; if (f) { f.dead = true; f.h.rig.rotation.x = -Math.PI / 2; f.h.rig.position.y = 0.25; } for (const w of wolves) w.mauling = false; ctx.toast('Number eight has stopped moving.'); }
+  function loseFriend() { const e = ev(), f = friend(); e.friendHp = 0; if (badge) badge.s.visible = false; if (f) { f.dead = true; f.h.rig.rotation.x = -Math.PI / 2; f.h.rig.position.y = 0.25; } for (const w of wolves) w.mauling = false; ctx.toast('Number eight has stopped moving.');
+    ctx.system().endEvent('job.eight', false, 'The wolves killed number eight.'); }   // (the quest is lost the moment he dies, not when the last wolf does)
   function won() { during(async () => {
     const e = ev(), alive = e.friendHp > 0; e.stage = 'home'; e.wolves = 0; e.saw = e.blood && alive;
-    ctx.system().endEvent('job.live', true); ctx.system().endEvent('job.eight', alive);
+    ctx.system().endEvent('job.live', true);
     await tell(alive ? (e.saw ? 'saw' : 'alone') : 'lost');
+    ctx.system().endEvent('job.eight', alive, 'The wolves killed number eight.');   // (after the story's page, so the notice isn't hidden behind it)
     ctx.toast('Get back to the gate.'); ctx.setWaypoint({ name: 'The South Gate', x: D.x, z: D.z + D.r + 70 });
   }); }
   function lost() { during(async () => {
     const e = ev(); e.stage = 'home'; e.friendHp = 0; e.saw = false; e.wolves = 0; e.down = true;
     for (const w of wolves) ctx.removeEnemy(w); wolves = [];
     const f = friend(); if (f) { f.gone = true; ctx.scene.remove(f.h.root); }
-    ctx.system().endEvent('job.live', false); ctx.system().endEvent('job.eight', false);
+    ctx.system().endEvent('job.live', false, 'The wolves beat you.');
     await tell('down');
+    ctx.system().endEvent('job.eight', false, 'The wolves took number eight.');
     ctx.toast('Get back to the gate.'); ctx.setWaypoint({ name: 'The South Gate', x: D.x, z: D.z + D.r + 70 });
   }); }
 
@@ -148,8 +176,9 @@ export function createShieldJob(ctx) {
     if (e.stage === 'march') { e.stage = 'offered'; clear(); return ctx.toast('You turn back before the column has gone anywhere. Nobody pays you for that.'); }
     if (e.stage === 'fight') {   // you ran
       const alive = e.friendHp > 0 && survivesAlone(e.friendHp); e.ran = true; e.saw = e.blood && alive; if (!alive) e.friendHp = 0;
-      ctx.system().endEvent('job.live', true); ctx.system().endEvent('job.eight', alive);
+      ctx.system().endEvent('job.live', true);
       await tell(alive ? 'limped' : 'ran');
+      ctx.system().endEvent('job.eight', alive, 'You ran, and number eight did not make it back.');
     }
     clear(); e.stage = 'pay'; save(); await payday();
   }); }
@@ -196,7 +225,7 @@ export function createShieldJob(ctx) {
       }
       if (!crew.length) { if (p.z - D.z > D.r) restore(e); else { T.outside = false; return backInside(); } }
       if (!T.outside) return backInside();
-      const f = friend();
+      const f = friend(); showFriend(e);
       if (e.stage === 'march') {
         // they walk at your pace: the column waits if you drop behind
         const ahead = p.z - D.z - START; if (walked - ahead < 8) walked += 2 * dt;
