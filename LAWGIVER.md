@@ -2,6 +2,30 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-25 (Northhaven pavements) — Northhaven's public buildings step back from the kerb, and its walkers stop walking into them
+
+**Player reports (world_bugs, `petition:note*`, fixed = false):** none. (Read through the Supabase connector; the sandbox's shell still gets 403 from Supabase.)
+
+**Residents' reports this answers (world_bugs):** `petition:person-stuck:47,-12` (1169, -288), `48,-12` (1191, -288), `47,-11` (1169, -272), `48,-11` (1191, -272), `47,-10` (1169, -250), `48,-10` (1191, -250), `46,-11` (1151, -272): "Someone kept walking into a wall, going nowhere."
+
+**Cause:** Northhaven's walkers go from corner to corner of each block, 11 m from its centre (`cornerPos` in `main.js`), on the 2 m pavement between the buildings (20 m wide) and the kerb (12 m out). The 13 public buildings (`world-expansion.js`: hospital, police, fire station, school, city hall, bank, supermarket, post office, library, community centre, water and power, health centre, market) were 24 × 22 m. Their walls stood on the kerb line, so there was no pavement in front of them, and all 52 of their corners were inside a wall. 41 of the 100 walkers got stuck within two minutes, and the Rule Keepers kept moving them, often to another corner inside a wall.
+
+**Change:** the public buildings are now 20 × 20 m like the other buildings in the block, with the same 6 m doorway under the sign. Real streets work this way: the building stands behind the pavement, not on the kerb. The "Use ..." spot moved 1 m with the front wall (z − 7), so it is still just inside the door. Nothing else moved: same places, signs, receptionists and map pins. No save keys touched.
+
+**Tested:** `npm run build`, `npm test` (187 of 187, including the new `northhaven-pavements.test.mjs` fails on the old code). No page errors. In the game (temporary hooks, not committed), the old build compared with the new one:
+- pavement corners inside a wall: 52 → 0
+- walkers walking into a wall during 120 s of the game's own walking: 41 of 100 (at 1169, -288; 1129, -272; ... the reported spots) → 0
+- Health Centre: "Enter Northhaven HEALTH CENTRE" from the doorway, "Use ..." just inside; nothing from behind it or either side.
+
+**Declined / deferred:** no open issues, no Petitions issue. Open PRs #163 (museum) and #196 (space centre) left alone; neither touches `world-expansion.js`.
+
+**Problems noted for later:**
+- `petition:grass-in-building:49,-8`, `49,-9`, `50,-8`, `50,-9`, `49,-10` (x 1223–1242, z -241…-207): grass inside something solid just east of Northhaven, near the Northhaven metro station (1211, -200). Not looked at on the spot yet.
+- `petition:person-stuck:48,-6` (1191, -151): not a wall corner (that corner is clear). Probably someone held up by a parked car or a crossing. Watch it.
+- `petition:surface-overlap:47,-19` (1169, -482) and `-5,41` (-115, 1036): BLK.SHT on BRN.CON at the two new airports (Northhaven's and the Capital's). The aprons, taxiways and car parks sit within 6 mm of each other (tops 0.055 to 0.06 in `airports.js`).
+- Northhaven's public buildings back straight onto the street behind them (z + 10). There is a pavement now, but no back door.
+- Still open from 12-20: the Galleria car park; the port's visitor entrance; the prison route; the places no route reaches.
+
 ## 2026-12-21 (escort marker) — Number eight is marked, you hear how he is, and a failed quest costs XP
 
 **The owner's report:** the job told him to keep number eight alive but didn't show where number eight was, didn't say how he was doing, didn't say the quest had failed, and failing cost nothing.
