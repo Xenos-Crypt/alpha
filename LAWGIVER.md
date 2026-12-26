@@ -2,6 +2,26 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-26 (grass in trunks) — No grass up through the forest's tree trunks, and a tree is no longer called a building
+
+**Player reports (world_bugs, `petition:note*`, fixed = false):** none. (Read through the Supabase connector; the sandbox's shell still gets 403 from Supabase.)
+
+**Residents' reports this answers (world_bugs):** 86 of the 88 unfixed `petition:grass-in-building:*` keys, all filed from 12-21 on, the day after the woodland was planted (#228). All are in the forest: x 403–1308, z -241…1297 (e.g. `49,-8` (1236, -207), `29,4` (727, 111), `34,18` (860, 448), `50,30` (1254, 757), `18,41` (459, 1022), `30,48` (760, 1206)). The full list is in the PR.
+
+**Cause:** the woodland's ~37,000 trees are not colliders; they have their own `woodland.hits()`. `grassSpot` (`main.js`) only asked the colliders, so tufts were seated inside trunks. The residents' audit (`auditGrass` in `world-ids.js`) uses `blockedAt`, which does count the trees, and so reported each one as "Grass is growing inside a building".
+
+**Change:** `grassSpot` refuses a spot inside a standing tree's trunk (+0.15 m). The audit's building check now asks built things only (`blockedAt(..., trees=false)`), because its words say "building". No save keys touched.
+
+**Tested:** build, `npm test` 187/187, no page errors. In the game (temporary hooks, not committed), tufts regrown at 8 of the reported spots, old code → new: tufts inside a trunk 1,115 of 146,714 → 0 of 144,776; the game's own grass audit raised 1,085 "grass inside a building" reports → 0. No tuft inside anything built either way.
+
+**Declined / deferred:** no open issues and no Petitions issue. Open PRs #163 (museum) and #196 (space centre) left alone; neither touches these lines.
+
+**Problems noted for later:**
+- `petition:grass-in-building:0,7` and `1,7` (12–17, 171), from 12-05, before the woodland: not reproduced today (no tuft there inside anything). Probably fixed by an earlier change; the owner can mark them fixed if he agrees.
+- A tuft seated where a tree was felled stays put if that tree grows back over it, until the player walks away and back (tufts are only reseated when left behind). Small; watch for new reports.
+- Still open from 12-25: `person-stuck:48,-6` (1191, -151); `surface-overlap:47,-19` and `-5,41` at the two new airports; Northhaven's public buildings have no back door. From 12-20: the Galleria car park; the port's visitor entrance; the prison route; places no route reaches.
+- Older keys still unfixed: `building-on-road:-6,7` (-160, 173), `9,31` (215, 775), `10,33` (246, 820); `car-in-building:4,1`, `-6,2`, `5,5`; `grass-on-road:9,4…9,8` (x 214–227, z 88–188); `surface-overlap:-1,48`, `-3,48` (GRY.CON / BLK.WOD at z 1194).
+
 ## 2026-12-25 (Northhaven pavements) — Northhaven's public buildings step back from the kerb, and its walkers stop walking into them
 
 **Player reports (world_bugs, `petition:note*`, fixed = false):** none. (Read through the Supabase connector; the sandbox's shell still gets 403 from Supabase.)

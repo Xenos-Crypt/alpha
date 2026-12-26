@@ -9271,7 +9271,7 @@ function worldThings() {
   return [...out, ...worldThingList];
 }
 const numberPlates=createNumberPlates(THREE);   // every road vehicle's world ID on its back plate (number-plates.js)
-worldIds=createWorldIds({plate:(v,e)=>{if(PLATED.has(e.kind)&&!v.mech&&v.kind!=='mech')numberPlates.set(v,e.id);},isOwner,THREE,scene,trees:()=>woodland?[...forest.trees,...woodland.near.filter(t=>!t.cut)]:forest.trees,plants:()=>LIFE.plants,plantId,species:k=>PLANTS[k],belongings:()=>society?.goods?.items()||[],firms:()=>society?.firms?.list()||[],whereIs:c=>{const e=peds[c.id];return e&&!e.hidden?e.root.position:null;},grass:()=>GRASS_TUFTS?(grass?.tufts?.()||[]):[],isRoad:(x,z)=>isRoadAt(x,z),blockedAt:(x,z,r)=>blockedAt(x,z,r),interactables:()=>interactables,
+worldIds=createWorldIds({plate:(v,e)=>{if(PLATED.has(e.kind)&&!v.mech&&v.kind!=='mech')numberPlates.set(v,e.id);},isOwner,THREE,scene,trees:()=>woodland?[...forest.trees,...woodland.near.filter(t=>!t.cut)]:forest.trees,plants:()=>LIFE.plants,plantId,species:k=>PLANTS[k],belongings:()=>society?.goods?.items()||[],firms:()=>society?.firms?.list()||[],whereIs:c=>{const e=peds[c.id];return e&&!e.hidden?e.root.position:null;},grass:()=>GRASS_TUFTS?(grass?.tufts?.()||[]):[],isRoad:(x,z)=>isRoadAt(x,z),blockedAt:(x,z,r,trees=true)=>blockedAt(x,z,r,null,trees),interactables:()=>interactables,
   reportBug:(cat,pos,ids,words)=>worldWatch?.report(cat,new THREE.Vector3(pos.x,0,pos.z),{ids,words}),player:()=>player,driving:()=>driving,peds:()=>peds,vehicles:()=>vehicles,buildings:()=>buildings,civicBuildings:()=>civicBuildings,houses:()=>houses,blocks:()=>idBlocks,
   roads:()=>{if(!idNewRoads&&roadCrew)idNewRoads=roadCrew.NEW_ROADS.map(n=>({minX:n.r[0],maxX:n.r[1],minZ:n.r[2],maxZ:n.r[3],name:n.name,byBots:true}));return [...roadRectList,...(idNewRoads||[])];},
   things:()=>worldThings(),extra:()=>[...idExtra,...(wilds?.ids||[]),...(shipyard?.ids||[]),...(spaceWing?.ids||[]),...(skyCity?.ids||[]),...(deepCity?.ids||[]),...LIFE.things,...(phone?.devices?.()||[]),...townWildlife(),...innovationsBuilt.map((b,i)=>(b.idInfo??={cls:'BLD',kind:'GEN',mat:'STL.PLS',owner:'BOT',seed:'innovation:'+b.group.name,maker:'the residents',name:b.group.name.replace('innovation:',''),pos:null}))],
@@ -9972,6 +9972,7 @@ function grassSpot(x, z) {
   if (Math.abs(x) < 185 && Math.abs(z) < 185) { const mx = ((x % 40) + 40) % 40, mz = ((z % 40) + 40) % 40; if (mx < 7 || mx > 33 || mz < 7 || mz > 33) return null; }   // town street grid
   for (const r of roadGrid.get(Math.floor(x / ROAD_CELL) * 100003 + Math.floor(z / ROAD_CELL)) || []) if (x > r.minX && x < r.maxX && z > r.minZ && z < r.maxZ) return null;
   if (blocked()) return null;
+  if (woodland?.hits(x, z, 0.15)) return null;   // not up through a tree's trunk (the woodland's trees are not colliders, so blocked() misses them)
   return y;
 }
 // Real grass: clumps of blades on open grassland, parks and home lawns around you. Never on roads, pavements,
