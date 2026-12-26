@@ -236,7 +236,7 @@ export function createWorldIds(ctx) {
   function auditGrass() {   // grass must never grow through a road or inside a building
     for (const p of ctx.grass?.() || []) {
       if (!p.ok) continue;
-      const road = ctx.isRoad?.(p.x, p.z), inside = !road && ctx.blockedAt?.(p.x, p.z, .02);
+      const road = ctx.isRoad?.(p.x, p.z), inside = !road && ctx.blockedAt?.(p.x, p.z, .02, false);   // (built things only: a tree is not a building)
       if (road || inside) bug(road ? 'grass-on-road' : 'grass-in-building', p, [grassId(p), nearestId(p, road ? ['LND-ROD'] : ['BLD-'], 40)].filter(Boolean), road ? 'Grass is growing through the road here.' : 'Grass is growing inside a building here.');
     }
   }
