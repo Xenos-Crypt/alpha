@@ -162,6 +162,10 @@ export function createStory(ctx) {
     clampOutside(p) {   // keeps you between the dome and the river while you're outside
       if (!T.outside) return false;
       const dx = p.x - D.x, dz = p.z - D.z, d = Math.hypot(dx, dz);
+      // Inside the shield already? Nobody walks in through it (this clamp stops that), so you came back another way:
+      // fainting and waking at home, an admin teleport, a taxi... You are in, not out. (Before, the flag stayed set
+      // and your first step threw you back out to the snow, every time, even after a reload.)
+      if (d < D.r) { T.outside = false; return false; }
       if (d < D.r + 40) { p.x = D.x + dx / d * (D.r + 40); p.z = D.z + dz / d * (D.r + 40); }
       if (d > RIVER_R + 10) { p.x = D.x + dx / d * (RIVER_R + 10); p.z = D.z + dz / d * (RIVER_R + 10); }
       return true;
