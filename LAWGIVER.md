@@ -2,6 +2,16 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-26 (back inside) — Coming back in by any way but the gate no longer throws you back out to the snow
+
+**The owner's report (live, in this session):** he kept spawning outside the barrier and could not get back in. With admin powers he flew in, but the moment his feet touched the ground he was back in the outside zone.
+
+**Cause (`story.js` `clampOutside`):** while you are outside, the game holds you between the shield (+40 m) and the river. It knows you are outside by a saved flag, `story.outside`, and only the gate's "Go back in" (and escaping) cleared it. Everything else that brings you back in left the flag set: fainting outside (you wake at home), an admin teleport or flight, a taxi... So the first step on the ground threw you out to 1,390 m from the centre. The flag is saved, so a reload did the same again. Landing at the exact centre was worse: the position became NaN.
+
+**Change:** if you are inside the shield while the flag says outside, you came back another way, so the flag is cleared and you stay where you are. Walking in through the shield from the snow is still impossible: the clamp never lets you get inside it on foot. No save key changes. Saves already stuck are freed on the first step inside.
+
+**Tested:** `npm test` 189/189 (new `outside-return.test.mjs`; 1 of its 2 tests fails on the old code). No page errors. In the game (temporary hook, not committed), going out through a gate and then fainting: before, home at 639 m, then thrown to 1,390 m on the first step, and landing at the town centre gave NaN. After, you stay at home (639 m), the town centre stays put, and walking at the shield from outside still stops you at 1,390 m.
+
 ## 2026-12-26 (grass in trunks) — No grass up through the forest's tree trunks, and a tree is no longer called a building
 
 **Player reports (world_bugs, `petition:note*`, fixed = false):** none. (Read through the Supabase connector; the sandbox's shell still gets 403 from Supabase.)
