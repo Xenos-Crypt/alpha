@@ -9,7 +9,10 @@ export function buildHarbour(ctx) {
   for(let step=0;step<6;step++)box(14,.2,1,-103,.1+step*.2,172.5+step,0x969a96,false);
   function piece(w,h,d,x,y,z,c,parent){const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color:c,roughness:.7}));mesh.position.set(x,y,z);parent.add(mesh);return mesh;}
   function sign(text,x,y,z){const map=makeTex(768,96,g=>{g.fillStyle='#173e51';g.fillRect(0,0,768,96);g.fillStyle='white';g.font='bold 34px sans-serif';g.textAlign='center';g.fillText(text,384,60);});const m=new THREE.Mesh(new THREE.PlaneGeometry(16,2),new THREE.MeshBasicMaterial({map,side:THREE.DoubleSide}));m.position.set(x,y,z);m.rotation.y=Math.PI;scene.add(m);}
-  box(60,1.2,72,-180,.6,201,0x92948e,false);
+  // The terminal's raised base starts at its front wall (z 169), as groundAt below does: it used to run 4 m further
+  // out (to z 165), a 1.2 m slab nobody could stand on, so you sank to the waist in front of the door, the visitor
+  // steps were buried in it, and the x -160 street ran into it.
+  box(60,1.2,68,-180,.6,203,0x92948e,false);
   const office=new THREE.Group();scene.add(office);
   const addWall=(w,h,d,x,y,z)=>{const m=box(w,h,d,x,y,z,0x82949f);office.attach(m);ctx.planeBlocks?.push({minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,top:y+h/2});return m;};
   addWall(.4,12,64,-207,7.2,201);addWall(.4,12,64,-157,7.2,201);addWall(50,12,.4,-182,7.2,233);
@@ -55,7 +58,7 @@ export function buildHarbour(ctx) {
   const supervisor=makePerson({outfit:0xe7c748,hair:0x42332b,pants:0x334957});supervisor.root.position.set(-103,1.2,184);actors.push({h:supervisor,x:-103,z:184,phase:0,supervisor:true});
   interactables.push({pos:new THREE.Vector3(-103,1.2,182),r:3,label:'Speak to port supervisor',action:()=>ctx.toast('Container loading is underway. Stay outside the crane and forklift operating lanes. Cargo ship access is at the gangway.')} );
   return {dock,actors,cranes,forklifts,ship,gate,gateCollider,
-    groundAt(x,z){if(x>-185&&x<-179&&z>=163&&z<169)return (z-163)*.2;if(x>-207&&x<-157&&z>169&&z<233)return 1.2;if(x>-114&&x<-110&&z>236&&z<250)return 1.2+(z-236)*1.6/14;if(x>-110&&x<-96&&z>=172&&z<178)return (z-172)*.2;if(x>=dock.minX&&x<=dock.maxX&&z>=dock.minZ&&z<=dock.maxZ)return dock.height;if(x>-138&&x<-86&&z>250&&z<261)return 2.8;return null;},
+    groundAt(x,z){if(x>-185&&x<-179&&z>=163&&z<169)return (z-163)*.2;if(x>-210&&x<-150&&z>169&&z<237)return 1.2;if(x>-114&&x<-110&&z>236&&z<250)return 1.2+(z-236)*1.6/14;if(x>-110&&x<-96&&z>=172&&z<178)return (z-172)*.2;if(x>=dock.minX&&x<=dock.maxX&&z>=dock.minZ&&z<=dock.maxZ)return dock.height;if(x>-138&&x<-86&&z>250&&z<261)return 2.8;return null;},
     update(time,dt){
       accessRemaining=Math.max(0,accessRemaining-dt);if(accessRemaining===0)setAccess(false);
       const p=ctx.playerPosition?.();officeRoof.visible=!(p&&p.x>-207&&p.x<-157&&p.z>169&&p.z<233);
