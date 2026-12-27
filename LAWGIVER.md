@@ -2,6 +2,33 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-27 (port forecourt) — You no longer sink into the slab in front of the port terminal, and its visitor steps reach the door
+
+**Player reports (world_bugs, `petition:note*`, fixed = false):** none. (Read through the Supabase connector; the sandbox's shell still gets 403 from Supabase.) No new resident reports since 12-21.
+
+**Residents' report this answers:** `petition:building-on-road:-6,7` (-160, 173): "The road runs straight into a building."
+
+**Cause:** the Westhaven port terminal (`harbour.js`, walls x -207…-157, front wall z 169) stands on a 1.2 m base slab, drawn 60 × 72 m from z 165. But the ground the game lets you stand on (`groundAt`) only rose at the front wall (z 169), and only between the side walls. So:
+- the 4 m strip in front of the terminal (z 165…169) and the strips beside it (x -210…-207 and -157…-150) were a slab you could not stand on: you walked inside it, sunk to the waist;
+- the visitor steps (x -185…-179, z 163…169) were buried in the slab, only the bottom two treads showed;
+- the town's x -160 street ran into the slab's front face at z 165, and the residents' audit, which thought the town grid's streets go on to ±178 (their asphalt, `roads` in `main.js`, is 330 m across, so they end at ±165), saw it running 9.5 m into the terminal.
+
+**Change:**
+- `harbour.js`: the base slab starts at the front wall (60 × 68 m, z 169…237), and you can stand on all of it (`groundAt` x -210…-150, z 169…237 at 1.2 m). The visitor steps now stand free in front of the door, ground to threshold, as at a real terminal entrance.
+- `main.js`: the town grid's street strips in `roadRectList` end at ±165, where the asphalt ends. Roaming traffic skips the town (|x|, |z| < 182) and so is unchanged; road works, recovery and the residents' audits now see the streets that are really there.
+No save keys touched; no collider changes.
+
+**Tested:** `npm run build`, `npm test` 191/191 (new `port-forecourt.test.mjs`: both tests fail on the old code). No page errors. In the game (temporary hook, not committed): the residents' building-on-road check over the whole world found 2 → 1 (the port gone; the Capitol remains, below). Street-level screenshots before/after at (-150, 145) and (-190, 150): before, a sliver of two treads under the sign; after, the full flight of six steps rising to the doorway.
+
+**Declined / deferred:** no open issues, no Petitions issue. Open PRs #163 (museum) and #196 (space centre) left alone; neither touches these files.
+
+**Problems noted for later:**
+- The audit still flags the Capitol (280, 800) on the Capital's main crossroads: the Capital's street strip z 791.5…808.5 runs through the closed precinct (guarded-sites.js closes it to traffic; visually a plaza). The audit should skip the precinct, or the strip should stop at the precinct's edge.
+- `isRoadAt` still calls the town's 165…180 band road (`Math.abs(x) < 180` rule) though there is no asphalt there, e.g. grass at (-175, 163). Check what uses it before changing.
+- There is still no paved path from the x -160 street's kerb across the grass to the visitor steps (about 15 m).
+- The intercity rail crosses the x -160 street at ground level by the port (about z 162) on a zebra crossing, with no level-crossing barriers.
+- Older keys still open: `building-on-road:9,31` (215, 775) and `10,33` (246, 820) no longer reproduce (the audit finds nothing there now); the owner can mark them fixed. `car-in-building:4,1`, `-6,2`, `5,5`; `grass-on-road:9,4…9,8`; `surface-overlap:-1,48`, `-3,48`, `47,-19`, `-5,41`; `person-stuck:48,-6`, `-2,3`.
+
 ## 2026-12-26 (back inside) — Coming back in by any way but the gate no longer throws you back out to the snow
 
 **The owner's report (live, in this session):** he kept spawning outside the barrier and could not get back in. With admin powers he flew in, but the moment his feet touched the ground he was back in the outside zone.

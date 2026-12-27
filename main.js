@@ -9770,7 +9770,7 @@ function roadIndexRemove(rect) { roadCells(rect, key => { const l = roadGrid.get
 for (const [x0, x1, z0, z1] of [...ROAD_LINKS, [RIDGE_ROAD.minX, RIDGE_ROAD.maxX, RIDGE_ROAD.minZ, RIDGE_ROAD.maxZ]]) { const rect = { minX: x0, maxX: x1, minZ: z0, maxZ: z1 }; for (let i = Math.floor(x0 / ROAD_CELL); i <= Math.floor(x1 / ROAD_CELL); i++) for (let k = Math.floor(z0 / ROAD_CELL); k <= Math.floor(z1 / ROAD_CELL); k++) { const key = i * 100003 + k; let l = roadGrid.get(key); if (!l) roadGrid.set(key, l = []); l.push(rect); } }
 // Roads wear out (heavy traffic, weather, blasts) and road crews fix them — see road-wear.js.
 const roadRectList = (() => { const set = new Set(); for (const l of roadGrid.values()) for (const r of l) if ((r.maxX - r.minX) * (r.maxZ - r.minZ) < 60000) set.add(r); const out = [...set];
-  for (let k = -4; k <= 4; k++) out.push({ minX: k * 40 - 4.5, maxX: k * 40 + 4.5, minZ: -178, maxZ: 178 }, { minX: -178, maxX: 178, minZ: k * 40 - 4.5, maxZ: k * 40 + 4.5 });   // the town's street grid
+  for (let k = -4; k <= 4; k++) out.push({ minX: k * 40 - 4.5, maxX: k * 40 + 4.5, minZ: -165, maxZ: 165 }, { minX: -165, maxX: 165, minZ: k * 40 - 4.5, maxZ: k * 40 + 4.5 });   // the town's street grid (its asphalt, `roads` above, is 330 m across: the streets end at ±165, not ±178)
   return out; })();
 // Traffic on every other road in the country (traffic-roam.js): the road network is read from the road strips above.
 const OBST = [];
