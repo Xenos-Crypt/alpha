@@ -21,3 +21,13 @@ test('the flight lands on the runway, taxis to the stand, and stays inside the s
     assert(P.from.y > 40 && P.up.y > 40);
   }
 });
+test('the apron meets the taxiway and the road edge to edge, never under them (no flicker)', () => {
+  // world_bugs petition:surface-overlap:47,-19 (1169, -482) and -5,41 (-115, 1036): apron and asphalt at one height
+  const over = (a, b) => Math.min(a[1], b[1]) - Math.max(a[0], b[0]) > 0 && Math.min(a[3], b[3]) - Math.max(a[2], b[2]) > 0;
+  for (const A of AIRPORTS) {
+    const [[x0, z0], [x1, z1]] = A.a, alongX = z0 === z1;
+    const taxi = alongX ? [Math.min(x0, x1), Math.max(x0, x1), A.taxiZ - 7, A.taxiZ + 7] : [A.taxiX - 7, A.taxiX + 7, Math.min(z0, z1), Math.max(z0, z1)];
+    assert(!over(A.apron, taxi), A.name + ': apron under the taxiway');
+    assert(!over(A.apron, A.road), A.name + ': apron under the road');
+  }
+});
