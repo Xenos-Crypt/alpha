@@ -2,6 +2,29 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-28 (airport aprons) — The two airports' aprons no longer flicker through the taxiway and the access road
+
+**Player reports (world_bugs, `petition:note*`, fixed = false):** none. (Read through the Supabase connector; the sandbox's shell still gets 403 from Supabase.) No new resident reports since 12-21.
+
+**Residents' reports this answers (world_bugs):** `petition:surface-overlap:47,-19` (1169, -482) and `petition:surface-overlap:-5,41` (-115, 1036): "Two surfaces (BLK.SHT and BRN.CON) lie at the same height and flicker through each other." IDs `LND-SRF-BLK.SHT-REQ-1N757T` + `LND-SRF-BRN.CON-REQ-8W2MDC` (Northhaven) and `LND-SRF-BLK.SHT-REQ-1FPBVA` + `LND-SRF-BRN.CON-REQ-GTHMQW` (Capital). A whole-world surface scan (`worldIds.scanNow()`) found these two and nothing else.
+
+**Cause (`airports.js`, `AIRPORTS`):** each apron (grey concrete, top 0.055 m) was laid 1–2 m under the asphalt next to it (top 0.06 m): 5 mm apart, so the two fight in the depth buffer and flicker.
+- Northhaven: apron x 1168…1230, taxiway x 1156…1170 (2 m × 155 m strip).
+- Capital: apron z 988…1036, but the terminal's front, where the access road (x -119…-112) arrives, is z 1035 (a 7 × 1 m patch, and a 1 m lip of airside apron poking out landside past the terminal front).
+
+**Change:** Northhaven's apron starts at x 1170, edge to edge with the taxiway; Capital's ends at z 1035, the terminal's front, as at a real airport, where the apron is airside behind the terminal and the road and car park are landside in front of it. Nothing else moves: stand, plane, terminal, desk, road and ground unchanged. No save keys touched.
+
+**Tested:** `npm run build`, `npm test` 192/192 (new test in `airports.test.mjs`: the apron must not lie under the taxiway or the road; it fails on the old code). No page errors. In the game, `worldIds.scanNow()` over the whole world: surface overlaps 2 → 0. Street-level screenshots at both airports before and after: the apron meets the taxiway with no gap of grass.
+
+**Declined / deferred:** no open issues and no Petitions issue. Open PRs #163 (museum) and #196 (space centre) left alone; neither touches `airports.js`.
+
+**Problems noted for later (what-if sweep this run, every interaction tried from 24 directions around it, through walls):**
+- Interactions use a plain radius with no wall check (`nearestInteractable`, `main.js`). Most hits are harmless (doors work from both sides; counters in closed rooms you cannot stand behind). Worth a look:
+  - Mansions at The Reserve (x ≈ 1105–1126, z 237 / 397 / 557 / 717): "Start a film" (r 2.2) reaches through the cinema's side wall at x 1116 from the next room; "Sleep in the guest suite" upstairs through the bedroom walls.
+  - "Board the intercity train" is a 22 m circle at platform height (`intercity-rail.js` boardSpot); its comment says it only reaches at the platform edge, but it reaches the whole platform and the outer railing's far side (e.g. (137.7, 140)). Only reachable from outside by flying; the platform itself is fine.
+  - "The private quarters (guarded)" (600, 3, 983.8) reaches through the wall at z 985.
+- Still open: the Capitol (280, 800) on the Capital's street strip; `isRoadAt` town band 165…180; no paved path from the x -160 kerb to the port's visitor steps; the rail level crossing by the port with no barriers; `person-stuck:48,-6` (1191, -151), `-2,3` (-49, 70); `car-in-building:4,1`, `-6,2`, `5,5`; `grass-on-road:9,4…9,8`; `surface-overlap:-1,48`, `-3,48` (not found by today's scan; the owner can mark them fixed).
+
 ## 2026-12-27 (port forecourt) — You no longer sink into the slab in front of the port terminal, and its visitor steps reach the door
 
 **Player reports (world_bugs, `petition:note*`, fixed = false):** none. (Read through the Supabase connector; the sandbox's shell still gets 403 from Supabase.) No new resident reports since 12-21.

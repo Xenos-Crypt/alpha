@@ -9,12 +9,14 @@
 import * as THREE from 'three';
 import { DOME } from './border.js';
 
+// apron: [x0, x1, z0, z1]. It meets the taxiway edge to edge and ends at the terminal's front, never under
+// the taxiway or the access road: two flat surfaces at one height flicker through each other.
 // a: the runway's two ends (x, z); the plane lands at a[0] and rolls towards a[1]. stand: where it parks. taxi: from the
 // end of the runway to the stand. W: runway width
 export const AIRPORTS = [
-  { name: 'Capital Airport', code: 'CAP', W: 30, a: [[30, 950], [-265, 950]], taxiZ: 978, apron: [-200, -40, 988, 1036], stand: [-150, 1010], terminal: [-95, 1022, 50, 26],
+  { name: 'Capital Airport', code: 'CAP', W: 30, a: [[30, 950], [-265, 950]], taxiZ: 978, apron: [-200, -40, 988, 1035], stand: [-150, 1010], terminal: [-95, 1022, 50, 26],
     tower: [-30, 1000], road: [-119, -112, 1035, 1100], car: [-140, 1048, 30, 16], plane: [-180, 1010] },
-  { name: 'Northhaven Airport', code: 'NHV', W: 30, a: [[1135, -380], [1135, -672]], taxiX: 1163, apron: [1168, 1230, -560, -405], stand: [1200, -470], terminal: [1212, -398, 40, 22],
+  { name: 'Northhaven Airport', code: 'NHV', W: 30, a: [[1135, -380], [1135, -672]], taxiX: 1163, apron: [1170, 1230, -560, -405], stand: [1200, -470], terminal: [1212, -398, 40, 22],
     tower: [1195, -575], road: [1196, 1203, -386, -318], car: [1180, -372, 24, 18], plane: [1200, -520] },
 ];
 // the ground each airport takes (no trees, no grass)
