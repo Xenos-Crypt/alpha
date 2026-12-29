@@ -1,6 +1,7 @@
 import { createSkyBodies } from './sky-bodies.js';
 import {createReputation} from './reputation.js';
 import { startupStage } from './startup-scheduler.js';
+import { wallBetween } from './reach.js';
 import { enforcementResponse } from './enforcement-response.js';
 import { createPeople, makeLook, HAIR_STYLES, HAIR_COLOURS } from './people.js';
 import { sexOfName } from './looks.js';
@@ -6620,7 +6621,9 @@ function eat() {
 // The closest thing in reach wins (not whichever was added to the world first), so two
 // counters, an NPC and a door side by side each get picked when you stand at them.
 // (it.last: something you can do anywhere, like making camp, so it is only offered when nothing else is in reach)
-const nearestInteractable = () => { let best = null, bd = Infinity; for (const it of interactables) { const real = distXZ(player.position, it.pos), d = real + (it.last ? 1000 : 0); if (real < it.r && d < bd && Math.abs(player.position.y - it.pos.y) < 2 && usableFromHere(it)) { bd = d; best = it; } } return best; };
+// You reach a thing, not through a wall to it (reach.js).
+const wallInReach = (p, q) => wallBetween(p, q, collidersAround);
+const nearestInteractable = () => { let best = null, bd = Infinity; for (const it of interactables) { const real = distXZ(player.position, it.pos), d = real + (it.last ? 1000 : 0); if (real < it.r && d < bd && Math.abs(player.position.y - it.pos.y) < 2 && usableFromHere(it) && !wallInReach(player.position, it.pos)) { bd = d; best = it; } } return best; };
 function nearestVehicle() {
   let best = null, bd = 3.6;
   for (const v of vehicles) {

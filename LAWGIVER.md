@@ -2,6 +2,30 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## 2026-12-29 (reach) — Pressing E reaches what is in front of you, never through a wall
+
+**Player reports (world_bugs, `petition:note*`, fixed = false):** none. (Read through the Supabase connector; the sandbox's shell still gets 403 from Supabase.) No new resident reports since 12-21.
+
+**Why this one (the what-if audit):** what you can use with E (`nearestInteractable`, `main.js`) was a plain circle round each thing, with no wall check, so you could use things through walls. A sweep of all 2,791 interactables in the game, standing at every free spot within reach of each (0.4 m grid, only where you can stand, at the right storey), found 112 that could be used through a wall, from 870 such spots. Examples:
+- the mansions at The Reserve (x ≈ 1115, z 237 / 397 / 557 / 717): "Start a film" from the games room, through the cinema's side wall at x 1116;
+- "Board the intercity train" (all five stations, e.g. (124.5, 6.6, 140)) from beyond the platform's outer railing;
+- "Watch movies on TV" (-7630, 907), the underground weapons dealer (-8024, -2), the Maple Fields Homebuilders desk (170, 1193) from inside the closed office, and people behind kiosks and railings.
+
+**Change:** new `reach.js` (`wallBetween`): the straight line from you to the thing must not cross a wall. What the thing stands in or on (counter, desk, door leaf, kiosk: anything within 0.45 m of it) does not count, nor round posts and trunks, nor walls on another storey (the same height rule as `collide()`). `nearestInteractable` uses it as its last check. Houses keep their own room rule (`usableFromHere`). No save keys touched; nothing moved in the world.
+
+**Tested:** `npm run build`, `npm test` 196/196 (new `reach.test.mjs`, 4 tests). No page errors on load or while walking and pressing E. In the game (temporary hooks, not committed):
+- the whole-world sweep: interactables that could no longer be reached from anywhere: 0 of 2,791 (only the slum's Flat 3 doors lost the 3 spots beyond the gallery rail, in mid-air);
+- the cinema at (1115.1, 237): from the games room (1116.6, 235.6) before "E: Start a film", after no prompt; in the cinema (1114, 237) still offered;
+- the intercity platform: from outside the railing (105.3, 6.6, 142.8) before "E: Board the intercity train", after nothing; on the platform (124.5, 6.6, 141) still offered.
+
+**Declined / deferred:** no open issues and no Petitions issue. Open PRs #163 (museum) and #196 (space centre) left alone; neither touches these lines.
+
+**Problems noted for later:**
+- Re-checked the 12-28 note on "The private quarters (guarded)" (600, 3, 983.8): there is no wall at z 985; that is the foot of the stairs, where the guard's barrier stands. Not a bug.
+- Interactions still have no check for closed doors you could open: a door leaf counts as what you reach for only within 0.45 m of the spot.
+- Still open: the Capitol (280, 800) on the Capital's street strip; `isRoadAt` town band 165…180; no paved path from the x -160 kerb to the port's visitor steps; the rail level crossing by the port with no barriers; `person-stuck:48,-6` (1191, -151), `-2,3` (-49, 70); `car-in-building:4,1`, `-6,2`, `5,5`; `grass-on-road:9,4…9,8`.
+- Keys the owner can mark fixed (fixed by merged PRs, not reproduced): `grass-in-building:*` in the forest (12-26), `person-stuck:46…48,-10…-12` (12-25), `surface-overlap:47,-19` and `-5,41` (12-28).
+
 ## 2026-12-28 (airport aprons) — The two airports' aprons no longer flicker through the taxiway and the access road
 
 **Player reports (world_bugs, `petition:note*`, fixed = false):** none. (Read through the Supabase connector; the sandbox's shell still gets 403 from Supabase.) No new resident reports since 12-21.
