@@ -9699,7 +9699,7 @@ hunterGuilds=createHunterGuilds({level:()=>prog.level,counters:()=>({kills:monst
  pause:pauseForPanel,resume(){if(!boardOpen&&!settingsOpen)requestGameControl();}});
 hunterGuilds.addDesk(frontier.desks.hq,'hq','Hunter Association reception (licences, ranks, contracts)');
 for(const id of ['aegis','lantern','thorn'])hunterGuilds.addDesk(frontier.desks[id],id,'Guild hall desk');
-hunterGuilds.addDesk(new THREE.Vector3(-200,.2,-474),'board','Read the hunter contract board');
+hunterGuilds.addDesk(new THREE.Vector3(-188,.2,-474),'board','Read the hunter contract board');
 interactables.push({pos:frontier.desks.dvla,r:3,label:'Driver & Vehicle Licensing counter',action:()=>openLawPanel()});
 interactables.push({pos:frontier.desks.dvla.clone().add(new THREE.Vector3(3.5,0,0)),r:2.5,label:'Licensing Office (firearms, pilot, boat, motorbike, trading)',action:()=>licences.open()});
 interactables.push({pos:new THREE.Vector3(186,.15,-173),r:2.5,label:'Licensing counter (firearms licence)',action:()=>licences.open('Weapons shop licensing counter')});

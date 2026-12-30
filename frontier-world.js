@@ -194,10 +194,11 @@ export function buildFrontierWorld(ctx) {
   for (const sx of [-1, 1]) box(0.25, 2.6, 0.25, -295 + sx * 1.4, 8.4, -549.6, C.whiteRender, false, sx * 0.5);
   // Driver & Vehicle Licensing Office
   desks.dvla = building(-105, -555, 20, 16, 8, C.whiteRender, { floors: 2 }).doorPos;
-  // Contract plaza with a holographic obelisk board
+  // Contract plaza with a holographic obelisk board, beside the street that crosses it to the Association's door
+  // (it stood in the middle of the carriageway, x -204 to -196, where cars drove into it)
   box(60, 0.12, 40, -200, 0.06, -480, C.concrete);
-  box(2.4, 7, 2.4, -200, 3.5, -478, C.darkStone, true); box(2.6, 0.4, 2.6, -200, 7.2, -478, C.gold);
-  box(5, 3, 0.08, -200, 5.2, -476.7, C.glow);
+  box(2.4, 7, 2.4, -188, 3.5, -478, C.darkStone, true); box(2.6, 0.4, 2.6, -188, 7.2, -478, C.gold);
+  box(5, 3, 0.08, -188, 5.2, -476.7, C.glow);
   for (const [x, z] of [[-230, -462], [-170, -462], [-230, -498], [-170, -498]]) tree(x, z, 1.2);
   // Lantern Inn (rent a room)
   desks.inn = building(-37, -478, 16, 18, 8, C.brick, { roof: C.slate, floors: 2 }).doorPos;
@@ -208,7 +209,7 @@ export function buildFrontierWorld(ctx) {
   ctx.sign?.('THORNWILD RANGERS', -295, 8.4, desks.thorn.z - 2.3, 14, '#2c4a1e');
   ctx.sign?.('DRIVER & VEHICLE LICENSING', -105, 9.2, desks.dvla.z - 2.3, 14, '#1b3c8c');
   ctx.sign?.('THE LANTERN INN', -37, 9.2, desks.inn.z - 2.3, 12, '#5a2a18');
-  ctx.sign?.('CONTRACT BOARD', -200, 9, -476.5, 6, '#0d2f4a');
+  ctx.sign?.('CONTRACT BOARD', -188, 9, -476.5, 6, '#0d2f4a');
 
   // =================================================================================
   // 3. Lumen Heights — terraced streets, apartment blocks and two arcology towers

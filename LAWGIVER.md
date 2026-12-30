@@ -2,6 +2,39 @@
 
 One entry per run: what was decided, why, and what was declined. The owner reviews and merges every change.
 
+## Meshy rebuild list
+
+Replaced so far: nothing. (12-30: the Meshy balance was 2 credits, too little for any piece.)
+Next, most-seen first: 1. the player's flat and Cinder Row (bed, stove, table, shack doors); 2. the opening's props and characters (a one-off task on 2027-01-02 makes the film, Mike and the headmaster: don't duplicate it); 3. Ashford's high street (benches, bins, lamp posts, shop fronts; keep them instanced); 4. the rest.
+
+## 2026-12-30 (guild quarter drive) — The Hunter Association's street is no longer walled off by a shop
+
+**Player reports (world_bugs, `petition:note*`, fixed = false):** none. (Read through the Supabase connector; the sandbox's shell still gets 403 from Supabase.) No new resident reports since 12-21.
+
+**Why this one (the streets audit):** a sweep of every lane of the traffic network (523 stretches, a car-sized circle every metre) for anything solid. The worst: the Guild Quarter's street (x -204…-196, z -440 to -548), the only road to the Hunter Association HQ (-200, -567), ran straight into the front of the shop "Westhaven Local · Northfield" (-194, -459; x -205…-183, z -468…-450). Behind it, the contract board's obelisk (-200, -478) stood in the middle of the same carriageway. No car or taxi could reach the Association: the route from the town ended at the shop's front, 97 m short.
+
+**Change:**
+- `branches.js`: the shop stands 61 m further west along the same frontage, at (-255, -459), still facing the north road, between Aegis Vanguard's hall and the plaza. Same name, door, stock and interior.
+- `frontier-world.js`, `main.js`: the contract board (obelisk, panel, sign and its "Read the hunter contract board" spot) stands beside the street at x -188, still on the plaza.
+No save keys touched; a save standing where the shop now is gets pushed out of its wall. As in any town: the shop fronts the main road, the civic building's drive is open, and the monument is beside the carriageway.
+
+**Tested:** `npm run build`, `npm test` 198/198 (new `guild-quarter.test.mjs`: no branch shop on any frontier or access road, board clear of the carriageway; both fail on the old code). No page errors. In the game (temporary hooks, not committed), before → after:
+- route from (0, -300) to the Association: ends 97 m short → arrives;
+- a car driven along it with the game's own collisions: stops dead at (-200, -448) → arrives, health 100; both lanes, in and out, clear;
+- "Westhaven Local · Northfield": offered at its door, not at its back or sides; the board is read at (-188, -474) and no longer at the old spot.
+
+**Declined / deferred:** no open issues and no Petitions issue. Open PRs #163 (museum) and #196 (space centre) left alone; neither touches these lines. Meshy: 2 credits left, so nothing built.
+
+**Problems noted for later (same sweep):**
+- Riverside Central station (120, 925): its stairs (x 128…131, z 907…919) and a platform column (126, 920) stand in the Capital's south street (z 918, x 120…158). The stairs should come down on the pavement, or the street should end before them.
+- An airfield fence (z 60, x -639…-568) crosses a 15 m wide strip of tarmac at (-598, 60) that the traffic network takes for a road (x -598, z 0…160).
+- "Westhaven Local · Crossroads" (370, 522): its access road (x 358.5…365.5, z 534.5…569.5) ends at the blank north wall; the door faces east.
+- The naval base gate (-326.5, 280…291): the barrier's posts stand 1 m inside the west road's lane.
+- A shack front and a tree stand close against Cinder Row's lanes at (690, 553) and (704, 503).
+- The pavements of side streets that join the north road (e.g. x -205 and -195 at z -446…-440) run on over its carriageway to the centre line.
+- Barriers at (-461, -430) and (-461, -344) are a road-works closure (`diversions.js`, temporary), not a fault.
+- Still open: the Capitol (280, 800) on the Capital's street strip; `isRoadAt` town band 165…180; no paved path from the x -160 kerb to the port's visitor steps; the rail level crossing by the port with no barriers; `person-stuck:48,-6` (1191, -151), `-2,3` (-49, 70); `car-in-building:4,1`, `-6,2`, `5,5`; `grass-on-road:9,4…9,8`.
+
 ## 2026-12-29 (reach) — Pressing E reaches what is in front of you, never through a wall
 
 **Player reports (world_bugs, `petition:note*`, fixed = false):** none. (Read through the Supabase connector; the sandbox's shell still gets 403 from Supabase.) No new resident reports since 12-21.

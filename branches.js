@@ -9,7 +9,8 @@ import * as THREE from 'three';
 
 export const BRANCHES = [
   { kind: 'local', name: 'Westhaven Local · Eastside', x: 367, z: 17.5, face: 'N' },
-  { kind: 'local', name: 'Westhaven Local · Northfield', x: -194, z: -459, face: 'S' },
+  // (beside the Guild Quarter's street, x -204 to -196, not on it: at x -194 it walled off the Hunter Association)
+  { kind: 'local', name: 'Westhaven Local · Northfield', x: -255, z: -459, face: 'S' },
   { kind: 'local', name: 'Westhaven Local · Crossroads', x: 370, z: 522, face: 'E' },
   { kind: 'shop', name: 'Ashford News & Grocer', x: -23, z: -366, face: 'E' },
   { kind: 'arcade', name: 'Pixel Palace Express', x: 259, z: -22, face: 'S' },
