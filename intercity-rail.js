@@ -15,6 +15,7 @@ const Y = 6;                 // track height at stations
 const DECK = Y + 0.6;        // platform top = train floor height
 const PLAT_LEN = 42, PLAT_IN = 3.3, PLAT_OUT = 8.4;   // platform: |u| <= 21, v from 3.3 to 8.4 off the track centre
 const STAIR_V0 = PLAT_OUT, STAIR_V1 = PLAT_OUT + 3, STAIR_TOP = -6, STAIR_RUN = 12, STAIR_BOT = STAIR_TOP - STAIR_RUN;
+const LEGS_U = [-16, -5, 6, 17], LEGS_OUT = STAIR_V1 + .5, PAVING_Y = .05;   // legs that stand beyond the stairs; how high a station's paving is
 const LIFT_U0 = 11, LIFT_U1 = 14;
 const CAR_GAP = 13, CARS = [CAR_GAP, 0, -CAR_GAP];
 const WAIT = 15, TOP_SPEED = 26;
@@ -25,11 +26,22 @@ export const ROUTE = [[120,110,6],[120,170,6],[120,230,18],[120,590,18],[120,650
 // Stations: track centre (x, z) on a north-south stretch; side = which side (+1 east, -1 west) the platform is on.
 export const STATIONS = [
   {name:'Ashford Outskirts',x:120,z:140,side:1},
-  {name:'Riverside Central',x:120,z:925,side:1},   // north of the river channel that runs under the line
+  // The line runs over the Capital's outer west street (carriageway x 112-128). The station stands on that street's open
+  // west side, its stairs landing at the zebra crossing (z 910): on the east side they came down in the middle of the
+  // south street (z 912-928) and into the corner building. Like a real station over a street, nothing stands on the
+  // carriageway: its legs are outside the stairs, carrying beams across to the viaduct (legsOut), and it has its own paving.
+  {name:'Riverside Central',x:120,z:929,side:-1,legsOut:true,
+   paving:[{minX:104,maxX:112,minZ:902,maxZ:911},{minX:104,maxX:107,minZ:911,maxZ:940},{minX:107,maxX:112,minZ:935.6,maxZ:940}]},   // forecourt, path round the stairs, lift door
   {name:'Capital Central',x:460,z:810,side:1},
   {name:'Cinder Row Terminal',x:580,z:440,side:1},
   {name:'Northhaven Central',x:900,z:-120,side:-1},
 ];
+// What a station stands on at street level (stairs, lift, platform legs), in world coordinates.
+export function stationFootprint(s){
+ const box=(name,v0,v1,u0,u1)=>({name,minX:Math.min(s.x+s.side*v0,s.x+s.side*v1),maxX:Math.max(s.x+s.side*v0,s.x+s.side*v1),minZ:s.z+u0,maxZ:s.z+u1});
+ const leg=s.legsOut?LEGS_OUT:(PLAT_IN+PLAT_OUT)/2;
+ return [box('stairs',STAIR_V0,STAIR_V1,STAIR_BOT,STAIR_TOP),box('lift',STAIR_V0,STAIR_V1,LIFT_U0,LIFT_U1),...LEGS_U.map(u=>box('leg '+u,leg-.5,leg+.5,u-.5,u+.5))];
+}
 
 export function buildIntercityRail(ctx){
  const {scene}=ctx;
@@ -39,7 +51,7 @@ export function buildIntercityRail(ctx){
  // distance along the line to a point that lies on it
  function distanceTo(x,z){for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i];const minX=Math.min(a.x,b.x)-.01,maxX=Math.max(a.x,b.x)+.01,minZ=Math.min(a.z,b.z)-.01,maxZ=Math.max(a.z,b.z)+.01;if(x>=minX&&x<=maxX&&z>=minZ&&z<=maxZ)return cumulative[i-1]+Math.hypot(x-a.x,z-a.z);}return 0;}
  const stops=STATIONS.map(s=>({...s,distance:distanceTo(s.x,s.z)}));
- const distances=stops.map(s=>s.distance);
+ const distances=stops.map(s=>s.distance), paving=stops.flatMap(s=>s.paving||[]);
  let distance=distances[0],index=0,direction=1,wait=WAIT,speed=0,rider=false,announced=-1;
  function positionAt(d){d=THREE.MathUtils.clamp(d,0,total);let i=1;while(i<cumulative.length-1&&cumulative[i]<d)i++;return points[i-1].clone().lerp(points[i],(d-cumulative[i-1])/(cumulative[i]-cumulative[i-1]));}
 
@@ -113,7 +125,10 @@ export function buildIntercityRail(ctx){
   part(pw,.45,PLAT_LEN,cx,DECK-.225,s.z,0xb9beb9);
   part(.35,.02,PLAT_LEN,P(PLAT_IN+.25),DECK+.01,s.z,mat(0xffd23f,{rough:.9}));
   // platform support columns
-  for(const dz of [-16,-5,6,17])part(1,DECK-.45,1,cx,(DECK-.45)/2,s.z+dz,concrete);
+  const legX=s.legsOut?P(LEGS_OUT):cx;
+  for(const dz of LEGS_U){part(1,DECK-.45,1,legX,(DECK-.45)/2,s.z+dz,concrete);
+   if(s.legsOut)part(LEGS_OUT+.5-PLAT_IN,.5,.8,P((LEGS_OUT+.5+PLAT_IN)/2),DECK-.7,s.z+dz,concrete);}   // the beam under the platform
+  for(const p of s.paving||[])part(p.maxX-p.minX,PAVING_Y,p.maxZ-p.minZ,(p.minX+p.maxX)/2,PAVING_Y/2,(p.minZ+p.maxZ)/2,0xb5b5ab);
   // canopy with posts
   part(pw+1,.18,PLAT_LEN-6,cx-v*.3,DECK+3.6,s.z,0x2f4a5a);
   for(const dz of [-16,-8,0,8,16])part(.16,3.6,.16,P(PLAT_OUT-.6),DECK+1.8,s.z+dz,darkSteel);
@@ -139,7 +154,7 @@ export function buildIntercityRail(ctx){
   for(const vv of [STAIR_V0,STAIR_V1])rail(X(vv),X(vv),s.z+STAIR_BOT,s.z+STAIR_TOP,stairH);
   // street level: the high part of the stairs and the platform columns are solid
   rail(sxLo,sxHi,s.z+STAIR_BOT+STAIR_RUN*.45,s.z+STAIR_TOP,0);
-  for(const dz of [-16,-5,6,17])rail(cx-.5,cx+.5,s.z+dz-.5,s.z+dz+.5,0);
+  for(const dz of LEGS_U)rail(legX-.5,legX+.5,s.z+dz-.5,s.z+dz+.5,0);
   // a real lift at the other end: call it, step in, press a button and ride up or down with it (lifts.js)
   const lx=P((STAIR_V0+STAIR_V1)/2),lz=s.z+(LIFT_U0+LIFT_U1)/2;
   part(3,DECK+3,.06,lx,(DECK+3)/2,s.z+LIFT_U1,glassWall);
@@ -229,12 +244,13 @@ export function buildIntercityRail(ctx){
     if(u>=STAIR_BOT&&u<STAIR_TOP){const h=Math.ceil((u-STAIR_BOT)/STAIR_RUN*Math.round(DECK/.2))*DECK/Math.round(DECK/.2);if(bodyY>h-1)return h;}
    }
   }
+  for(const p of paving)if(x>=p.minX&&x<=p.maxX&&z>=p.minZ&&z<=p.maxZ)return PAVING_Y;
   return null;
  }
  // a leg standing in a road slides along the line (up to 18 m either way) to the nearest spot clear of roads
  function clearRoads(isRoad){let moved=0;for(const p of pillars){const at=d=>p.a.clone().lerp(p.b,d/p.length);const blocked=d=>{const q=at(d);for(const dx of [-1.2,0,1.2])for(const dz of [-1.2,0,1.2])if(isRoad(q.x+dx,q.z+dz))return true;return false;};if(!blocked(p.d))continue;
   for(let k=1;k<=18;k++)for(const d of [p.d+k,p.d-k]){if(d<2||d>p.length-2||blocked(d))continue;const q=at(d);p.m.position.x=q.x;p.m.position.z=q.z;p.d=d;moved++;k=99;break;}}return moved;}
- return {stops,train,cars,clearRoads,get rider(){return rider;},get state(){return {distance,index,direction,wait,speed};},leave,eta,
+ return {stops,train,cars,paving,clearRoads,get rider(){return rider;},get state(){return {distance,index,direction,wait,speed};},leave,eta,
   reset(){rider=false;},
   snapshot(){return {distance,index,direction,wait,rider};},
   restore(s){if(!s)return;distance=THREE.MathUtils.clamp(s.distance||0,0,total);index=THREE.MathUtils.clamp(s.index||0,0,stops.length-1);direction=s.direction===-1?-1:1;wait=Math.max(0,s.wait||0);rider=!!s.rider;},

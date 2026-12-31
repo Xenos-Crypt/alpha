@@ -4,8 +4,33 @@ One entry per run: what was decided, why, and what was declined. The owner revie
 
 ## Meshy rebuild list
 
-Replaced so far: nothing. (12-30: the Meshy balance was 2 credits, too little for any piece.)
+Replaced so far: nothing. (12-30 and 12-31: the Meshy balance was 2 credits, too little for any piece.)
 Next, most-seen first: 1. the player's flat and Cinder Row (bed, stove, table, shack doors); 2. the opening's props and characters (a one-off task on 2027-01-02 makes the film, Mike and the headmaster: don't duplicate it); 3. Ashford's high street (benches, bins, lamp posts, shop fronts; keep them instanced); 4. the rest.
+
+## 2026-12-31 (Riverside Central) — The Capital's south street is no longer blocked by a station staircase
+
+**Player reports (world_bugs, `petition:note*`, fixed = false):** none. (Read through the Supabase connector.) No new resident reports since 12-21.
+
+**Why this one (the streets audit, first on the 12-30 list):** Riverside Central, the intercity station at the Capital's south-west corner, came down on the wrong side. Its stairs (x 128.4…131.4, z 907…919) stood in the mouth of the south street (z 912…928), so both lanes nearest the kerb were blocked; they also cut 1.5 m into the corner building (130.2, 890…910), which swallowed half of the station's name sign. Two platform legs (125.8, 909) and (125.8, 920) stood in the junction.
+
+**Change:**
+- `intercity-rail.js`: the platform is on the open west side of the line (`side:-1`) and 4 m further south (z 929), so its stairs land at the zebra crossing that already crosses to that side (z 910). Its legs stand outside the stairs, off the carriageway, with beams under the platform to the viaduct (`legsOut`), as real stations over a street are built. A paved forecourt and a path lead from the zebra to the stairs and to the lift door. `stationFootprint()` says what a station stands on.
+- `main.js`: no grass on that paving.
+The line, the train and the other four stations are unchanged. No save keys touched. The map pin follows the stairs, (110, 908).
+
+**Tested:** `npm run build`, `npm test` 200/200 (new `riverside-central.test.mjs`; `regional-transport.test.mjs` had the old platform's coordinates written in, now the new ones). No page errors. In the game (temporary hooks in a copy, never in the repo), before → after:
+- a car-sized circle along the south street at z 915 and 917.8, both ways: stopped at x 132.5 / 127.3 → clear from x 114 to 200; the west street's x 124.5 lane: hit a leg at z 908 → clear;
+- walked with the game's own movement: over the zebra, up the stairs, onto the platform (6.6 m), "Board the intercity train"; round by the path to the lift, "Open the lift doors"; rode to Capital Central and back, and got off on the platform;
+- `worldIds.scanNow()` over the whole world: 0 faults. No grass on the forecourt.
+
+**Declined / deferred:** no open issues and no Petitions issue. Open PRs #163 (museum) and #196 (space centre) left alone; neither touches these lines. Meshy: 2 credits left, so nothing built.
+
+**Problems noted for later:**
+- Ashford Outskirts station (120, 140) has the same fault: the foot of its stairs (x 128.4…131.4, z 122…126) and its legs at (125.8, 124) and (125.8, 157) stand in the town's streets, and the stairs cut into the buildings at (130.5…138.5, 130.5…138.5).
+- The viaduct's own legs stand in the middle of the street under it, with no median, at (120, 125), (120, 165) and (120, 705 / 745 / 785 / 825 / 865 / 905), and none of them is solid: cars and people pass through the concrete. They should be portals with a leg at each kerb, and solid.
+- The kerb from that forecourt up to the zebra is a 23 cm step; a station with a lift should have a dropped kerb.
+- From 12-30, still open: the airfield fence at (-598, 60); "Westhaven Local · Crossroads" (370, 522); the naval base gate (-326.5, 280…291); Cinder Row's lanes at (690, 553) and (704, 503); pavements running over the north road; the Capitol (280, 800) on the street strip; `isRoadAt` town band 165…180; the port's visitor path and level crossing; `person-stuck:48,-6`, `-2,3`; `car-in-building:4,1`, `-6,2`, `5,5`; `grass-on-road:9,4…9,8`.
+- Keys the owner can mark fixed (merged PRs): `grass-in-building:*` in the forest, `person-stuck:46…48,-10…-12`, `surface-overlap:47,-19` and `-5,41`, `building-on-road:-6,7`.
 
 ## 2026-12-30 (guild quarter drive) — The Hunter Association's street is no longer walled off by a shop
 
