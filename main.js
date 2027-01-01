@@ -9921,7 +9921,7 @@ transport?.addCalls?.(airports.airports.map(x => x.plan));
 { const parked = vehicles.map(v => v.group.position);
   woodland = createWoodland({ scene, interactables, makeTex, toast, destinations: townPlaces.destinations, plots: plotStarts(), makePerson: makeHumanoid, animatePerson: (h, moving, dt) => animateHumanoid(h, null, moving, false, true, dt), view: () => scene.fog?.far ?? 500,
     free: (x, z) => !airports.airports.some(({ land: l }) => x > l.minX && x < l.maxX && z > l.minZ && z < l.maxZ) && !blockedAt(x, z, 4) && ![[0, 0], [7, 0], [-7, 0], [0, 7], [0, -7]].some(([a, b]) => isRoadAt(x + a, z + b)) && !parked.some(p => Math.abs(p.x - x) < 5 && Math.abs(p.z - z) < 5) }); }
-intercityRail?.clearRoads?.((x,z)=>isRoadAt(x,z));   // no viaduct legs standing in a road
+intercityRail?.clearRoads?.((x,z)=>isRoadAt(x,z),(x,z)=>isSeaWater(x,z,0));   // no viaduct legs standing in a road
 roadWear = createRoadWear({ scene, makeTex, groundY, toast, interactables, isRoad: isRoadAt, roadRects: () => roadRectList, makePerson: makeHumanoid, animatePerson: (h, moving, dt) => animateHumanoid(h, null, moving, false, true, dt),
   bump(v, sev, speed) { v.health = Math.max(5, (v.health ?? 100) - sev * Math.min(4, speed / 8)); applyVehicleCondition(v); v.speed *= 0.85; shake = Math.max(shake, 0.1 * sev); },
   crewMenu(crew) { snackShop.open('Road crew', 'visit', [

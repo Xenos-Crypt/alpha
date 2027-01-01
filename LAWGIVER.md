@@ -4,8 +4,37 @@ One entry per run: what was decided, why, and what was declined. The owner revie
 
 ## Meshy rebuild list
 
-Replaced so far: nothing. (12-30 and 12-31: the Meshy balance was 2 credits, too little for any piece.)
+Replaced so far: nothing. (12-30 to 01-01: the Meshy balance was 2 credits, too little for any piece.)
 Next, most-seen first: 1. the player's flat and Cinder Row (bed, stove, table, shack doors); 2. the opening's props and characters (a one-off task on 2027-01-02 makes the film, Mike and the headmaster: don't duplicate it); 3. Ashford's high street (benches, bins, lamp posts, shop fronts; keep them instanced); 4. the rest.
+
+## 2027-01-01 (intercity line) — The intercity line no longer runs down Ashford's street and through the beach hotel
+
+**Player reports (world_bugs, `petition:note*`, fixed = false):** none. (Read through the Supabase connector.) No new resident reports since 12-21.
+
+**Why this one (the streets audit, first on the 12-31 list):** Ashford Outskirts station (120, 140) stood in the town's streets: the foot of its stairs (x 128.4…131.4, z 122…126) and its legs (125.8, 124) and (125.8, 157) were on the carriageway, and the stairs cut into the buildings at x 130.5. Looking at it from above showed worse: just south of it the viaduct and the trains went **straight through the Anthos Bay hotel** (x 68…128, z 189…201, 13 m high). Viaduct legs also stood in the middle of the street at (120, 125) and (120, 165), in the Capital's west street at (120, 705…905), and in the ships' channel under the lift bridge (120, 405), and none of them was solid.
+
+**Change (`intercity-rail.js`, one line in `main.js`):**
+- Ashford's end of the line is moved 60 m east, to x 180: over the empty field beside the town's outer street, over the beach, and back to the old line over the river at (180 → 120, 575). Its legs miss the volleyball court, the football pitch, the beach huts and the ships' channel. The town's x 120 street and the hotel are free of it.
+- Ashford Outskirts station is at (180, 130), its platform on the town side, with a paved forecourt (x 165…171.6, z 106…146) from the kerb, where the zebra crossing lands (z 113), to the stairs and the lift. Map pin (170, 109). Same name, fare, lift, train and order of stations.
+- Where the line runs over a street for too long to step a leg aside (the Capital's west street), the leg is now a portal: a slim leg behind each kerb and a beam across, as on real elevated railways.
+- Every leg on land is solid.
+- Saves: same format. A train saved standing at a station stands at that station's new place, and a player saved on the old Ashford platform wakes on the new one.
+
+**Tested:** `npm run build`, `npm test` 205/205 (new `intercity-streets.test.mjs`). No page errors, desktop and phone. In the game (temporary hooks in a copy, never in the repo), before → after:
+- car-sized circle through Ashford along z 122: stopped at x 127.3 → clear; z 123 and z 158: pushed aside 0.6 m → clear; x 116…124 clear;
+- a car driven with the game's own controls down the middle of the Capital's west street: passed through the legs → under the portals, nothing to hit;
+- walked over the zebra, up the stairs, onto the platform; boarded, paid 10 gold, rode to Riverside Central and got off on its platform; "Open the lift doors" from the forecourt;
+- every lane of the traffic network (1,046 stretches): the same 7 blocked spots before and after, none by the line;
+- meshes in the train's path on the new stretch: none but tree tops under the deck; `worldIds.scanNow()`: 0 faults.
+
+**Declined / deferred:** no open issues and no Petitions issue. Open PRs #163 (museum) and #196 (space centre) left alone. Meshy: 2 credits left, so nothing built.
+
+**Problems noted for later:**
+- The line's legs in the river and the bay are still not solid to boats.
+- Lanes blocked on the traffic network, not yet looked at: (262, 716), (230, 716) and (210, 720) in the Capital.
+- The line turns square corners with no curve (all of them, e.g. (180, 575)); real track needs a bend.
+- From 12-31, still open: the 23 cm kerb at Riverside Central's forecourt; the airfield fence at (-598, 60); "Westhaven Local · Crossroads" (370, 522); the naval base gate (-326.5, 280…291); Cinder Row's lanes at (690, 553) and (704, 503); pavements running over the north road; the Capitol (280, 800) on the street strip; `isRoadAt` town band 165…180; the port's visitor path and level crossing; `person-stuck:48,-6`, `-2,3`; `car-in-building:4,1`, `-6,2`, `5,5`; `grass-on-road:9,4…9,8`.
+- Keys the owner can mark fixed (merged PRs): `grass-in-building:*` in the forest, `person-stuck:46…48,-10…-12`, `surface-overlap:47,-19` and `-5,41`, `building-on-road:-6,7`.
 
 ## 2026-12-31 (Riverside Central) — The Capital's south street is no longer blocked by a station staircase
 

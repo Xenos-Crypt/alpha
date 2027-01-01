@@ -20,12 +20,17 @@ const LIFT_U0 = 11, LIFT_U1 = 14;
 const CAR_GAP = 13, CARS = [CAR_GAP, 0, -CAR_GAP];
 const WAIT = 15, TOP_SPEED = 26;
 
-// Follow Ashford's road corridor rather than the middle of its building plots.
+// Ashford's end runs over the open field beside the town's outer east street, and climbs over the beach. It used to run
+// down the middle of the town's x 120 street and then straight through the Anthos Bay hotel (x 68-128, z 189-201, 13 m
+// high). It joins the old line over the river. The climb is placed so that its legs miss the beach's football pitch
+// (z 208-224) and huts, and the ships' channel under the lift bridge (z 400-416).
 // The eastern cross-country leg clears the police-station block at (620,300).
-export const ROUTE = [[120,110,6],[120,170,6],[120,230,18],[120,590,18],[120,650,6],[120,950,6],[460,950,6],[460,700,6],[580,700,6],[580,270,6],[900,270,6],[900,-200,6]];
+export const ROUTE = [[180,100,6],[180,152,6],[180,212,18],[180,575,18],[120,575,18],[120,590,18],[120,650,6],[120,950,6],[460,950,6],[460,700,6],[580,700,6],[580,270,6],[900,270,6],[900,-200,6]];
 // Stations: track centre (x, z) on a north-south stretch; side = which side (+1 east, -1 west) the platform is on.
 export const STATIONS = [
-  {name:'Ashford Outskirts',x:120,z:140,side:1},
+  // On the field at the edge of town, its forecourt open to the outer street (kerb x 165) where the zebra crossing (z 113)
+  // lands. In the town's x 120 street its stairs and legs stood on the carriageway and cut into two buildings.
+  {name:'Ashford Outskirts',x:180,z:130,side:-1,paving:[{minX:165,maxX:171.6,minZ:106,maxZ:146}]},
   // The line runs over the Capital's outer west street (carriageway x 112-128). The station stands on that street's open
   // west side, its stairs landing at the zebra crossing (z 910): on the east side they came down in the middle of the
   // south street (z 912-928) and into the corner building. Like a real station over a street, nothing stands on the
@@ -36,6 +41,7 @@ export const STATIONS = [
   {name:'Cinder Row Terminal',x:580,z:440,side:1},
   {name:'Northhaven Central',x:900,z:-120,side:-1},
 ];
+const OLD_ASHFORD={minX:123,maxX:132,minZ:118,maxZ:162,minY:5,maxY:8};   // where its platform used to be (restore)
 // What a station stands on at street level (stairs, lift, platform legs), in world coordinates.
 export function stationFootprint(s){
  const box=(name,v0,v1,u0,u1)=>({name,minX:Math.min(s.x+s.side*v0,s.x+s.side*v1),maxX:Math.max(s.x+s.side*v0,s.x+s.side*v1),minZ:s.z+u0,maxZ:s.z+u1});
@@ -63,7 +69,7 @@ export function buildIntercityRail(ctx){
 
  // ---------------------------------------------------------------- viaduct
  // Where a station is, the parapet on the platform side is left open so the train meets the platform.
- const pillars=[];   // the viaduct's legs (moved off any road they land on: clearRoads)
+ const pillars=[];   // the viaduct's legs (moved off any road they land on, or made into portals over it: clearRoads)
  const openings=stops.map(s=>({x:s.x,z0:s.z-PLAT_LEN/2,z1:s.z+PLAT_LEN/2,side:s.side}));
  for(let i=1;i<points.length;i++){
   const a=points[i-1],b=points[i],length=a.distanceTo(b),mid=a.clone().lerp(b,.5),g=new THREE.Group();
@@ -247,12 +253,37 @@ export function buildIntercityRail(ctx){
   for(const p of paving)if(x>=p.minX&&x<=p.maxX&&z>=p.minZ&&z<=p.maxZ)return PAVING_Y;
   return null;
  }
- // a leg standing in a road slides along the line (up to 18 m either way) to the nearest spot clear of roads
- function clearRoads(isRoad){let moved=0;for(const p of pillars){const at=d=>p.a.clone().lerp(p.b,d/p.length);const blocked=d=>{const q=at(d);for(const dx of [-1.2,0,1.2])for(const dz of [-1.2,0,1.2])if(isRoad(q.x+dx,q.z+dz))return true;return false;};if(!blocked(p.d))continue;
-  for(let k=1;k<=18;k++)for(const d of [p.d+k,p.d-k]){if(d<2||d>p.length-2||blocked(d))continue;const q=at(d);p.m.position.x=q.x;p.m.position.z=q.z;p.d=d;moved++;k=99;break;}}return moved;}
- return {stops,train,cars,paving,clearRoads,get rider(){return rider;},get state(){return {distance,index,direction,wait,speed};},leave,eta,
+ // A leg standing in a road slides along the line (up to 18 m either way) to the nearest spot clear of roads. Where the
+ // line runs over a street for longer than that (the Capital's west street), it becomes a portal instead, as on real
+ // elevated railways: a slim leg behind each kerb and a beam across under the deck. Every leg on land is solid.
+ const legs=[];   // where they all stand in the end
+ function clearRoads(isRoad,isWater=()=>false){
+  let moved=0;
+  const stand=(x,z,w,d)=>{const r={minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2};legs.push(r);if(!isWater(x,z))ctx.colliders?.push({...r,baseYAt:()=>0});};
+  for(const p of pillars){
+   const at=d=>p.a.clone().lerp(p.b,d/p.length);
+   const blocked=d=>{const q=at(d);for(const dx of [-1.2,0,1.2])for(const dz of [-1.2,0,1.2])if(isRoad(q.x+dx,q.z+dz))return true;return false;};
+   let d=blocked(p.d)?null:p.d;
+   for(let k=1;k<=18&&d==null;k++)for(const e of [p.d+k,p.d-k])if(d==null&&e>=2&&e<=p.length-2&&!blocked(e))d=e;
+   if(d!=null){if(d!==p.d){const q=at(d);p.m.position.x=q.x;p.m.position.z=q.z;p.d=d;moved++;}stand(p.m.position.x,p.m.position.z,2,2);continue;}
+   // (the line only ever runs along x or along z, so "across" is the other one)
+   const q=p.m.position,alongZ=Math.abs(p.a.x-p.b.x)<.01,XZ=(across,along)=>alongZ?[across,along]:[along,across];
+   const clear=w=>{for(const o of [-w-.35,-w,-w+.35,w-.35,w,w+.35])for(const l of [-1.1,0,1.1]){const [dx,dz]=XZ(o,l);if(isRoad(q.x+dx,q.z+dz))return false;}return true;};
+   let w=4;while(w<12&&!clear(w))w+=.05;
+   if(w>=12){stand(q.x,q.z,2,2);continue;}
+   const y=at(p.d).y,[lw,ld]=XZ(.6,1.2),[bw,bd]=XZ(2*w+.6,1);
+   part(bw,.6,bd,q.x,y-1.1,q.z,concrete);
+   for(const o of [-w,w]){const [dx,dz]=XZ(o,0);part(lw,y+.8,ld,q.x+dx,y/2-1.8,q.z+dz,concrete);stand(q.x+dx,q.z+dz,lw,ld);}
+   scene.remove(p.m);moved++;
+  }
+  return moved;
+ }
+ return {stops,train,cars,paving,legs,clearRoads,get rider(){return rider;},get state(){return {distance,index,direction,wait,speed};},leave,eta,
   reset(){rider=false;},
   snapshot(){return {distance,index,direction,wait,rider};},
-  restore(s){if(!s)return;distance=THREE.MathUtils.clamp(s.distance||0,0,total);index=THREE.MathUtils.clamp(s.index||0,0,stops.length-1);direction=s.direction===-1?-1:1;wait=Math.max(0,s.wait||0);rider=!!s.rider;},
+  restore(s){if(!s)return;distance=THREE.MathUtils.clamp(s.distance||0,0,total);index=THREE.MathUtils.clamp(s.index||0,0,stops.length-1);direction=s.direction===-1?-1:1;wait=Math.max(0,s.wait||0);rider=!!s.rider;
+   if(wait>0)distance=distances[index];   // stopped at a station: wherever that station stands now (Ashford's has moved)
+   const p=ctx.playerPosition?.(),o=OLD_ASHFORD;   // saved on Ashford's old platform: you wake on the new one, not in mid-air over the street
+   if(!rider&&p&&p.x>o.minX&&p.x<o.maxX&&p.z>o.minZ&&p.z<o.maxZ&&p.y>o.minY&&p.y<o.maxY)ctx.move(new THREE.Vector3(stops[0].x+stops[0].side*(PLAT_IN+1.6),DECK,stops[0].z));},
   lifts,groundAt,update};
 }
