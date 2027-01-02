@@ -220,8 +220,11 @@ export function createPerformanceBudget({ THREE, scene, camera, renderer, mobile
     updateDetail(10);
     updateResolution(frameMs, active);
   }
+  // the camera has jumped somewhere else (a film cutting from scene to scene): bring back what is near it now, not over
+  // the next ten frames, and light it
+  function jumped() { if (!started) return; camera.getWorldPosition(camPos); updateLights(); updateDetail(1); }
   return {
-    start, update, setQuality, setBasePixelRatio, attachSky, applyViewDistance, celestialDistance,
+    start, update, jumped, setQuality, setBasePixelRatio, attachSky, applyViewDistance, celestialDistance,
     get stats() { return { sources: sources.length, proxies: proxies.length, detail: detail.length, scale, quality }; },
   };
 }
