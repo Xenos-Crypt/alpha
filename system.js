@@ -94,6 +94,8 @@ export function createSystem(ctx) {
 #sysPage.cine::before,#sysPage.cine::after{content:'';position:fixed;left:0;right:0;height:11vh;background:#000}#sysPage.cine::before{top:0}#sysPage.cine::after{bottom:0}
 #sysPage.cine .sub{position:relative;z-index:1;width:min(760px,100%);text-align:center;color:#fff;font:18px/1.6 Georgia,serif;text-shadow:0 2px 6px #000,0 0 2px #000}
 #sysPage.cine .sub.sys{font:15px/1.6 ui-monospace,Menlo,monospace;color:#d6e6ff;background:#0b1422e6;border:1px solid #4d7fd1;border-radius:12px;padding:16px 20px;text-shadow:none;box-shadow:0 0 40px #2a5fbf66;margin-bottom:1vh}
+#sysPage.cine .sub.acted:not(.sys) p{display:inline;background:#0008;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:3px 9px;border-radius:5px}
+@media (min-aspect-ratio:6/5){#sysPage.cine .sub.acted.sys{position:absolute;width:1px;height:1px;padding:0;margin:0;border:0;overflow:hidden;clip-path:inset(50%)}}   /* (the window in the scene says it; on a tall screen that one is too small to read) */
 #sysPage.cine .sub h2{font:700 13px system-ui;letter-spacing:.08em;margin:0 0 8px}#sysPage.cine p{margin:0}
 body.cinema #hud,body.cinema #hotbar,body.cinema #inventoryBtn,body.cinema #nyCountdown,body.cinema #toast,body.cinema #callout,body.cinema #minimap,body.cinema #settingsBtn,body.cinema #sysBtn,body.cinema #crosshair,body.cinema #mouseHint,body.cinema #prompt{visibility:hidden}`;
   document.head.append(css);
@@ -119,9 +121,9 @@ body.cinema #hud,body.cinema #hotbar,body.cinema #inventoryBtn,body.cinema #nyCo
   // subtitles and moves on by itself. Which camera mark each page uses; a node can also set its own `shots`.
   const SHOTS = { 'ch1.start': ['ceiling', 'ceiling'], 'ch1.room': ['bedroom', 'cupboard', 'window'], 'ch1.phone': ['phone', 'phone'], 'ch1.mirror': ['mirror', 'mirror'], 'ch1.system': ['mirror', 'mirror'] };
   const readMs = t => 2600 + String(t).split(/\s+/).length * 330;   // about three words a second, plus a beat
-  function subtitle(title, text, system) {
+  function subtitle(title, text, system, acted) {
     page.innerHTML = ''; page.className = 'cine';
-    const box = document.createElement('div'); box.className = 'sub' + (system ? ' sys' : '');
+    const box = document.createElement('div'); box.className = 'sub' + (system ? ' sys' : '') + (acted ? ' acted' : '');
     if (title && system) { const h = document.createElement('h2'); h.textContent = title; box.append(h); }
     const p = document.createElement('p'); p.textContent = text; box.append(p);
     const hint = document.createElement('div'); hint.className = 'hint'; hint.textContent = 'Click or tap to continue';
@@ -194,7 +196,7 @@ body.cinema #hud,body.cinema #hotbar,body.cinema #inventoryBtn,body.cinema #nyCo
         const lines = subtitles(pages[i]), all = lines.reduce((a, l) => a + wordsIn(l), 0) || 1; let read = 0;
         for (const line of lines) {
           const from = read / all; read += wordsIn(line); ctx.cinema.beat(from, read / all);
-          subtitle(n.title, line, line.startsWith('['));
+          subtitle(n.title, line, line.startsWith('['), true);
           await lineDone(line, system, (read / all - from) * seconds * 1000);
         }
       }

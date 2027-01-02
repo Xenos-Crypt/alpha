@@ -108,7 +108,7 @@ export function createOpeningActs(ctx) {
     }
     at(st.boy, F(0, 0, boyZ), 0); at(st.mike, F(0, 0, mikeZ), PI);
   }
-  const laughing = (life, k = 1) => ({ clip: 'Idle_Loop', back: -0.16 * k + Math.abs(Math.sin(life * 7.5)) * 0.07 * k, nod: -0.22 * k + Math.sin(life * 7.5) * 0.05 * k, lean: Math.sin(life * 2) * 0.05 });
+  const laughing = (life, k = 1) => ({ clip: 'Idle_Loop', back: -0.24 * k + Math.abs(Math.sin(life * 7.5)) * 0.13 * k, nod: -0.3 * k + Math.sin(life * 7.5) * 0.09 * k, lean: Math.sin(life * 2) * 0.05 });
   const reel = k => ({ nod: -0.35 * k, turn: 0.55 * k, back: -0.14 * k, twist: 0.25 * k });
   const teachersAt = (t, life, z0, z1, len) => st.teachers.forEach((a, i) => { const k = ease(t, i * 0.25, len), z = mix(z0 + i * 0.9, z1 + i * 0.35, k), run = k > 0.02 && k < 0.97; at(a, F(i ? 0.42 : -0.42, 0, z), PI);
     const near = ease(3.6 - z, 0, 1); a.pose({ clip: run ? 'Jog_Fwd_Loop' : 'Idle_Loop', back: 0.14, handL: { to: local(a, 0.4, 1.16, 0.45), w: near, point: local(a, 0.6, 1.3, 0.7).sub(local(a, 0, 1.3, 0.3)).normalize() }, handR: { to: local(a, -0.4, 1.16, 0.45), w: near, point: local(a, -0.6, 1.3, 0.7).sub(local(a, 0, 1.3, 0.3)).normalize() } }); });
@@ -159,7 +159,7 @@ export function createOpeningActs(ctx) {
           b.pose({ clip: 'Idle_Loop', back: 0.14 + 0.1 * (a.out + c.out), twist: 0.5 * a.out - 0.5 * c.out, sink: 0.07, fistL: 1, fistR: 1, handR: { to: a.to }, handL: { to: c.to } });
           const r = bump(t, 1.15, 0.9) - 0.9 * bump(t, 2.55, 1.1), k = Math.abs(r); m.pose({ clip: 'Idle_Loop', ...(k > 0.02 ? { nod: -0.3 * k, turn: 0.6 * r, back: -0.2 * k, twist: 0.3 * r } : laughing(life, 1 - ease(t, 0.9, 0.2))), handL: { to: local(m, 0.42, 1.02, 0.12) }, handR: { to: local(m, -0.42, 1.02, 0.12) } }); knock(t, [1.16, 2.56], { done: page.once, go: thud }); } },
         { from: 0.675, set: 'hall', light: [-1.3, -0.9], grade: MEMORY, cam: [[F(-1.85, 1.6, -1.75), F(0, 1.25, -0.05), 48], [F(-1.8, 1.5, -1.9), F(0, 0.75, -0.25), 54]], play(t, life) { beating(t, life); } },
-        { from: 0.765, set: 'hall', light: [0.5, 0.6], grade: MEMORY, cam: [[F(-0.75, 1.72, -3.5), F(0.1, 1.35, 3), 44], [F(-0.5, 1.72, -3.1), F(0.1, 1.3, 2.4), 40]], play(t, life) { circle(t, life, { gap: ease(t, 1.1, 0.8) }); floored(t, life, 0.8); st.ring.forEach(a => { if (Math.cos(a.angle) < -0.6 && Math.abs(Math.sin(a.angle)) < 0.75) a.g.visible = false; }); st.mike.pose({ clip: 'Idle_Loop', nod: 0.4, back: 0.12, fistL: 1, fistR: 1, breath: 0.05, breathRate: 5 }); at(st.mike, F(0.55, 0, 0.5), PI + 0.5); teachersAt(t, life, 10, 2.1, 2.6); } },
+        { from: 0.765, set: 'hall', light: [0.3, -0.9], grade: MEMORY, cam: [[F(-0.75, 1.72, -3.5), F(0.1, 1.35, 3), 44], [F(-0.5, 1.72, -3.1), F(0.1, 1.3, 2.4), 40]], play(t, life) { circle(t, life, { gap: ease(t, 1.1, 0.8) }); floored(t, life, 0.8); st.ring.forEach(a => { if (Math.cos(a.angle) < -0.6 && Math.abs(Math.sin(a.angle)) < 0.75) a.g.visible = false; }); st.mike.pose({ clip: 'Idle_Loop', nod: 0.4, back: 0.12, fistL: 1, fistR: 1, breath: 0.05, breathRate: 5 }); at(st.mike, F(0.55, 0, 0.5), PI + 0.5); teachersAt(t, life, 10, 2.1, 2.6); } },
         { from: 0.855, set: 'hall', light: [0.5, -1], grade: MEMORY, cam: [[F(-0.5, 0.42, -1.25), F(0.1, 1.5, 0.8), 52], [F(-0.42, 0.45, -1.1), F(0.08, 1.58, 0.8), 46]], play(t, life) { circle(t, life, { gap: 1 }); floored(t, life); st.boy.g.visible = false; at(st.mike, F(0.05, 0, 0.75), PI); st.mike.pose({ clip: 'Idle_Loop', nod: 0.3, back: 0.02, fistL: 0.8, fistR: 0.8, breath: 0.05, breathRate: 4 }); teachersAt(9, life, 10, 2.0, 2); } },
         { from: 0.92, set: 'hall', light: [0.5, 0.2], grade: MEMORY, cam: [[F(1.0, 2.35, 0.35), F(0, 0.25, -0.5), 46], [F(0.75, 2.0, 0.2), F(0, 0.25, -0.55), 42]], play(t, life) { circle(t, life, { gap: 1 }); floored(t, life); at(st.mike, F(-0.35, 0, 1.15), PI); st.mike.pose({ clip: 'Idle_Loop', nod: 0.35 }); teachersAt(9, life, 10, 2.0, 2); } },
       ] },
@@ -278,7 +278,7 @@ export function createOpeningActs(ctx) {
   const LIGHT0 = ctx.light && { pos: ctx.light.position.clone(), colour: ctx.light.color.clone(), power: ctx.light.intensity };
   function lamp(l, set) {
     if (!ctx.light) return; const L = ctx.light;   // (the flat's own lamp is moved about: one light more or fewer would make every material compile again)
-    if (set === 'hall') { L.position.copy(F(l[0], 2.3, l[1])); L.color.set(0xf2f6ff); L.intensity = 7; } else if (set === 'office') { L.position.copy(O(-0.4, 2.3, 0.6)); L.color.set(0xffe8c8); L.intensity = 7; } else if (set === 'snow') { L.position.copy(N(1.5, 3.5, 3)); L.color.set(0xdfeaff); L.intensity = 16; } else if (l) { L.position.copy(S(...l.at)); L.color.set(l.colour); L.intensity = l.power * (page?.dim ?? 1); } else { L.position.copy(LIGHT0.pos); L.color.copy(LIGHT0.colour); L.intensity = LIGHT0.power; }
+    if (set === 'hall') { L.position.copy(F(l[0], 2.3, l[1])); L.color.set(0xf2f6ff); L.intensity = 9; } else if (set === 'office') { L.position.copy(O(-0.4, 2.3, 0.6)); L.color.set(0xffe8c8); L.intensity = 7; } else if (set === 'snow') { L.position.copy(N(1.5, 3.5, 3)); L.color.set(0xdfeaff); L.intensity = 16; } else if (l) { L.position.copy(S(...l.at)); L.color.set(l.colour); L.intensity = l.power * (page?.dim ?? 1); } else { L.position.copy(LIGHT0.pos); L.color.copy(LIGHT0.colour); L.intensity = LIGHT0.power; }
   }
   const grade = f => { if (ctx.canvas && ctx.canvas.style.filter !== f) ctx.canvas.style.filter = f; };
   function curtain(colour, k) { if (!veil) { veil = document.createElement('div'); veil.style.cssText = 'position:fixed;inset:0;z-index:59;pointer-events:none;opacity:0'; document.body.append(veil); } veil.style.background = colour; veil.style.opacity = k > 0.004 ? k.toFixed(3) : 0; }
@@ -297,12 +297,12 @@ export function createOpeningActs(ctx) {
     const white = s.flash ? 1 - ease(t, 0, s.flash) : 0, black = s.dip ? 1 - ease(t, 0, s.dip) : 0; curtain(white ? '#fff' : '#000', Math.max(white, black));
     // the camera
     let roll = s.roll ? s.roll(k) : 0, fov;
-    if (s.cam === 'phone') { const p = st.phone.g, n = V(0, 0, 1).applyQuaternion(p.quaternion); PA.copy(p.position).addScaledVector(n, mix(0.31, 0.28, k)); LA.copy(p.position).addScaledVector(V(0, 1, 0).applyQuaternion(p.quaternion), -0.03); fov = 42; }
+    if (s.cam === 'phone') { const p = st.phone.g, n = V(0, 0, 1).applyQuaternion(p.quaternion); PA.copy(p.position).addScaledVector(n, mix(0.27, 0.25, k)); LA.copy(p.position).addScaledVector(V(0, 1, 0).applyQuaternion(p.quaternion), -0.014); fov = 47; }
     else { const e = k * k * (3 - 2 * k) * 0.5 + k * 0.5, [a, b] = s.cam; PA.lerpVectors(a[0], b[0], e);
       const to = V(0, 0, 0).lerpVectors(typeof a[1] === 'function' ? a[1]() : a[1], typeof b[1] === 'function' ? b[1]() : b[1], e); if (page.shot === s) LA.lerp(to, 1 - Math.exp(-5 * real)); else LA.copy(to); page.shot = s; fov = mix(a[2], b[2], e); }
     PA.x += Math.sin(st.life * 0.9) * 0.004; PA.y += Math.sin(st.life * 1.3) * 0.004;   // (held in someone's hands, not on a stand)
     camera.position.copy(PA); camera.up.copy(UP); camera.lookAt(LA); if (roll) camera.quaternion.multiply(q.setFromAxisAngle(V(0, 0, 1), roll));
-    for (const a of st.ring) if (a.g.visible && Math.hypot(a.g.position.x - PA.x, a.g.position.z - PA.z) < 0.85) a.g.visible = a.phone.visible = false;   // nobody stands in the lens
+    for (const a of st.ring) if (a.g.visible && Math.hypot(a.g.position.x - PA.x, a.g.position.z - PA.z) < 1.2) a.g.visible = a.phone.visible = false;   // nobody stands in the lens
     // a tall phone screen sees as much from side to side as a wide one would, as far as it can
     const wide = camera.aspect < 1.2 && s.cam !== 'phone' ? Math.min(75, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(fov) / 2) * 1.2 / camera.aspect))) : fov;
     if (Math.abs(camera.fov - wide) > 0.01 || camera.near !== 0.05) { camera.fov = wide; camera.near = 0.05; camera.updateProjectionMatrix(); }

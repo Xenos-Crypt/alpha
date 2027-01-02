@@ -17,7 +17,7 @@ Next, most-seen first: 1. the player's flat and Cinder Row (bed, stove, table, s
 - `puppet.js` (new): poses one of the game's real people on top of the usual clips (hands and feet reach for a place, back, knees, head, lying down).
 - `system.js`: an acted page shows its words a sentence or two at a time (`subtitles()`), so they don't cover the picture. The page lasts about as long as before (the fight page and the office page are a little longer). Click, tap, Space or Enter moves on one subtitle; holding Space runs through.
 - The phone's messages and the System window's lines are read from the story page while it plays. No story text is in the repo.
-- The bathroom mirror is cracked for good (one shader, no second reflection). Mike on the lane now has a fixed face, the same one as in the film (`bully.js` MIKE); he used to look different on every device. He is 1.93 m there now, a little shorter than before.
+- The bathroom mirror's reflection is cracked (one shader, no second reflection). Mike on the lane now has a fixed face, the same one as in the film (`bully.js` MIKE); he used to look different on every device. He is 1.93 m there now, a little shorter than before.
 - `performance-budget.js` `jumped()`: after a cut, nearby things and lamps come back in the same frame.
 
 **Safe by design:** the player is never moved (a stand-in with their looks and clothes plays them), and saves aren't touched. A page nobody staged, a page that fails, or people that don't download: the old camera marks play instead.
@@ -26,7 +26,7 @@ Next, most-seen first: 1. the player's flat and Cinder Row (bed, stove, table, s
 
 **Tested:** `npm run build`, `npm test` 209/209 (4 new), no page errors. Headless: the whole film recorded; skipped through with clicks and Space; with the people files blocked (old film plays); with an extra page nobody staged (old marks for it, then acting again); reload in the middle, then Continue; phone-shaped screen.
 
-**Noted, not changed:** reloading before the System page is over continues the game without the System switched on. It was like that before.
+**Noted, not changed:** reloading before the System page is over continues the game without the System switched on. It was like that before. The mirror only reflects while your own body is drawn, so in first person (where the film leaves you) it is a dark pane, as before; a first-person body in the mirror would be a nice next step.
 
 ## 2027-01-01 (intercity line) — The intercity line no longer runs down Ashford's street and through the beach hotel
 

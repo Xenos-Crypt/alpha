@@ -36,6 +36,7 @@ function jacket(mat, { tie = 0x8e1f2f, crest = false }) {
 
 export function createPuppet(kit, look, dress) {
   const p = buildBody(kit, look, dress); if (dress.jacket) jacket(p.mat, dress.jacket); const B = p.bones, g = new THREE.Group(); g.add(p.holder); g.userData.noCull = true;
+  for (const h of p.hairMeshes) { h.material.polygonOffset = true; h.material.polygonOffsetFactor = -2; h.material.polygonOffsetUnits = -6; }   // (seen this close, the scalp would show through the hair in patches)
   // the mixer only writes a bone when its clip changes it, so each frame starts from what the clip last said
   const bones = Object.values(B), base = bones.map(b => b.quaternion.clone());
   // a closed hand: the fingers as they are in the running clip

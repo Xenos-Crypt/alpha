@@ -55,7 +55,7 @@ export function createInjuries(P) {
       lip: put(ball, lip, mid.x - 0.007 * k, mid.y - 0.074 * k, mid.z + 0.015 * k, 0.005, 0.003, 0.003),
       cheek: put(ball, bruise, eR.x - 0.006 * k, eR.y - 0.028 * k, eR.z - 0.009 * k, 0.013, 0.01, 0.011),
       // fresh blood from the cut, down past the outside of the eye (only while the opening film says it's running)
-      run: put(slab, cut, eR.x - 0.011 * k, eR.y + 0.002 * k, eR.z + 0.009 * k, 0.0024, 0.036, 0.003, -0.1),
+      run: put(slab, cut, eR.x - 0.007 * k, eR.y + 0.002 * k, eR.z + 0.011 * k, 0.0024, 0.036, 0.003, -0.1),
     };
     parts.run.visible = false;
     return { g, parts, real, k, eyes: [eL, eR], found: all.length };
