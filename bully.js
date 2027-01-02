@@ -8,11 +8,13 @@
 import * as THREE from 'three';
 
 export const BULLY_SPOT = { x: 716, z: 497.6 };   // the main lane (z 500), just east of your tenement (x 700)
+// What Mike looks like: the same lad on the lane and in the opening film (opening-acts.js)
+export const MIKE = { look: { sex: 'm', tone: 0.45, height: 1.12, build: 1.1, hair: 1, hairColour: 0, beard: false }, outfit: 0x3a2f2a, pants: 0x1e272e };
 const CHALLENGE_R = 7;                            // how close you must come before he takes you up on it
 
 export function createBully(ctx) {
   // ctx: { makeHumanoid, makeEnemy, groundY, scene, toast, playerPos, wanted: () => the System says his quest is open, beaten: () => tell the System }
-  const h = ctx.makeHumanoid({ outfit: 0x3a2f2a, hair: 0x111111, skin: 0xc68642, pants: 0x1e272e });
+  const h = ctx.makeHumanoid({ outfit: MIKE.outfit, hair: 0x111111, skin: 0xc68642, pants: MIKE.pants, look: MIKE.look });
   h.rig.scale.setScalar(1.12);                    // a big lad: that's the point of him
   const spot = new THREE.Vector3(BULLY_SPOT.x, ctx.groundY(BULLY_SPOT.x, BULLY_SPOT.z), BULLY_SPOT.z);
   h.root.position.copy(spot); h.root.rotation.y = Math.PI;   // facing the lane

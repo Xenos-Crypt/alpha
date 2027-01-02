@@ -3,7 +3,7 @@ import {createReputation} from './reputation.js';
 import { startupStage } from './startup-scheduler.js';
 import { wallBetween } from './reach.js';
 import { enforcementResponse } from './enforcement-response.js';
-import { createPeople, makeLook, HAIR_STYLES, HAIR_COLOURS } from './people.js';
+import { createPeople, loadPeopleKit, makeLook, HAIR_STYLES, HAIR_COLOURS } from './people.js';
 import { sexOfName } from './looks.js';
 import { sexOfTitle } from './voices.js';
 import { createSeatedResidents } from './seated-residents.js';
@@ -157,7 +157,8 @@ import { buildResortBeach } from './resort-beach.js';
 import { makeKit } from './leisure-kit.js';
 import { makeRundown, buildAdminEstate } from './home-styles.js';
 import { createSlum, createRent, SLUM_HOME, SLUM_HOME_Y, SLUM_HOME_YARD, slumGroundAt, RENT } from './slum.js';
-import { createBully } from './bully.js';
+import { createBully, MIKE } from './bully.js';
+import { createOpeningActs } from './opening-acts.js';
 import { createHunterKnows } from './hunter-knows.js';
 import { createLiveCatch } from './live-catch.js';
 import { createShieldJob } from './shield-job.js';
@@ -188,7 +189,7 @@ const controlPrefs=loadControlPreferences();
 let specialUnlocked=localStorage.getItem('specialUnlocked')==='true';
 let villainKills = Number(localStorage.getItem('villainKills')) || 0;
 let isVillain = villainKills > 0;
-let adventureServices=null,bridgeTraffic=null,worldExpansion=null,npcConversations=null,society=null,worldWatch=null,atlasWorld=null,worldIds=null,registryUserId=null,infoMarkets=null,story=null,bankPanel=null,system=null,bully=null,shieldJob=null,hunterKnows=null,liveCatch=null,raceGate=null;const innovationsBuilt=[];
+let adventureServices=null,bridgeTraffic=null,worldExpansion=null,npcConversations=null,society=null,worldWatch=null,atlasWorld=null,worldIds=null,registryUserId=null,infoMarkets=null,story=null,bankPanel=null,system=null,bully=null,shieldJob=null,hunterKnows=null,liveCatch=null,raceGate=null,openingActs=null;const innovationsBuilt=[];
 let navy=null,intercityRail=null,regionalFacilities=null;
 let worldMap=null,movieTv=null,worldAdvertising=null,capitalServiceBuildings=null;
 let onlineAccount=null;
@@ -1682,7 +1683,19 @@ const homeRooms = furnishHouse({ makeTex, floorMaterial, scene, colliders, sitSp
 for (const c of colliders.slice(homeCol0)) if (!c.baseYAt) c.baseYAt = () => HOME_Y;
 // The bathroom mirror reflects for real: a mirror surface drawn from the other side of the glass. It only draws
 // when you're (or the camera is) in the bathroom, so it costs nothing anywhere else.
-const homeMirror = (() => { const m = homeRooms.mirror; if (!m) return null; const r = new Reflector(new THREE.PlaneGeometry(m.w, m.h), { textureWidth: 1024, textureHeight: 1024, color: 0xc4ccd0, clipBias: 0.003 }); r.position.set(m.x, m.y, m.z); r.rotation.y = Math.atan2(m.facing.x, m.facing.z); r.visible = false; scene.add(r); return r; })();
+// It is cracked from top to bottom, as in the story: the two halves of the glass sit a hair out of line with each other,
+// so they don't show quite the same picture.
+const CRACKED = { ...Reflector.ReflectorShader, name: 'CrackedMirror',
+  vertexShader: Reflector.ReflectorShader.vertexShader.replace('varying vec4 vUv;', 'varying vec4 vUv; varying vec2 vAt;').replace('vUv = textureMatrix', 'vAt = position.xy; vUv = textureMatrix'),
+  fragmentShader: Reflector.ReflectorShader.fragmentShader.replace('varying vec4 vUv;', `varying vec4 vUv; varying vec2 vAt;
+    float zig( float t ) { return abs( fract( t ) - .5 ) * 2. - .5; }
+    float crackAt( float y ) { return .004 + .06 * y + .022 * zig( y * 3.1 + .2 ) + .011 * zig( y * 9.7 ) + .004 * zig( y * 27. ); }`)
+    .replace('vec4 base = texture2DProj( tDiffuse, vUv );', `float off = vAt.x - crackAt( vAt.y ), side = sign( off );
+      float branch = side > 0. ? abs( vAt.y - .1 - .5 * off - .02 * zig( off * 11. ) ) + step( .17, off ) : abs( vAt.y + .09 - .7 * off - .02 * zig( off * 13. ) ) + step( .13, - off );
+      float line = min( abs( off ), branch * 1.5 );
+      vec4 base = texture2DProj( tDiffuse, vUv + vec4( side * .011, side * .016, 0., 0. ) * vUv.w );
+      base.rgb = mix( base.rgb, vec3( .05 ), ( 1. - smoothstep( .0008, .0019, line ) ) * .8 ); base.rgb = mix( base.rgb, vec3( .95 ), ( 1. - smoothstep( .0002, .0007, abs( line - .0014 ) ) ) * .55 );`) };
+const homeMirror = (() => { const m = homeRooms.mirror; if (!m) return null; const r = new Reflector(new THREE.PlaneGeometry(m.w, m.h), { textureWidth: 1024, textureHeight: 1024, color: 0xc4ccd0, clipBias: 0.003, shader: CRACKED }); r.position.set(m.x, m.y, m.z); r.rotation.y = Math.atan2(m.facing.x, m.facing.z); r.visible = false; scene.add(r); return r; })();
 { const bb = new THREE.Box3(); for (const o of scene.children.slice(homeObj0)) o.traverse(m => { if (!m.isMesh) return; bb.setFromObject(m); const h = bb.max.y - bb.min.y, t = Math.min(bb.max.x - bb.min.x, bb.max.z - bb.min.z); if (h > 2 && t < 0.45 && !camBlockers.includes(m)) camBlockers.push(m); }); }   // the flat's walls keep the camera inside   // the flat's walls, doors and furniture only block you up on the top floor
 const houseRoomList = [homeRooms];
 
@@ -8846,6 +8859,7 @@ function updateCamera(dt) {
   if (cutCam) {
     // the game is paused during a cut-scene (dt is 0 then), so the camera keeps its own clock
     const now = performance.now(), real = Math.min(0.25, (now - (cutCam.t || now)) / 1000); cutCam.t = now;
+    if (openingActs?.acting()) { player.visible = false; openingActs.update(real); return; }   // an acted page: opening-acts.js has the camera (your body waits, hidden)
     const st = cutCam.steps[0];
     if (st) {   // walk to the next step at walking pace, with a slight head bob, turning toward where it looks
       const to = new THREE.Vector3(st.to.x, st.to.y, st.to.z), d = to.clone().sub(cutCam.pos), len = d.length();
@@ -9466,7 +9480,11 @@ system=createSystem({awaken:awakenBlood,gameDays:()=>reconstructionDays,injured:
     questions:async()=>{const r=await supabase.rpc('dev_queries_open');if(r.error)throw r.error;return r.data||[];}},
   // the opening plays like a film: the camera moves through the home, the player can't control anything,
   // and when it ends the player is standing where the last shot was (at the bathroom mirror), not outside
+  // (each page that opening-acts.js knows is acted; any other page, or all of them if the cast can't be made, uses the marks)
   cinema:{
+    prepare:()=>openingActs?.prepare(),
+    act(key,i,page){const was=openingActs?.acting(),secs=openingActs?.play(key,i,page)||0;if(was&&!secs&&cutCam){const s0=homeRooms.spots[cutCam.name].at(-1);cutCam.pos.copy(s0.to);cutCam.look.copy(s0.look);cutCam.steps=[];cinemaBody(homeRooms.spots[cutCam.name].body);}return secs;},
+    beat(from,to){openingActs?.beat(from,to);},
     // (it opens on the first page's mark, already there: the Story Mode opening starts at the bathroom mirror)
     start(first){const name=homeRooms.spots[first]?first:'ceiling',s0=homeRooms.spots[name].at(-1),v=o=>new THREE.Vector3(o.x,o.y,o.z);cutCam={pos:v(s0.to),look:v(s0.look),steps:[],walked:0,name};cinemaBody(homeRooms.spots[name].body);document.body.classList.add('cinema');},
     // a new mark: walk its steps. The same mark twice in a row stays put. busy() says whether it's still walking.
@@ -9474,7 +9492,7 @@ system=createSystem({awaken:awakenBlood,gameDays:()=>reconstructionDays,injured:
     busy(){return !!cutCam?.steps.length;},
     // skipping ahead: finish the current walk at once (doors on the way still open)
     finish(){if(!cutCam)return;const last=cutCam.steps.at(-1);for(const x of cutCam.steps)if(x.open)homeRooms.openDoor(x.open);if(last){cutCam.pos.set(last.to.x,last.to.y,last.to.z);cutCam.look.set(last.look.x,last.look.y,last.look.z);}cutCam.steps=[];cutCam.hold=0;},
-    end(){if(cinemaFov){camera.fov=cinemaFov;camera.updateProjectionMatrix();cinemaFov=0;}const e=homeRooms.spots.end;player.position.set(e.x,HOME_Y,e.z);vy=0;yaw=Math.atan2(-e.facing.x,-e.facing.z);pitch=0;cutCam=null;player.visible=true;document.body.classList.remove('cinema');releaseHeldToasts();},
+    end(){openingActs?.end();if(cinemaFov){camera.fov=cinemaFov;camera.updateProjectionMatrix();cinemaFov=0;}const e=homeRooms.spots.end;player.position.set(e.x,HOME_Y,e.z);vy=0;yaw=Math.atan2(-e.facing.x,-e.facing.z);pitch=0;cutCam=null;player.visible=true;document.body.classList.remove('cinema');releaseHeldToasts();},
   },
   // the server keeps the run and the death wait, so clearing the browser can't restart or skip them (signed-in players)
   server:{start:async()=>registryUserId?(await supabase.rpc('story_run_start')).data:null,
@@ -9578,6 +9596,9 @@ circus=buildCircus({scene,colliders,interactables,sitSpots,planeBlocks,makeTex,t
   resortBeach=buildResortBeach(leisureCtx,{z0:SEA_Z});poolZones.push(...resortBeach.pools);
   // Cinder Row: the slum north of Poison Land where everyone but the admin starts out (slum.js). Built before the road scan so its lanes count as roads.
   slum=createSlum({...leisureCtx,K:makeKit(leisureCtx),curb:CURB,drink:()=>{stats.energy=clamp(stats.energy+4,0,100);toast('💧 Warm water that tastes of the pipe. Better than nothing.');}});
+  // the opening film's own people, sets and props (opening-acts.js): made when the film starts, gone when it ends
+  openingActs=createOpeningActs({scene,camera,canvas:renderer.domElement,makeTex,kit:()=>people.kit(),loadKit:loadPeopleKit,look:()=>playerLook,clothes:()=>({outfit:P.mats.outfit.color.getHex(),pants:P.mats.pants.color.getHex(),shoes:P.mats.dark.color.getHex()}),
+    home:HOME,homeY:HOME_Y,spots:homeRooms.spots,openDoor:homeRooms.openDoor,light:houseLight,cut:()=>perfBudget.jumped(),glassX:homeRooms.mirror.x,mike:MIKE,glowShield:(v,dt)=>frontier?.glowShield?.(v,dt),volume:()=>Math.max(0,Math.min(1,Number(localStorage.getItem('masterVolume')??80)/100)),small:touchDevice||gfxQuality==='low'});
   // the opening's bully, on Cinder Row's main lane (bully.js, system.js)
   bully=createBully({makeHumanoid,makeEnemy,groundY:(x,z)=>groundY(x,z,0),scene,toast,playerPos:()=>player.position,wanted:()=>!!system?.bullyWanted?.(),beaten:()=>system?.mark('bully')});
   // the escort job outside the dome, the first event after the opening (shield-job.js)
@@ -10159,7 +10180,7 @@ function frame() {
   seatedResidents?.update(rawDt); neighbours?.update(rawDt);
     OBST.length = 0; for (const v of vehicles) if (!v.disabled) OBST.push(v.group.position); OBST.push(player.position); updateRoadWorks(rawDt); roamTraffic.update(hitStop > 0 ? 0 : rawDt); actionMenu.update(rawDt, { moved: playerMoving }); if (REAL_BODIES) people.update(hitStop > 0 ? 0 : rawDt); syncPlayerHeld(); syncArmour(); updateDroppedBag(rawDt);
   if(lensJob){const j=lensJob;lensJob=null;j(coveredByOverlay());}if(lensLive)try{lensLive(coveredByOverlay());}catch{lensLive=null;}   // the phone camera's viewfinder: drawn just before the game view, which then covers it
-  if(homeMirror)homeMirror.visible=player.visible&&camera.position.distanceTo(homeMirror.position)<3.2;   // (with no body to show, e.g. the film's first-person shots, it stays a plain shiny glass)
+  if(homeMirror)homeMirror.visible=(player.visible||!!openingActs?.atHome())&&camera.position.distanceTo(homeMirror.position)<3.2;   // (with no body to show, e.g. the film's first-person shots, it stays a plain shiny glass)
   playerInjuries.update(soloMode?(system?.injury?.()||0):0);
   let drawMs=0;if(!coveredByOverlay()){if(++shadowFrame%optimiser.shadowEvery===0)renderer.shadowMap.needsUpdate=true;const d0=performance.now();renderer.render(scene, camera);drawMs=performance.now()-d0;}
   optimiser.sample(simMs, drawMs, frameMs, rawDt, locked && !document.hidden && perfWarmup > 5000);

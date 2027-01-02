@@ -4,8 +4,29 @@ One entry per run: what was decided, why, and what was declined. The owner revie
 
 ## Meshy rebuild list
 
-Replaced so far: nothing. (12-30 to 01-01: the Meshy balance was 2 credits, too little for any piece.)
-Next, most-seen first: 1. the player's flat and Cinder Row (bed, stove, table, shack doors); 2. the opening's props and characters (a one-off task on 2027-01-02 makes the film, Mike and the headmaster: don't duplicate it); 3. Ashford's high street (benches, bins, lamp posts, shop fronts; keep them instanced); 4. the rest.
+Replaced so far: nothing. (12-30 to 01-02: the Meshy balance was 2 credits, too little for any piece.)
+Next, most-seen first: 1. the player's flat and Cinder Row (bed, stove, table, shack doors); 2. the opening film's stand-ins, in this order (see 2027-01-02): Mike, the headmaster, the bathroom mirror and basin, the school blazer, the phone, the shoes, then the snow beasts; 3. Ashford's high street (benches, bins, lamp posts, shop fronts; keep them instanced); 4. the rest.
+
+## 2027-01-02 (the opening, acted) — The Story Mode film is played by actors, not only narrated
+
+**Why:** the owner's own request (2026-12-29): everything the opening describes should happen on screen, as a cutscene inside the game.
+
+**Change:**
+- `opening-acts.js` (new) is the staging: for each page of the six film nodes (key + page number), a list of shots: where, who does what, camera, light. Moments are placed by how far through the page's words the reader is, so small edits to the words keep working. 14 pages, 58 shots.
+- `opening-sets.js` (new): the school corridor, the headmaster's office, the snow outside the Dome, and the props in the flat. Built when the film starts, far off the map (x -9000), thrown away when it ends.
+- `puppet.js` (new): poses one of the game's real people on top of the usual clips (hands and feet reach for a place, back, knees, head, lying down).
+- `system.js`: an acted page shows its words a sentence or two at a time (`subtitles()`), so they don't cover the picture. The page lasts about as long as before (the fight page and the office page are a little longer). Click, tap, Space or Enter moves on one subtitle; holding Space runs through.
+- The phone's messages and the System window's lines are read from the story page while it plays. No story text is in the repo.
+- The bathroom mirror is cracked for good (one shader, no second reflection). Mike on the lane now has a fixed face, the same one as in the film (`bully.js` MIKE); he used to look different on every device. He is 1.93 m there now, a little shorter than before.
+- `performance-budget.js` `jumped()`: after a cut, nearby things and lamps come back in the same frame.
+
+**Safe by design:** the player is never moved (a stand-in with their looks and clothes plays them), and saves aren't touched. A page nobody staged, a page that fails, or people that don't download: the old camera marks play instead.
+
+**Meshy:** 2 credits, so no models and nothing spent. The stand-ins to replace are on the list at the top.
+
+**Tested:** `npm run build`, `npm test` 209/209 (4 new), no page errors. Headless: the whole film recorded; skipped through with clicks and Space; with the people files blocked (old film plays); with an extra page nobody staged (old marks for it, then acting again); reload in the middle, then Continue; phone-shaped screen.
+
+**Noted, not changed:** reloading before the System page is over continues the game without the System switched on. It was like that before.
 
 ## 2027-01-01 (intercity line) — The intercity line no longer runs down Ashford's street and through the beach hotel
 

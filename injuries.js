@@ -54,16 +54,21 @@ export function createInjuries(P) {
       // a split lip, and a bruise on the right cheek
       lip: put(ball, lip, mid.x - 0.007 * k, mid.y - 0.074 * k, mid.z + 0.015 * k, 0.005, 0.003, 0.003),
       cheek: put(ball, bruise, eR.x - 0.006 * k, eR.y - 0.028 * k, eR.z - 0.009 * k, 0.013, 0.01, 0.011),
+      // fresh blood from the cut, down past the outside of the eye (only while the opening film says it's running)
+      run: put(slab, cut, eR.x - 0.011 * k, eR.y + 0.002 * k, eR.z + 0.009 * k, 0.0024, 0.036, 0.003, -0.1),
     };
-    return { g, parts, real, eyes: [eL, eR], found: all.length };
+    parts.run.visible = false;
+    return { g, parts, real, k, eyes: [eL, eR], found: all.length };
   }
-  function update(sev) {
+  // `running`: how far the cut over the eyebrow is bleeding again, 0 … 1
+  function update(sev, running = 0) {
     const real = P.real;
     if (!(sev > 0.001)) { if (group) group.visible = false; return; }
     if (!real) return;   // (the stand-in figure while the real bodies load: no marks on that)
     if (!built || built.real !== real) { if (built) built.g.parent?.remove(built.g); built = build(real); group = built?.g; last = -1; }
     if (!built) return;
     group.visible = true;
+    { const r = built.parts.run, k = built.k; r.visible = running > 0.02; r.scale.y = 0.036 * k * running; r.position.y = built.eyes[1].y + (0.02 - 0.018 * running) * k; }
     if (Math.abs(sev - last) < 0.01) return; last = sev;
     // they fade: the blood is washed off first, the cut and the lip close, the swelling and bruises go last
     const p = built.parts;

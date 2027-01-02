@@ -428,6 +428,8 @@ export function buildFrontierWorld(ctx) {
   return {
     update, shield, desks, spires: SPIRES, patrolPoints: PATROL_POINTS,
     pulseShield() { shieldUniforms.pulse.value = 1; },
+    // the opening film lights the Dome itself (the world stands still while it plays, so the shimmer needs its own clock)
+    glowShield(v, dt) { shieldUniforms.pulse.value = v; shieldUniforms.time.value += dt; },
     groundAt: null,
   };
 }

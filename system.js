@@ -38,6 +38,20 @@ export function levelAfterDeath(level) { return level > 10 ? Math.max(1, level -
 // Chance that NPCs have looted what you left where you died, after `hours` away.
 export function lootChance(hours) { return Math.min(0.97, 1 - Math.exp(-Math.max(0, hours) / 10)); }
 
+// A page of the film, cut into subtitles: whole sentences, never more than `max` letters unless one sentence is longer,
+// never across a paragraph. The System's own "[ ... ]" lines stay together. Nothing is left out.
+export function subtitles(text, max = 170) {
+  const out = [];
+  for (const para of String(text || '').split(/\n\s*\n/).map(p => p.trim()).filter(Boolean)) {
+    if (para.startsWith('[')) { out.push(para); continue; }
+    let line = '';
+    for (const s of para.match(/[^.!?…]+[.!?…]*[”’"')]*\s*|[.!?…]+\s*/g) || [para]) { if (line && (line + s).trim().length > max) { out.push(line.trim()); line = ''; } line += s; }
+    if (line.trim()) out.push(line.trim());
+  }
+  return out.length ? out : [''];
+}
+const wordsIn = t => String(t).split(/\s+/).filter(Boolean).length;
+
 export function createSystem(ctx) {
   const KEY = () => 'system:' + ctx.userId();
   const CACHE = 'storyNodes';
@@ -75,11 +89,11 @@ export function createSystem(ctx) {
 #sysPage .bar{height:6px;background:#ffffff1f;border-radius:3px;overflow:hidden;margin-top:6px}#sysPage .bar i{display:block;height:100%;background:#6fa8ff}
 #sysBtn{position:fixed;right:16px;top:96px;z-index:12;color:#d6e6ff;font:12px system-ui;background:#0b1422cc;border:1px solid #4d7fd1;border-radius:10px;padding:7px 12px;cursor:pointer}
 #sysBtn[hidden]{display:none}
-#sysPage.cine{background:none;align-items:center;padding:0 16px 9vh;cursor:pointer;flex-direction:column;justify-content:flex-end}
-#sysPage.cine .hint{position:fixed;right:18px;bottom:calc(11vh + 10px);z-index:1;font:12px system-ui;color:#fff9;letter-spacing:.04em}
+#sysPage.cine{background:none;align-items:center;padding:0 16px calc(11vh + 12px);cursor:pointer;flex-direction:column;justify-content:flex-end}
+#sysPage.cine .hint{position:fixed;right:18px;bottom:calc(5.5vh - 8px);z-index:1;font:12px system-ui;color:#fff9;letter-spacing:.04em}
 #sysPage.cine::before,#sysPage.cine::after{content:'';position:fixed;left:0;right:0;height:11vh;background:#000}#sysPage.cine::before{top:0}#sysPage.cine::after{bottom:0}
 #sysPage.cine .sub{position:relative;z-index:1;width:min(760px,100%);text-align:center;color:#fff;font:18px/1.6 Georgia,serif;text-shadow:0 2px 6px #000,0 0 2px #000}
-#sysPage.cine .sub.sys{font:15px/1.6 ui-monospace,Menlo,monospace;color:#d6e6ff;background:#0b1422e6;border:1px solid #4d7fd1;border-radius:12px;padding:16px 20px;text-shadow:none;box-shadow:0 0 40px #2a5fbf66;margin-bottom:6vh}
+#sysPage.cine .sub.sys{font:15px/1.6 ui-monospace,Menlo,monospace;color:#d6e6ff;background:#0b1422e6;border:1px solid #4d7fd1;border-radius:12px;padding:16px 20px;text-shadow:none;box-shadow:0 0 40px #2a5fbf66;margin-bottom:1vh}
 #sysPage.cine .sub h2{font:700 13px system-ui;letter-spacing:.08em;margin:0 0 8px}#sysPage.cine p{margin:0}
 body.cinema #hud,body.cinema #hotbar,body.cinema #inventoryBtn,body.cinema #nyCountdown,body.cinema #toast,body.cinema #callout,body.cinema #minimap,body.cinema #settingsBtn,body.cinema #sysBtn,body.cinema #crosshair,body.cinema #mouseHint,body.cinema #prompt{visibility:hidden}`;
   document.head.append(css);
@@ -138,19 +152,20 @@ body.cinema #hud,body.cinema #hotbar,body.cinema #inventoryBtn,body.cinema #nyCo
   }
   // Waits for a line to be finished: the voice has read it and the camera has stopped walking, or the player
   // clicks (or taps, or presses Space/Enter) to move on to the next part.
-  function lineDone(text, system) {
+  // `ms`: how long the words stay when nobody speaks them (an acted page shares its time out between its subtitles)
+  function lineDone(text, system, ms) {
     return new Promise(res => {
       let skipped = false, spoke = null;
       const go = () => { if (skipped) return; skipped = true; window.speechSynthesis?.cancel(); ctx.systemVoice?.stop(); ctx.cinema.finish(); cleanup(); res(); };
       const key = e => { if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); go(); } };
       const cleanup = () => { page.removeEventListener('pointerdown', go); removeEventListener('keydown', key, true); };
       page.addEventListener('pointerdown', go); addEventListener('keydown', key, true);
-      const started = Date.now(), minMs = readMs(text) * (system ? 1.1 : 1);
+      const started = Date.now(), minMs = ms ?? readMs(text) * (system ? 1.1 : 1);
       speak(text, system).then(ok => { spoke = ok; });
       const wait = () => {
         if (skipped) return;
         const voiceDone = spoke !== null && (spoke ? true : Date.now() - started > minMs);
-        if (voiceDone && !ctx.cinema.busy() && Date.now() - started > 1200) { skipped = true; cleanup(); setTimeout(res, 500); return; }
+        if (voiceDone && !ctx.cinema.busy() && Date.now() - started > 1200) { skipped = true; cleanup(); setTimeout(res, ms ? 120 : 500); return; }
         setTimeout(wait, 150);
       };
       wait();
@@ -159,7 +174,7 @@ body.cinema #hud,body.cinema #hotbar,body.cinema #inventoryBtn,body.cinema #nyCo
   async function film(key) {
     try { window.speechSynthesis?.getVoices(); } catch {}   // voices load in the background on some browsers
     // the film opens on the first page's camera mark
-    const first = await node(key);
+    const [first] = await Promise.all([node(key), ctx.cinema.prepare?.()]);   // (the actors take their places while the first page arrives)
     ctx.cinema.start((first?.shots || SHOTS[key] || [])[0]);
     let k = key;
     while (k) {
@@ -168,9 +183,20 @@ body.cinema #hud,body.cinema #hotbar,body.cinema #inventoryBtn,body.cinema #nyCo
       if (!st.seen.includes(k)) st.seen.push(k);
       const pages = n.pages || [n.text || ''], shots = n.shots || SHOTS[k] || [];
       for (let i = 0; i < pages.length; i++) {
-        if (shots[i]) ctx.cinema.shot(shots[i]);
-        subtitle(n.title, pages[i], n.type === 'system');
-        await lineDone(pages[i], n.type === 'system');
+        const system = n.type === 'system', seconds = ctx.cinema.act?.(k, i, { text: pages[i], seconds: readMs(pages[i]) / 1000 * (system ? 1.1 : 1) }) || 0;
+        if (!seconds) {   // a page nobody acts: the camera's marks, and the whole page at once
+          if (shots[i]) ctx.cinema.shot(shots[i]);
+          subtitle(n.title, pages[i], system);
+          await lineDone(pages[i], system);
+          continue;
+        }
+        // an acted page: a sentence or two at a time, so you can see what they describe; the scene keeps step with them
+        const lines = subtitles(pages[i]), all = lines.reduce((a, l) => a + wordsIn(l), 0) || 1; let read = 0;
+        for (const line of lines) {
+          const from = read / all; read += wordsIn(line); ctx.cinema.beat(from, read / all);
+          subtitle(n.title, line, line.startsWith('['));
+          await lineDone(line, system, (read / all - from) * seconds * 1000);
+        }
       }
       if (n.enable === 'system') switchOn();
       // a film has no choices: it follows the first path
