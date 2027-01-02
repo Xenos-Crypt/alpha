@@ -22,6 +22,8 @@ Next, most-seen first: 1. the player's flat and Cinder Row (bed, stove, table, s
 
 **Safe by design:** the player is never moved (a stand-in with their looks and clothes plays them), and saves aren't touched. A page nobody staged, a page that fails, or people that don't download: the old camera marks play instead.
 
+**Found while checking the recording:** the Dome is drawn round the camera by `frontier.update`, which doesn't run while the film has the world paused, so it could be missing from the whole film. `glowShield` now places it too.
+
 **Meshy:** 2 credits, so no models and nothing spent. The stand-ins to replace are on the list at the top.
 
 **Tested:** `npm run build`, `npm test` 209/209 (4 new), no page errors. Headless: the whole film recorded; skipped through with clicks and Space; with the people files blocked (old film plays); with an extra page nobody staged (old marks for it, then acting again); reload in the middle, then Continue; phone-shaped screen.

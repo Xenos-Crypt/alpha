@@ -9598,7 +9598,7 @@ circus=buildCircus({scene,colliders,interactables,sitSpots,planeBlocks,makeTex,t
   slum=createSlum({...leisureCtx,K:makeKit(leisureCtx),curb:CURB,drink:()=>{stats.energy=clamp(stats.energy+4,0,100);toast('💧 Warm water that tastes of the pipe. Better than nothing.');}});
   // the opening film's own people, sets and props (opening-acts.js): made when the film starts, gone when it ends
   openingActs=createOpeningActs({scene,camera,canvas:renderer.domElement,makeTex,kit:()=>people.kit(),loadKit:loadPeopleKit,look:()=>playerLook,clothes:()=>({outfit:P.mats.outfit.color.getHex(),pants:P.mats.pants.color.getHex(),shoes:P.mats.dark.color.getHex()}),
-    home:HOME,homeY:HOME_Y,spots:homeRooms.spots,openDoor:homeRooms.openDoor,light:houseLight,cut:()=>perfBudget.jumped(),glassX:homeRooms.mirror.x,mike:MIKE,glowShield:(v,dt)=>frontier?.glowShield?.(v,dt),volume:()=>Math.max(0,Math.min(1,Number(localStorage.getItem('masterVolume')??80)/100)),small:touchDevice||gfxQuality==='low'});
+    home:HOME,homeY:HOME_Y,spots:homeRooms.spots,openDoor:homeRooms.openDoor,light:houseLight,cut:()=>perfBudget.jumped(),glassX:homeRooms.mirror.x,mike:MIKE,glowShield:(v,dt)=>frontier?.glowShield?.(v,dt,{sky,camera}),volume:()=>Math.max(0,Math.min(1,Number(localStorage.getItem('masterVolume')??80)/100)),small:touchDevice||gfxQuality==='low'});
   // the opening's bully, on Cinder Row's main lane (bully.js, system.js)
   bully=createBully({makeHumanoid,makeEnemy,groundY:(x,z)=>groundY(x,z,0),scene,toast,playerPos:()=>player.position,wanted:()=>!!system?.bullyWanted?.(),beaten:()=>system?.mark('bully')});
   // the escort job outside the dome, the first event after the opening (shield-job.js)

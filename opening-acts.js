@@ -293,7 +293,7 @@ export function createOpeningActs(ctx) {
     clear(); st.sets[s.set] && (st.sets[s.set].g.visible = true); st.set = s.set;
     s.play(t, st.life, k, u);
     for (const a of st.made) if (a.g.visible) a.update(Math.min(0.1, real), st.life);
-    afterPose(); lamp(s.light, s.set); ctx.glowShield?.(page.shield, real); grade(s.grade || '');
+    afterPose(); lamp(s.light, s.set); grade(s.grade || '');
     const white = s.flash ? 1 - ease(t, 0, s.flash) : 0, black = s.dip ? 1 - ease(t, 0, s.dip) : 0; curtain(white ? '#fff' : '#000', Math.max(white, black));
     // the camera
     let roll = s.roll ? s.roll(k) : 0, fov;
@@ -303,6 +303,7 @@ export function createOpeningActs(ctx) {
     PA.x += Math.sin(st.life * 0.9) * 0.004; PA.y += Math.sin(st.life * 1.3) * 0.004;   // (held in someone's hands, not on a stand)
     camera.position.copy(PA); camera.up.copy(UP); camera.lookAt(LA); if (roll) camera.quaternion.multiply(q.setFromAxisAngle(V(0, 0, 1), roll));
     for (const a of st.ring) if (a.g.visible && Math.hypot(a.g.position.x - PA.x, a.g.position.z - PA.z) < 1.2) a.g.visible = a.phone.visible = false;   // nobody stands in the lens
+    ctx.glowShield?.(page.shield, real);   // (after the camera: the Dome is drawn round it)
     // a tall phone screen sees as much from side to side as a wide one would, as far as it can
     const wide = camera.aspect < 1.2 && s.cam !== 'phone' ? Math.min(75, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(fov) / 2) * 1.2 / camera.aspect))) : fov;
     if (Math.abs(camera.fov - wide) > 0.01 || camera.near !== 0.05) { camera.fov = wide; camera.near = 0.05; camera.updateProjectionMatrix(); }
