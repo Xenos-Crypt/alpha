@@ -7721,7 +7721,7 @@ document.addEventListener('pointerlockerror', () => {
 // =====================================================================
 const DAY_LEN = 8 * 3600; // seconds per in-game day: the clock runs 3x faster than real time (a day lasts 8 real hours)
 let reconstructionDays = 0;
-let basements = null, roomDoors = null, neighbours = null, venueFences = null, slum = null, rent = null, systemOrb = null, voice = null, systemVoice = null, homeKitCtx = null, adminEstate = null, seasons = null, resortBeach = null, beachLife = null, hospitalPlus = null, portPlus = null, navyPlus = null, funfair = null, fairExtras = null, fairGames = null, sportsGames = null, ventura = null, recCentre = null, grandPark = null, flowerPark = null, homePark = null, buildingSites = null, roadWear = null, circus = null, tunnel = null, branches = null, university = null, careers = null, recovery = null;
+let basements = null, roomDoors = null, neighbours = null, venueFences = null, slum = null, rent = null, systemOrb = null, voice = null, systemVoice = null, storyVoice = null, homeKitCtx = null, adminEstate = null, seasons = null, resortBeach = null, beachLife = null, hospitalPlus = null, portPlus = null, navyPlus = null, funfair = null, fairExtras = null, fairGames = null, sportsGames = null, ventura = null, recCentre = null, grandPark = null, flowerPark = null, homePark = null, buildingSites = null, roadWear = null, circus = null, tunnel = null, branches = null, university = null, careers = null, recovery = null;
 let dayTime = 0.1;   // 0 = sunrise, 0.25 = noon, 0.5 = sunset
 // Weather: cycles clear/rain on its own timer, independent of day/night.
 let weatherState = 'clear', weatherT = 90 + rand() * 120;
@@ -9406,6 +9406,7 @@ phone=createPhone({openMusic:()=>radio.open('phone'),reportToLawgiver:(words,kin
   openBanking:()=>{if(!bankPanel?.phone)return false;bankPanel.openPhone();return true;}});
 // The System's voice (system-voice.js): an OpenAI voice, fetched once per line and kept on this device
 systemVoice=createSystemVoice({volume:()=>Math.max(0,Math.min(1,Number(localStorage.getItem('masterVolume')||80)/100)),onSpeak:sec=>systemOrb?.talk(sec+0.3)});
+storyVoice=createSystemVoice({who:'story',volume:()=>Math.max(0,Math.min(1,Number(localStorage.getItem('masterVolume')??80)/100))});   // reads the opening film out loud
 // The admin's tools (admin-tools.js): the ` key, the System window or the phone. Everything used to test the game.
 function adminToolsSetUp() {
   const fwd = () => ({ x: -Math.sin(yaw), z: -Math.cos(yaw) });   // the way the camera looks
@@ -9475,7 +9476,7 @@ adminToolsSetUp();
 // mirror) stands you at the basin facing the glass, and the camera looks past your head into it.
 let cinemaFov=0;
 function cinemaBody(show){if(!cinemaFov)cinemaFov=camera.fov;camera.fov=show?40:cinemaFov;camera.updateProjectionMatrix();if(!show){player.visible=false;return;}const e=homeRooms.spots.end;player.position.set(e.x,HOME_Y,e.z);vy=0;yaw=Math.atan2(-e.facing.x,-e.facing.z);player.rotation.y=Math.atan2(e.facing.x,e.facing.z);player.visible=true;}
-system=createSystem({awaken:awakenBlood,gameDays:()=>reconstructionDays,injured:()=>{stats.hp=Math.max(1,Math.round(maxHp()*0.08));},bullySpot:()=>bully?.spot(),setWaypoint,systemVoice,mood:(m,s)=>systemOrb?.feel(m,s),onOpen:()=>{systemOrb?.talk(3.5);},userId:()=>soloUserId||'guest',
+system=createSystem({awaken:awakenBlood,gameDays:()=>reconstructionDays,injured:()=>{stats.hp=Math.max(1,Math.round(maxHp()*0.08));},bullySpot:()=>bully?.spot(),setWaypoint,systemVoice,storyVoice,mood:(m,s)=>systemOrb?.feel(m,s),onOpen:()=>{systemOrb?.talk(3.5);},userId:()=>soloUserId||'guest',
   admin:{on:()=>isAdmin,god:()=>adminGod,edit:()=>adminEdit?.toggle(true),tools:()=>adminTools?.open(),goHome:()=>{if(!adminEstate)return;if(inCar)exitVehicle(true);player.position.set(adminEstate.home.x,CURB,adminEstate.home.z);vy=0;toast('🏛 Home: Xenos Estate.');},toggleGod:()=>{adminGod=!adminGod;adminMaxed=false;try{localStorage.setItem('adminGod',adminGod?'1':'0');}catch{}toast(adminGod?'🛠 God mode on.':'🛠 God mode off: you can get hurt, hungry and tired again.');},revive:async()=>{await supabase.rpc('story_run_revive');},levelUp:()=>{gainXp(Math.max(1,xpToNext()-prog.xp));},
     questions:async()=>{const r=await supabase.rpc('dev_queries_open');if(r.error)throw r.error;return r.data||[];}},
   // the opening plays like a film: the camera moves through the home, the player can't control anything,
