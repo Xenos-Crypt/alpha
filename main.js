@@ -182,7 +182,7 @@ import { buildBridge } from './bridge.js';
 import {liftBridgeSurface,launchBridgeJump,advanceBridgeJump,VEHICLE_GRAVITY} from './bridge-jump-physics.js';
 import { buildUrban } from './urban.js';
 import { buildSewersAndOffices } from './sewers-offices.js';
-import {buildRegionalEnvironment} from './regional-environment.js';
+import {buildRegionalEnvironment,inRampWay} from './regional-environment.js';
 import {buildMetro} from './metro.js';
 import {loadControlPreferences,movementKey,buildControlSettings} from './control-preferences.js';
 const controlPrefs=loadControlPreferences();
@@ -1116,7 +1116,7 @@ for (let cx = -4; cx < 4; cx++) for (let cz = -4; cz < 4; cz++)
 for (let cx = -2; cx <= 1; cx++) for (let cz = 16; cz <= 18; cz++)
   for (const [ox, oz] of LAMP_OFFSETS) lampSpots.push(new THREE.Vector3(cx * 40 + 20 + ox, 0, cz * 40 + 20 + oz));
 for (let cx = 3; cx <= 10; cx++) for (let cz = 17; cz <= 22; cz++)
-  for (const [ox, oz] of LAMP_OFFSETS) lampSpots.push(new THREE.Vector3(cx * 40 + 20 + ox, 0, cz * 40 + 20 + oz));
+  for (const [ox, oz] of LAMP_OFFSETS) if (!inRampWay(cx * 40 + 20 + ox, cz * 40 + 20 + oz)) lampSpots.push(new THREE.Vector3(cx * 40 + 20 + ox, 0, cz * 40 + 20 + oz));
 
 // =====================================================================
 // TRAFFIC LIGHTS: one set per intersection, cycling red/amber/green. Visual
@@ -9119,7 +9119,7 @@ onlinePlayers=createOnlineAvatars({classLook:index=>characters[index]?{outfit:ch
 worldAudio=createWorldAudio({volume:()=>Math.max(0,Math.min(1,Number(localStorage.getItem('masterVolume')??80)/100)),state:()=>({playing:locked,position:player.position,birds,weather:weatherState,driving:inCar,speed:driving?.speed||0,swimming,airborne:!onGround,indoor:!!spaceCentre?.inSpace||!!metro?.underground||!!sewers?.underground||!!inCivicInterior,lava:Math.hypot(player.position.x-155,player.position.z-520)<35})});
 for(let z=BRIDGE_Z0;z<BRIDGE_Z1;z+=8)if(z<GAP0||z>=GAP1)planeBlocks.push({minX:BRIDGE_X-BRIDGE_HALF_W,maxX:BRIDGE_X+BRIDGE_HALF_W,minZ:z,maxZ:z+8,bottom:BRIDGE_Y-.5,top:BRIDGE_Y+.25});
 for(const side of [1,-1]){const b={minX:BRIDGE_X-BRIDGE_HALF_W,maxX:BRIDGE_X+BRIDGE_HALF_W,minZ:side===1?GAP0:(GAP0+GAP1)/2,maxZ:side===1?(GAP0+GAP1)/2:GAP1,bottom:BRIDGE_Y-.5,top:BRIDGE_Y+.4,side};liftPlaneBlocks.push(b);planeBlocks.push(b);}
-bridgeTraffic=buildBridgeTraffic({makeVehicle,makePerson:makeHumanoid,animatePerson:(h,moving,dt)=>animateHumanoid(h,null,moving,false,true,dt),groundY,harbourHeight:harbourBridge.heightAt,vehicles,resolve:resolveRoadMovement,liftWarning:()=>bridgeLiftState!=='down'});
+bridgeTraffic=buildBridgeTraffic({makeVehicle,makePerson:makeHumanoid,animatePerson:(h,moving,dt)=>animateHumanoid(h,null,moving,false,true,dt),groundY,harbourHeight:z=>z>728?.28:harbourBridge.heightAt(z),vehicles,resolve:resolveRoadMovement,liftWarning:()=>bridgeLiftState!=='down'});
 const equippedGun=new THREE.Group();P.armR.pivot.add(equippedGun);equippedGun.position.copy(P.armR.end.position);equippedGun.rotation.x=1;mesh(new THREE.BoxGeometry(.12,.12,.65),0x293541,equippedGun).position.z=.25;mesh(new THREE.BoxGeometry(.1,.22,.14),0x394853,equippedGun).position.y=-.08;equippedGun.visible=false;holdOnBody(equippedGun,'hand');playerHolding=()=>swordGrip.visible||equippedGun.visible;
 adventureServices=buildAdventureServices({licensed:id=>licences.has(id),licenceCheck:(id,c,who)=>licences.check(id,c,who),openLicences:name=>licences.open(name),illegalPurchase:()=>raiseWanted(60),showEquipment(id){swordGrip.visible=id==='sword'||!id&&!!origin?.weapon;equippedGun.visible=id==='pistol'||id==='rifle';equippedGun.scale.setScalar(id==='rifle'?1.5:1);},scene,box,makePerson:makeHumanoid,animatePerson:(h,moving,dt)=>animateHumanoid(h,null,moving,false,true,dt),sign:signboard,destinations:townPlaces.destinations,interactables,playerPosition:()=>player.position,toast,
 pause(){locked=false;mouseHeld=false;document.exitPointerLock();$('start').style.display='none';},resume:requestGameControl,counters:()=>({kills:monsterQuestKills,dungeons:supportCounters.dungeons}),pay(price,what){return payFare(price,what||'Payment',true);},reward(gold,xp){stats.gold+=gold;gainXp(xp);},changed(){saveSolo();},

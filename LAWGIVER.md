@@ -26,9 +26,39 @@ Next, most-seen first: 1. the player's flat and Cinder Row (bed, stove, table, s
 
 **Meshy:** 2 credits, so no models and nothing spent. The stand-ins to replace are on the list at the top.
 
-**Tested:** `npm run build`, `npm test` 209/209 (4 new), no page errors. Headless: the whole film recorded; skipped through with clicks and Space; with the people files blocked (old film plays); with an extra page nobody staged (old marks for it, then acting again); reload in the middle, then Continue; phone-shaped screen.
+**Tested:** `npm run build`, `npm test` 212/212 (4 new; counted with the bridge landing merged in), no page errors. Headless: the whole film recorded; skipped through with clicks and Space; with the people files blocked (old film plays); with an extra page nobody staged (old marks for it, then acting again); reload in the middle, then Continue; phone-shaped screen.
 
 **Noted, not changed:** reloading before the System page is over continues the game without the System switched on. It was like that before. The mirror only reflects while your own body is drawn, so in first person (where the film leaves you) it is a dark pane, as before; a first-person body in the mirror would be a nice next step.
+
+## 2027-01-02 (bridge landing) — The harbour bridge comes down onto a road, and no street runs into its ramp
+
+**Player reports (world_bugs, `petition:note*`, fixed = false):** none. (Read through the Supabase connector.) No new resident reports since 12-21.
+
+**Why this one (the streets audit; the blocked lanes at (230, 716) and (210, 720) noted on 01-01):** the Ashford Harbour Bridge's ramp (x 210…230, on the ground at z 730) stands across the Capital's z 720 street. The street was painted straight on into the ramp's concrete side: zebra stripes half under the wall, a signal pole standing up through the deck on each side ((213, 712.6) and (227, 727.4)), and both lanes of the traffic network through the ramp. At its foot the bridge came down into a closed block: a pavement strip painted across the carriageway at z 729 and z 751, and lamp posts on the centre line at (220, 731) and (220, 749), with four more up through the ramp.
+
+**Change:**
+- `regional-environment.js`: the z 720 street ends at a T-junction on each side of the ramp (x 200 and x 240): no carriageway, zebra, centre line or signal for the arm that isn't there, a pavement along the ramp's walls, and a chevron board facing each street end, as on a real road that ends at a wall. The block at the foot (x 208…232, z 727…752) is now a 14 m carriageway, as wide as the deck, with a centre line, a 5 m pavement each side and a zebra at its mouth on the z 760 street.
+- `main.js`: no lamp posts through the ramp or in that carriageway (those on the pavements at (211, 740) and (229, 740) stay).
+- `bridge.js`: the ground around the landing (x 160…280, z 695…795) read 0.2 m, 8 cm under the streets and 20 cm under the pavements you see; it is now the Capital's own levels. The way out is in the streets' asphalt.
+No save keys touched. The bridge, its deck and its walls have not moved.
+
+**Tested:** `npm run build`, `npm test` 208/208 (new `bridge-landing.test.mjs`). No page errors, desktop and phone size. In the game (hooks in a copy, never in the repo), before → after:
+- lanes of the traffic network through the ramp: 2 → 0; blocked spots in the whole network: 22 → 19, none left at the ramp;
+- lamp posts in the ramp or its carriageway: 6 → 0;
+- a car driven with the game's own controls down the ramp from z 690 to the z 760 street: arrives, no damage, no step;
+- walked the new pavement beside the ramp, z 700 → 752: level all the way;
+- routes town → Capital, Capital → town and (190, 718) → (250, 718): found before and after, the last one round by the z 760 street;
+- `worldIds.scanNow()`: 0 faults.
+
+**Declined / deferred:** no open issues and no Petitions issue. Open PRs #163 (museum) and #196 (space centre) left alone. Meshy: 2 credits left, so nothing built.
+
+**Problems noted for later (most serious first):**
+- **Bridge traffic drives on the wrong side.** `bridge-traffic.js` keeps its cars on the right (going +z at x - 3.3) on both bridges; the town, the roaming cars and the taxis' routes all keep left (going +z at x + 2.2), so a taxi crossing a bridge meets its cars head-on. From the code; not yet watched in the game.
+- The Aegis Prime Generator (260, 702) is 26 m wide on a 24 m block: its plinth covers the pavements and sticks 1…3 m into the streets round it (blocked lane at (258, 715.8)).
+- Advertising boards (`world-advertising.js`) stand with one pole at the edge of a carriageway, e.g. (232.6, 750).
+- The Capital's visible pavements are 2 m wide, but the ground is at pavement height for 4 m.
+- From 01-01, still open: the line's legs in the water are not solid to boats; the line's square corners; the lane by (262, 716) is the generator above. The 23 cm kerb at Riverside Central's forecourt; the airfield "fence" at (-598, 60) crosses the taxiway's line; "Westhaven Local · Crossroads" (370, 522), whose road ends at its blank north wall; the naval base gate (-326.5, 280…291); Cinder Row's lanes at (690, 553) and (704, 503); pavements running over the north road; `isRoadAt` town band 165…180; the port's visitor path and level crossing; `person-stuck:48,-6`, `-2,3`; `car-in-building:4,1`, `-6,2`, `5,5`; `grass-on-road:9,4…9,8`.
+- Keys the owner can mark fixed (merged PRs): `grass-in-building:*` in the forest, `person-stuck:46…48,-10…-12`, `surface-overlap:47,-19` and `-5,41`, `building-on-road:-6,7`.
 
 ## 2027-01-01 (intercity line) — The intercity line no longer runs down Ashford's street and through the beach hotel
 
