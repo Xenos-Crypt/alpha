@@ -7,6 +7,16 @@ One entry per run: what was decided, why, and what was declined. The owner revie
 Replaced so far: nothing. (12-30 to 01-02: the Meshy balance was 2 credits, too little for any piece.)
 Next, most-seen first: 1. the player's flat and Cinder Row (bed, stove, table, shack doors); 2. the opening film's stand-ins, in this order (see 2027-01-02): Mike, the headmaster, the bathroom mirror and basin, the school blazer, the phone, the shoes, then the snow beasts; 3. Ashford's high street (benches, bins, lamp posts, shop fronts; keep them instanced); 4. the rest.
 
+## 2027-01-02 (the story, read aloud) — A storyteller reads the opening film
+
+**Why:** the owner asked for it after seeing the acted opening: only the System spoke, the rest was subtitles.
+
+**Change:** `system-voice.js` can speak as two people, the System and the storyteller (`who: 'story'`); `api/system-voice.js` takes `&v=story` for the second voice. `system.js` has the storyteller read every film line that isn't the System's. The next line is fetched while this one is read, so there is no gap. A scene still gets its full time if the voice is quicker, and waits for the voice if it is slower. Skipping stops the voice at once, and a line that arrives late stays quiet (before, a skipped System line could play over the next one). No voice service: the device's own voice. Master volume 0: no voice, reading time as before.
+
+**Cost:** about 33 short lines, each voiced once and then kept by the CDN for a year.
+
+**Tested:** `npm test` 217/217 (5 new). Headless with a stand-in for the voice service: the right voice asked for each line, in order, and skipping. The real voice has not been heard: the sandbox has no sound and can't reach the service.
+
 ## 2027-01-02 (the opening, acted) — The Story Mode film is played by actors, not only narrated
 
 **Why:** the owner's own request (2026-12-29): everything the opening describes should happen on screen, as a cutscene inside the game.

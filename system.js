@@ -130,44 +130,33 @@ body.cinema #hud,body.cinema #hotbar,body.cinema #inventoryBtn,body.cinema #nyCo
     page.append(box, hint); page.hidden = false;
     if (!open) { open = true; ctx.pause(); }
   }
-  // Only the System speaks: its lines use the System's voice (system-voice.js). The narration is silent: you read it.
-  function speak(text, system) {
-    // the System's own words are the bracketed lines, e.g. "[ ... ]"; everything else on the page is narration
-    const said = (String(text).match(/\[[^\]]+\]/g) || []).join(' ');
-    if (!said) return Promise.resolve(false);
-    text = said;
-    if (ctx.systemVoice) return ctx.systemVoice.speak(text);
-    return new Promise(done => {
-      const tts = window.speechSynthesis;
-      if (!tts || typeof SpeechSynthesisUtterance === 'undefined') return done(false);
-      tts.cancel();
-      const u = new SpeechSynthesisUtterance(String(text).replace(/[\[\]]/g, '').replace(/\s+/g, ' ').trim());
-      const voices = tts.getVoices(), en = voices.filter(v => /^en(-|_|$)/i.test(v.lang));
-      u.voice = (system ? en.find(v => /google uk english male|daniel|male/i.test(v.name)) : en.find(v => /google uk english|serena|samantha|natural/i.test(v.name))) || en[0] || null;
-      u.rate = system ? 1.0 : 0.95; u.pitch = system ? 0.7 : 1;
-      let over = false, began = false; const end = ok => { if (!over) { over = true; done(ok); } };
-      u.onstart = () => { began = true; }; u.onend = () => end(true); u.onerror = () => end(false);
-      setTimeout(() => { if (!began) { tts.cancel(); end(false); } }, 2500);   // no voice on this device: fall back to reading time
-      setTimeout(() => end(false), 60000);
-      tts.speak(u);
-    });
+  // The film is read out loud: the System says its own lines (the bracketed ones, "[ ... ]"), the storyteller all the rest.
+  // A long page is read a subtitle at a time. Resolves false if any of it couldn't be spoken (then the words stay for
+  // as long as they take to read). `over()`: the player has moved on.
+  async function speak(text, over) {
+    let all = true;
+    for (const part of subtitles(text)) { if (over()) return false; const v = voiceOf(part); if (!v || !await v.speak(part)) all = false; }
+    return all;
   }
+  const voiceOf = part => part.startsWith('[') ? ctx.systemVoice : ctx.storyVoice;
+  const hush = () => { ctx.systemVoice?.stop(); ctx.storyVoice?.stop(); };
+  const getReady = page => { const part = subtitles(page)[0]; if (part) voiceOf(part)?.ready?.(part); };
   // Waits for a line to be finished: the voice has read it and the camera has stopped walking, or the player
   // clicks (or taps, or presses Space/Enter) to move on to the next part.
-  // `ms`: how long the words stay when nobody speaks them (an acted page shares its time out between its subtitles)
+  // `ms`: an acted subtitle's share of its scene: it stays at least that long, however fast the voice, so the scene can play
   function lineDone(text, system, ms) {
     return new Promise(res => {
       let skipped = false, spoke = null;
-      const go = () => { if (skipped) return; skipped = true; window.speechSynthesis?.cancel(); ctx.systemVoice?.stop(); ctx.cinema.finish(); cleanup(); res(); };
+      const go = () => { if (skipped) return; skipped = true; hush(); ctx.cinema.finish(); cleanup(); res(); };
       const key = e => { if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); go(); } };
       const cleanup = () => { page.removeEventListener('pointerdown', go); removeEventListener('keydown', key, true); };
       page.addEventListener('pointerdown', go); addEventListener('keydown', key, true);
       const started = Date.now(), minMs = ms ?? readMs(text) * (system ? 1.1 : 1);
-      speak(text, system).then(ok => { spoke = ok; });
+      speak(text, () => skipped).then(ok => { spoke = ok; });
       const wait = () => {
         if (skipped) return;
-        const voiceDone = spoke !== null && (spoke ? true : Date.now() - started > minMs);
-        if (voiceDone && !ctx.cinema.busy() && Date.now() - started > 1200) { skipped = true; cleanup(); setTimeout(res, ms ? 120 : 500); return; }
+        const since = Date.now() - started, voiceDone = spoke !== null ? (spoke && !ms) || since > minMs : since > minMs + 20000;   // (a voice that never finishes can't hold the film up)
+        if (voiceDone && !ctx.cinema.busy() && Date.now() - started > 1200) { skipped = true; cleanup(); if (!spoke) hush(); setTimeout(res, ms ? 120 : 500); return; }
         setTimeout(wait, 150);
       };
       wait();
@@ -177,6 +166,7 @@ body.cinema #hud,body.cinema #hotbar,body.cinema #inventoryBtn,body.cinema #nyCo
     try { window.speechSynthesis?.getVoices(); } catch {}   // voices load in the background on some browsers
     // the film opens on the first page's camera mark
     const [first] = await Promise.all([node(key), ctx.cinema.prepare?.()]);   // (the actors take their places while the first page arrives)
+    if (first) getReady((first.pages || [first.text || ''])[0]);
     ctx.cinema.start((first?.shots || SHOTS[key] || [])[0]);
     let k = key;
     while (k) {
@@ -184,7 +174,9 @@ body.cinema #hud,body.cinema #hotbar,body.cinema #inventoryBtn,body.cinema #nyCo
       if (!n) { ctx.cinema.end(); page.className = ''; return offlineNotice(); }
       if (!st.seen.includes(k)) st.seen.push(k);
       const pages = n.pages || [n.text || ''], shots = n.shots || SHOTS[k] || [];
+      const after = n.choices ? n.choices[0].next : n.next;
       for (let i = 0; i < pages.length; i++) {
+        if (pages[i + 1]) getReady(pages[i + 1]); else if (after) node(after).then(m => m && getReady((m.pages || [m.text || ''])[0]));
         const system = n.type === 'system', seconds = ctx.cinema.act?.(k, i, { text: pages[i], seconds: readMs(pages[i]) / 1000 * (system ? 1.1 : 1) }) || 0;
         if (!seconds) {   // a page nobody acts: the camera's marks, and the whole page at once
           if (shots[i]) ctx.cinema.shot(shots[i]);
@@ -194,7 +186,8 @@ body.cinema #hud,body.cinema #hotbar,body.cinema #inventoryBtn,body.cinema #nyCo
         }
         // an acted page: a sentence or two at a time, so you can see what they describe; the scene keeps step with them
         const lines = subtitles(pages[i]), all = lines.reduce((a, l) => a + wordsIn(l), 0) || 1; let read = 0;
-        for (const line of lines) {
+        for (const [j, line] of lines.entries()) {
+          if (lines[j + 1]) getReady(lines[j + 1]);
           const from = read / all; read += wordsIn(line); ctx.cinema.beat(from, read / all);
           subtitle(n.title, line, line.startsWith('['), true);
           await lineDone(line, system, (read / all - from) * seconds * 1000);
@@ -202,7 +195,7 @@ body.cinema #hud,body.cinema #hotbar,body.cinema #inventoryBtn,body.cinema #nyCo
       }
       if (n.enable === 'system') switchOn();
       // a film has no choices: it follows the first path
-      k = n.choices ? n.choices[0].next : n.next;
+      k = after;
     }
     save();
     page.className = ''; ctx.cinema.end(); close();
